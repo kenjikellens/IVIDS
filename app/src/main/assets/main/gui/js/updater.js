@@ -147,36 +147,46 @@ export async function checkForUpdates(force = false) {
             if (isNewer(localVersion, remoteVersion)) {
                 console.log(`Updater: Newer version found: ${remoteVersion}`);
                 
-                // Match target APK for mobile vs TV
+                // Select platform-appropriate installer asset (.exe for Windows PC web, .apk for Android/TV)
                 const ua = navigator.userAgent.toLowerCase();
+                const isAndroid = ua.includes('android');
+                const isWindows = !isAndroid && (ua.includes('windows') || (navigator.platform && navigator.platform.toLowerCase().includes('win')));
                 const isTv = ua.includes('smarttv') || ua.includes('tizen') || ua.includes('webos') || ua.includes('androidtv') || ua.includes('appletv');
                 const targetKeyword = isTv ? 'tv' : 'mobile';
 
                 let downloadUrl = null;
                 if (release.assets && release.assets.length > 0) {
-                    const matchedAsset = release.assets.find(asset => {
-                        const name = asset.name.toLowerCase();
-                        return name.endsWith('.apk') && name.includes(targetKeyword);
-                    });
-                    if (matchedAsset) {
-                        downloadUrl = matchedAsset.browser_download_url;
+                    if (isWindows) {
+                        const exeAsset = release.assets.find(asset => asset.name && asset.name.toLowerCase().endsWith('.exe'));
+                        if (exeAsset) {
+                            downloadUrl = exeAsset.browser_download_url;
+                        }
                     } else {
-                        // Fallback to first APK asset
-                        const fallbackAsset = release.assets.find(asset => asset.name.toLowerCase().endsWith('.apk'));
-                        if (fallbackAsset) {
-                            downloadUrl = fallbackAsset.browser_download_url;
+                        const matchedAsset = release.assets.find(asset => {
+                            const name = asset.name.toLowerCase();
+                            return name.endsWith('.apk') && name.includes(targetKeyword);
+                        });
+                        if (matchedAsset) {
+                            downloadUrl = matchedAsset.browser_download_url;
+                        } else {
+                            // Fallback to first APK asset
+                            const fallbackAsset = release.assets.find(asset => asset.name.toLowerCase().endsWith('.apk'));
+                            if (fallbackAsset) {
+                                downloadUrl = fallbackAsset.browser_download_url;
+                            }
                         }
                     }
                 }
 
                 if (downloadUrl) {
                     window.latestUpdateDownloadUrl = downloadUrl;
+                    window.latestUpdateVersion = remoteVersion;
                     window.latestRelease = release;
                     if (typeof window.onUpdateFound === 'function') {
                         window.onUpdateFound(remoteVersion);
                     }
                 } else {
-                    console.warn('Updater: No APK asset found in the latest release');
+                    console.warn(`Updater: No ${isWindows ? 'EXE' : 'APK'} asset found in the latest release`);
                     if (typeof window.onNoUpdateFound === 'function') {
                         window.onNoUpdateFound();
                     }

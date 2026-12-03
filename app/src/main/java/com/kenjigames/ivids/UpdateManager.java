@@ -400,11 +400,15 @@ public class UpdateManager {
                 return false;
             }
             String hostLower = host.toLowerCase(Locale.ROOT);
-            if ("github.com".equals(hostLower)) {
-                String path = uri.getPath();
-                return path != null
-                        && path.toLowerCase(Locale.ROOT).startsWith("/kenjikellens/ivids/")
-                        && !path.contains("..");
+            String path = uri.getPath();
+            String pathLower = path != null ? path.toLowerCase(Locale.ROOT) : "";
+            if ("github.com".equals(hostLower) || "raw.githubusercontent.com".equals(hostLower)) {
+                return pathLower.startsWith("/kenjikellens/ivids/")
+                        && !pathLower.contains("..");
+            }
+            if ("media.githubusercontent.com".equals(hostLower)) {
+                return pathLower.startsWith("/media/kenjikellens/ivids/")
+                        && !pathLower.contains("..");
             }
             return "objects.githubusercontent.com".equals(hostLower)
                     || "release-assets.githubusercontent.com".equals(hostLower);

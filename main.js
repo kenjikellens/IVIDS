@@ -38,8 +38,11 @@ function isAllowedUpdateUrl(rawUrl) {
             return false;
         }
         const host = parsed.hostname.toLowerCase();
-        if (host === 'github.com') {
-            return /^\/kenjikellens\/IVIDS\//i.test(parsed.pathname);
+        if (host === 'github.com' || host === 'raw.githubusercontent.com') {
+            return /^\/kenjikellens\/IVIDS\//i.test(parsed.pathname) && !parsed.pathname.includes('..');
+        }
+        if (host === 'media.githubusercontent.com') {
+            return /^\/media\/kenjikellens\/IVIDS\//i.test(parsed.pathname) && !parsed.pathname.includes('..');
         }
         return host === 'objects.githubusercontent.com' || host === 'release-assets.githubusercontent.com';
     } catch (e) {
