@@ -956,6 +956,16 @@ class SettingsManager {
         grid.style.display = 'flex';
         grid.innerHTML = '';
 
+        // Resolve target platform binary (.exe on Windows/Electron/Python web, .apk on Android)
+        const isAndroid = !!window.AndroidUpdate || /android/i.test(navigator.userAgent);
+        const isWindows = !isAndroid && (!!window.ElectronAPI || /windows/i.test(navigator.userAgent) || /win/i.test(navigator.platform || ''));
+        const branchDownloadUrl = isWindows
+            ? 'https://github.com/kenjikellens/IVIDS/raw/main/IVIDS.exe'
+            : 'https://github.com/kenjikellens/IVIDS/raw/main/IVIDS.apk';
+        const branchFallbackDesc = isWindows
+            ? 'Direct main branch IVIDS.exe build'
+            : 'Direct main branch IVIDS.apk build';
+
         // Add the top chip: Active Branch Build (Main Branch)
         const branchCard = document.createElement('button');
         branchCard.type = 'button';
@@ -964,7 +974,7 @@ class SettingsManager {
         branchCard.innerHTML = `
             <div class="version-chip-content">
                 <span class="language-card__name">${escapeHtml(window.i18n?.t('settings.branchBuild') || 'Live Branch Build')}</span>
-                <div class="version-chip-desc">${escapeHtml(window.i18n?.t('settings.branchBuildDesc') || 'Direct main branch IVIDS.apk build')}</div>
+                <div class="version-chip-desc">${escapeHtml(window.i18n?.t('settings.branchBuildDesc') || branchFallbackDesc)}</div>
             </div>
             <span class="language-card__check" aria-hidden="true">✓</span>
         `;
@@ -984,12 +994,12 @@ class SettingsManager {
             if (window.AndroidUpdate && typeof window.AndroidUpdate.clearCachedApk === 'function') {
                 window.AndroidUpdate.clearCachedApk();
             }
-            window.latestUpdateDownloadUrl = 'https://github.com/kenjikellens/IVIDS/raw/main/IVIDS.apk';
+            window.latestUpdateDownloadUrl = branchDownloadUrl;
             window.latestUpdateVersion = 'Branch';
             window.latestRelease = {
                 tag_name: 'Branch',
                 name: window.i18n?.t('settings.branchBuild') || 'Live Branch Build',
-                body: window.i18n?.t('settings.branchBuildDesc') || 'Direct main branch IVIDS.apk build.'
+                body: window.i18n?.t('settings.branchBuildDesc') || `${branchFallbackDesc}.`
             };
             import('../js/update-prompt.js').then(({ UpdatePrompt }) => {
                 UpdatePrompt.show('Branch', anchor, { isManualSelection: true, isBranch: true });
@@ -1021,8 +1031,14 @@ class SettingsManager {
             releasesContainer.innerHTML = '';
             let count = 0;
             releasesList.forEach((rel) => {
-                const apkAsset = rel.assets && rel.assets.find(asset => asset.name && asset.name.endsWith('.apk'));
-                const downloadUrl = apkAsset ? apkAsset.browser_download_url : (rel.html_url || null);
+                const targetExt = isWindows ? '.exe' : '.apk';
+                const targetAsset = rel.assets && rel.assets.find(asset => asset.name && asset.name.toLowerCase().endsWith(targetExt));
+                const fallbackAsset = !targetAsset && rel.assets
+                    ? rel.assets.find(asset => asset.name && (asset.name.toLowerCase().endsWith('.apk') || asset.name.toLowerCase().endsWith('.exe')))
+                    : null;
+                const downloadUrl = targetAsset
+                    ? targetAsset.browser_download_url
+                    : (fallbackAsset ? fallbackAsset.browser_download_url : (rel.html_url || null));
                 if (!downloadUrl && !rel.tag_name) return;
 
                 count++;
@@ -1892,12 +1908,13 @@ class SettingsManager {
     handleUpdateStatus(statusKey) {
         if (!this.isCheckingUpdates) return;
         console.log('Update Status:', statusKey);
+        const translated = window.i18n?.t(`settings.updateStatus.${statusKey}`) || statusKey;
         const statusText = document.getElementById('update-status-text');
         if (statusText) {
-            statusText.textContent = window.i18n?.t(`settings.updateStatus.${statusKey}`) || statusKey;
-            const modalHeading = document.getElementById('update-modal-status-heading');
-            if (modalHeading) modalHeading.textContent = window.i18n?.t(`settings.updateStatus.${statusKey}`) || statusKey;
+            statusText.textContent = translated;
         }
+        const modalHeading = document.getElementById('update-modal-status-heading');
+        if (modalHeading) modalHeading.textContent = translated;
     }
 
     /**
@@ -1907,6 +1924,7 @@ class SettingsManager {
      */
     handleUpdateFound(version) {
         if (!this.isCheckingUpdates) return;
+        this.isCheckingUpdates = false;
         console.log('Update Found:', version);
         const statusText = document.getElementById('update-status-text');
         const loaderContainer = document.getElementById('update-loader-container');
@@ -1924,12 +1942,36 @@ class SettingsManager {
         const installBtn = document.getElementById('update-modal-install-btn');
         const backBtn = document.getElementById('update-modal-back-btn');
 
-        if (modalSpinner) modalSpinner.style.display = 'flex';
-        if (modalHeading) modalHeading.textContent = window.i18n?.t('settings.checking') || 'Searching...';
-        if (modalDesc) modalDesc.textContent = '';
-        if (modalBadge) modalBadge.classList.add('hidden');
-        if (installBtn) installBtn.classList.add('hidden');
-        if (backBtn) backBtn.innerHTML = '✕ ' + (window.i18n?.t('common.cancel') || 'Cancel');
+        if (modalSpinner) modalSpinner.style.display = 'none';
+        if (modalHeading) modalHeading.textContent = window.i18n?.t('settings.updateFound') || 'Update Found';
+        if (modalDesc) modalDesc.textContent = window.i18n?.t('settings.updateNotification') || 'New Version Available!';
+        if (modalBadge) {
+            modalBadge.textContent = version;
+            modalBadge.classList.remove('hidden');
+        }
+        if (installBtn) {
+            installBtn.classList.remove('hidden');
+            installBtn.onclick = () => {
+                this.closeModal();
+                import('../js/update-prompt.js').then(({ UpdatePrompt }) => {
+                    UpdatePrompt.show(version);
+                }).catch(err => {
+                    console.error('Settings: Failed to load update-prompt.js', err);
+                    if (window.AndroidUpdate) {
+                        window.AndroidUpdate.downloadAndInstall();
+                    } else if (window.latestUpdateDownloadUrl) {
+                        window.open(window.latestUpdateDownloadUrl, '_blank');
+                    }
+                });
+            };
+            if (window.SpatialNav && typeof window.SpatialNav.setFocus === 'function') {
+                window.SpatialNav.setFocus(installBtn);
+            }
+        }
+        if (backBtn) {
+            backBtn.innerHTML = '✕ ' + (window.i18n?.t('common.close') || 'Close');
+            backBtn.onclick = () => this.closeModal();
+        }
 
         if (checkBtn) {
             checkBtn.style.display = 'inline-block';
