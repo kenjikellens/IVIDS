@@ -28,8 +28,8 @@ android {
         applicationId = "com.kenjigames.ivids"
         minSdk = 21
         targetSdk = 35
-        versionCode = 116
-        versionName = "v0.6.4"
+        versionCode = 117
+        versionName = "v0.6.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

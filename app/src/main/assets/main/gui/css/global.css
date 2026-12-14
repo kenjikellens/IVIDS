@@ -1517,7 +1517,8 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
 /* Inverted chevron when dropdown container is open */
 .advanced-dropdown-btn[aria-expanded="true"] .dropdown-chevron { transform: rotate(180deg); }
 
-/* Desktop-only: hide mobile advanced settings entry row. */
+/* Desktop-only: hide mobile category directory section and entry rows. */
+.settings-section:has(.setting-item--mobile-only),
 .setting-item--mobile-only { display: none; }
 
 /* ==========================================================================

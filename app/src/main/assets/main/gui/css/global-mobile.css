@@ -82,10 +82,10 @@
 .mobile-top-header__brand-name { color: var(--color-white); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
 /* Right-aligned circular Account and Settings quick action buttons. */
 .mobile-top-header__actions { align-items: center; display: inline-flex; flex-shrink: 0; gap: 8px; }
-/* Circular 40px tonal icon button inside mobile root header. */
-.mobile-top-header__icon-btn { -webkit-tap-highlight-color: transparent; align-items: center; background: var(--mobile-surface-chip); border: 0; border-radius: 50%; color: var(--color-white); cursor: pointer; display: inline-flex; height: 40px; justify-content: center; padding: 0; transition: background-color 140ms ease, transform 120ms ease; width: 40px; }
+/* Borderless transparent 40px icon trigger matching YouTube mobile top bar icons without pill circles. */
+.mobile-top-header__icon-btn { -webkit-tap-highlight-color: transparent; align-items: center; background: transparent; border: 0; border-radius: 50%; color: var(--color-white); cursor: pointer; display: inline-flex; height: 40px; justify-content: center; padding: 0; transition: opacity 140ms ease, transform 120ms ease; width: 40px; }
 /* Masked Account and Settings icons rendered crisply inside header buttons. */
-.mobile-top-header__icon { background-color: currentColor; display: block; height: 20px; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; -webkit-mask-size: contain; mask-position: center; mask-repeat: no-repeat; mask-size: contain; width: 20px; }
+.mobile-top-header__icon { background-color: currentColor; display: block; height: 22px; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; -webkit-mask-size: contain; mask-position: center; mask-repeat: no-repeat; mask-size: contain; width: 22px; }
 /* Mask SVG source for mobile header Account quick shortcut. */
 .mobile-top-header__icon--account { -webkit-mask-image: url('../images/account.svg'); mask-image: url('../images/account.svg'); }
 /* Mask SVG source for mobile header Settings quick shortcut. */
@@ -96,8 +96,10 @@
 .mobile-top-header__back-svg { display: block; height: 24px; width: 24px; }
 /* Truncating 18px title label inside mobile subpage top bar. */
 .mobile-top-header__title { color: var(--color-white); flex: 1 1 auto; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Approved by user: IVIDS Music mobile press micro-scale on top header triggers. */
-.mobile-top-header__icon-btn:active, .mobile-top-header__back-btn:active { background: rgba(255, 255, 255, 0.16); transform: scale(0.965); }
+/* Approved by user: IVIDS Music mobile press micro-scale on top header triggers without background circles. */
+.mobile-top-header__icon-btn:active { background: transparent; opacity: 0.7; transform: scale(0.965); }
+/* Approved by user: subtle translucent highlight on top back chevron press. */
+.mobile-top-header__back-btn:active { background: rgba(255, 255, 255, 0.14); transform: scale(0.965); }
 
 /* Inline non-blocking offline status strip docked cleanly below MobileTopHeader. */
 .mobile-offline-strip {
@@ -1316,19 +1318,22 @@ html, body, .app-shell { background-color: var(--mobile-surface); }
 /* Keyboard accessibility outline on mobile toggle controls. */
 .app-shell .form-toggle:focus-visible { outline: 2px solid var(--color-white); outline-offset: 2px; }
 
-/* Settings page edge-to-edge scrolling container centered for tablet width caps. */
-.app-shell .settings-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: 12px 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }
-/* Left-aligned Settings page header above grouped flat list sections. */
-.app-shell .settings-header { margin-bottom: 12px; padding: 12px 18px 4px; text-align: left; }
-/* Hides desktop subtitle helper paragraph on compact Settings header. */
+/* Settings page edge-to-edge scrolling container compacted cleanly below MobileTopHeader. */
+.app-shell .settings-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }
+/* Hides duplicate Settings H1 heading and desktop helper copy because MobileTopHeader shows route title. */
+.app-shell .settings-header,
 .app-shell .settings-header p { display: none; }
 
-/* Borderless mobile settings group container. */
-.app-shell .settings-section { background: transparent; border: 0; border-radius: 0; box-shadow: none; margin: 0 0 16px; padding: 0; }
-/* Uppercase section header typography across Settings and Advanced Settings sub-page. */
+/* Borderless mobile settings group container spanning edge-to-edge cleanly in page and modal views. */
+.app-shell .settings-section,
+.modal.modal--grouped-list .settings-section { background: transparent; border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0; }
+/* Reveals the mobile YouTube-style category directory wrapper hidden on Desktop/TV layouts. */
+.app-shell .settings-container > .settings-section:has(.setting-item--mobile-only) { display: block; }
+/* Hides non-category desktop sections from top-level mobile Settings until mounted into submenu modal. */
+.app-shell .settings-container > .settings-section:not(:has(.setting-item--mobile-only)) { display: none; }
+/* Hides redundant inner section titles on mobile category list and YouTube-style category submenu header. */
 .app-shell .settings-section .section-title,
-.modal.modal--grouped-list .section-title { border: 0; color: var(--mobile-muted); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.06em; margin: 0; padding: 16px 18px 8px; text-transform: uppercase; }
-/* Hides decorative section title icons on mobile clean typography headers. */
+.modal.modal--grouped-list .section-title,
 .app-shell .settings-section .section-title__icon,
 .modal.modal--grouped-list .section-title__icon { display: none; }
 /* Edge-to-edge zero horizontal dialog padding for grouped, option-list, and bottom-sheet modals. */
@@ -1357,7 +1362,7 @@ html, body, .app-shell { background-color: var(--mobile-surface); }
     outline: none;
 }
 
-/* Shared mobile edge-to-edge touch row base across settings, modals, providers, languages, and app info. */
+/* Shared mobile edge-to-edge compact touch row base across settings categories, modals, providers, and info. */
 .app-shell .settings-container .setting-item,
 .modal .settings-container .setting-item,
 .modal.modal--grouped-list .setting-item,
@@ -1365,11 +1370,8 @@ html, body, .app-shell { background-color: var(--mobile-surface); }
 .provider-item,
 .modal .language-card,
 .modal.modal--app-info .app-info-row,
-.app-shell .settings-container .btn--list-row { align-items: center; background: transparent; border: 0; border-bottom: 1px solid var(--mobile-border); border-radius: 0; box-shadow: none; box-sizing: border-box; cursor: pointer; display: flex; justify-content: space-between; min-height: 54px; transition: background-color 100ms ease; width: 100%; }
-/* Shared top hairline border on first mobile list row in each section. */
-.app-shell .settings-container .setting-item:first-of-type,
-.modal .settings-container .setting-item:first-of-type,
-.modal.modal--grouped-list .setting-item:first-of-type,
+.app-shell .settings-container .btn--list-row { align-items: center; background: transparent; border: 0; border-bottom: 1px solid var(--mobile-border); border-radius: 0; box-shadow: none; box-sizing: border-box; cursor: pointer; display: flex; justify-content: space-between; min-height: 48px; transition: background-color 100ms ease; width: 100%; }
+/* Shared top hairline border removed on first top row inside Settings for cleaner YouTube edge flow. */
 .modal .provider-item:first-child,
 .provider-item:first-child,
 .modal .language-card:first-child,
@@ -1380,22 +1382,22 @@ html, body, .app-shell { background-color: var(--mobile-surface); }
 .modal.modal--grouped-list .setting-item:active,
 .modal .language-card:active,
 .app-shell .settings-container .btn--list-row:active { background: var(--surface-overlay-soft); }
-/* Consistent horizontal row padding and left-aligned typography on settings rows. */
+/* Compact horizontal and vertical row padding on mobile settings and category submenu rows. */
 .app-shell .settings-container .setting-item,
 .modal .settings-container .setting-item,
-.modal.modal--grouped-list .setting-item { padding: 14px 20px; text-align: left; }
-/* Flexible label/description text column inside mobile settings rows. */
+.modal.modal--grouped-list .setting-item { padding: 11px 18px; text-align: left; }
+/* Flexible label text column inside mobile settings rows. */
 .app-shell .settings-container .setting-info,
 .modal .settings-container .setting-info,
 .modal.modal--grouped-list .setting-info { flex: 1 1 auto; min-width: 0; padding-right: 12px; }
-/* Regular-weight crisp primary label typography inside mobile settings rows. */
+/* Crisp primary label typography inside compact mobile settings rows. */
 .app-shell .settings-container .setting-label,
 .modal .settings-container .setting-label,
-.modal.modal--grouped-list .setting-label { color: var(--mobile-text); font-size: var(--text-md); font-weight: 400; line-height: 1.35; margin: 0; }
-/* Muted secondary helper copy below label inside mobile settings rows. */
+.modal.modal--grouped-list .setting-label { color: var(--mobile-text); font-size: var(--text-base); font-weight: 500; line-height: 1.3; margin: 0; }
+/* Hides verbose subtitles on mobile Settings and Account rows for compact scannable rows. */
 .app-shell .settings-container .setting-description,
 .modal .settings-container .setting-description,
-.modal.modal--grouped-list .setting-description { color: var(--mobile-muted); display: block; font-size: var(--text-sm); line-height: 1.35; margin-top: 2px; }
+.modal.modal--grouped-list .setting-description { display: none; }
 
 /* Right-aligned value readout and chevron control cluster in settings rows. */
 .app-shell .settings-container .setting-control,
@@ -1530,26 +1532,27 @@ html, body, .app-shell { background-color: var(--mobile-surface); }
 .modal .select-options-list .chip--option.is-active,
 .modal .select-options-list .chip--option.active { background: transparent; border-color: var(--mobile-border); color: var(--primary-color); }
 
-/* Mobile Account view container matching Settings edge-to-edge ObsidianStage layout. */
-.app-shell .account-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: 12px 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }
-/* Inline Account header aligning title left and quick Settings gear icon right on mobile. */
-.app-shell .account-header { align-items: center; display: flex; justify-content: space-between; margin-bottom: 12px; padding: 8px 18px 4px; text-align: left; }
-/* Displays compact Settings gear shortcut button inside mobile Account header. */
-.app-shell .account-header__settings-btn { display: inline-flex; flex: 0 0 40px; height: 40px; min-height: 40px; min-width: 40px; width: 40px; }
+/* Compact mobile Account view matching borderless top-bar header without duplicate title noise. */
+.app-shell .account-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }
+/* Hides duplicate in-page Account heading and section label covered by MobileTopHeader. */
+.app-shell .account-header,
+.app-shell .account-section .section-title { display: none; }
+/* Renders mobile Account settings shortcut purely as a transparent icon when shown. */
+.app-shell .account-header__settings-btn { background: transparent; border: 0; display: inline-flex; flex: 0 0 40px; height: 40px; min-height: 40px; min-width: 40px; width: 40px; }
 /* Borderless Account section block spanning edge to edge on mobile. */
-.app-shell .account-section { background: transparent; border: 0; border-radius: 0; box-sizing: border-box; box-shadow: none; margin-bottom: 16px; padding: 0; width: 100%; }
-/* Uppercase muted section title above Account rows on mobile. */
-.app-shell .account-section .section-title { border: 0; color: var(--mobile-muted); font-size: var(--text-xs); font-weight: 600; letter-spacing: 0.06em; margin: 0; padding: 16px 18px 8px; text-transform: uppercase; }
-/* Edge-to-edge user profile strip bounded by top and bottom hairline dividers. */
-.app-shell .profile-display { align-items: center; border-bottom: 1px solid var(--mobile-border); border-top: 1px solid var(--mobile-border); box-sizing: border-box; display: flex; gap: 16px; padding: 16px 20px; text-align: left; width: 100%; }
-/* Compact 56px flat avatar circle on mobile Account profile strip. */
-.app-shell .profile-avatar.large { align-items: center; background: var(--mobile-surface-chip); border: 1px solid var(--mobile-border-strong); border-radius: 50%; box-shadow: none; color: var(--color-white); display: flex; flex: 0 0 56px; font-size: 22px; font-weight: 700; height: 56px; justify-content: center; width: 56px; }
-/* Shrinking column layout next to user avatar on mobile Account screen. */
-.app-shell .profile-details { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-width: 0; }
-/* Left-aligned truncating username label on mobile Account profile row. */
-.app-shell .profile-name-text { color: var(--mobile-text); font-size: var(--text-lg); font-weight: 600; margin: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-/* Full-width stacked profile action buttons on mobile Account screen. */
-.app-shell .profile-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; width: 100%; }
+.app-shell .account-section { background: transparent; border: 0; border-radius: 0; box-sizing: border-box; box-shadow: none; margin-bottom: 12px; padding: 0; width: 100%; }
+/* Compact user profile strip aligned under top header without subtitle headers or heavy padding. */
+.app-shell .profile-display { align-items: center; border-bottom: 1px solid var(--mobile-border); border-top: 0; box-sizing: border-box; display: flex; gap: 12px; padding: 14px 18px; text-align: left; width: 100%; }
+/* Compact 44px flat avatar circle on mobile Account profile strip. */
+.app-shell .profile-avatar.large { align-items: center; background: var(--mobile-surface-chip); border: 1px solid var(--mobile-border-strong); border-radius: 50%; box-shadow: none; color: var(--color-white); display: flex; flex: 0 0 44px; font-size: 18px; font-weight: 700; height: 44px; justify-content: center; width: 44px; }
+/* Shrinking column layout next to user avatar on compact mobile Account screen. */
+.app-shell .profile-details { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+/* Left-aligned truncating username label on compact mobile Account profile row. */
+.app-shell .profile-name-text { color: var(--mobile-text); font-size: var(--text-md); font-weight: 600; margin: 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+/* Compact side-by-side profile action buttons on mobile Account screen. */
+.app-shell .profile-actions { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; margin-top: 6px; width: 100%; }
+/* Slim horizontal button sizing inside compact mobile Account action strip. */
+.app-shell .profile-actions .btn { flex: 1 1 120px; min-height: 40px; min-width: 0; padding: 8px 14px; }
 
 /* Full-screen OLED Login screen layout bounded inside phone safe areas. */
 .app-shell .login-page-wrapper { align-items: flex-start; background: var(--mobile-surface); box-sizing: border-box; justify-content: center; min-height: 100dvh; overflow-y: auto; padding: calc(36px + env(safe-area-inset-top, 0px)) 22px calc(28px + env(safe-area-inset-bottom, 0px)); }
