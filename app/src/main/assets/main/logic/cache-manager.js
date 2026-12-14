@@ -8,6 +8,9 @@ class CacheManager {
         this.memoryCache = new Map();
         this.PREFIX = 'ivids_api_cache_';
         this.MAX_MEMORY_ITEMS = 50; // Prevent unbounded memory growth
+        this.MAX_SESSION_ENTRY_BYTES = 48 * 1024;
+        this._pendingStorageWrites = new Map();
+        this._flushTimer = null;
         this._startPeriodicCleanup();
     }
 
@@ -20,6 +23,11 @@ class CacheManager {
             const memItem = this.memoryCache.get(key);
             if (Date.now() < memItem.expiry) return true;
             this.memoryCache.delete(key);
+        }
+        if (this._pendingStorageWrites.has(key)) {
+            const pending = this._pendingStorageWrites.get(key);
+            if (Date.now() < pending.expiry) return true;
+            this._pendingStorageWrites.delete(key);
         }
         try {
             const stored = sessionStorage.getItem(this.PREFIX + key);
@@ -49,7 +57,21 @@ class CacheManager {
             this.memoryCache.delete(key);
         }
 
+        if (this._pendingStorageWrites.has(key)) {
+            const pending = this._pendingStorageWrites.get(key);
+            if (Date.now() < pending.expiry) {
+                this.setMemoryCache(key, pending);
+                return pending.value;
+            }
+            this._pendingStorageWrites.delete(key);
+        }
+
         // 2. Check Session Storage
+        if (this._pendingStorageWrites.has(key)) {
+            const pending = this._pendingStorageWrites.get(key);
+            if (Date.now() < pending.expiry) return true;
+            this._pendingStorageWrites.delete(key);
+        }
         try {
             const stored = sessionStorage.getItem(this.PREFIX + key);
             if (stored) {
@@ -69,7 +91,11 @@ class CacheManager {
     }
 
     /**
-     * Set item in cache.
+     * Caches a value in LRU memory immediately and schedules non-blocking sessionStorage persistence.
+     * Skips oversized serialized entries to prevent quota stalls on Android WebView.
+     * @param {string} key - Cache entry key.
+     * @param {any} value - Payload to cache.
+     * @param {number} [ttlMinutes=10] - Entry lifetime in minutes.
      */
     set(key, value, ttlMinutes = 10) {
         const expiry = Date.now() + (ttlMinutes * 60 * 1000);
@@ -77,14 +103,44 @@ class CacheManager {
 
         // Save to memory
         this.setMemoryCache(key, item);
+        this._pendingStorageWrites.set(key, item);
+        this._scheduleStorageFlush();
+    }
 
-        // Save to Session Storage
-        try {
-            sessionStorage.setItem(this.PREFIX + key, JSON.stringify(item));
-        } catch (e) {
-            if (e.name === 'QuotaExceededError') {
-                console.warn('CacheManager: SessionStorage quota exceeded, clearing old items');
-                this.clearExpiredStorage();
+    /**
+     * Defers JSON serialization and sessionStorage writes to idle time so scroll and render stay smooth.
+     */
+    _scheduleStorageFlush() {
+        if (this._flushTimer !== null) return;
+        const runFlush = () => {
+            this._flushTimer = null;
+            this._flushPendingWrites();
+        };
+        if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+            this._flushTimer = window.requestIdleCallback(runFlush, { timeout: 1500 });
+        } else {
+            this._flushTimer = setTimeout(runFlush, 100);
+        }
+    }
+
+    /**
+     * Flushes queued cache entries to sessionStorage while skipping payloads larger than MAX_SESSION_ENTRY_BYTES.
+     */
+    _flushPendingWrites() {
+        if (this._pendingStorageWrites.size === 0) return;
+        const entries = Array.from(this._pendingStorageWrites.entries());
+        this._pendingStorageWrites.clear();
+        for (const [key, item] of entries) {
+            try {
+                const serialized = JSON.stringify(item);
+                if (serialized.length > this.MAX_SESSION_ENTRY_BYTES) continue;
+                sessionStorage.setItem(this.PREFIX + key, serialized);
+            } catch (e) {
+                if (e.name === 'QuotaExceededError') {
+                    console.warn('CacheManager: SessionStorage quota exceeded, clearing old items');
+                    this.clearExpiredStorage();
+                    break;
+                }
             }
         }
     }
@@ -104,10 +160,19 @@ class CacheManager {
     }
 
     /**
-     * Clear all cached items.
+     * Clears in-memory cache, cancels pending deferred storage writes, and removes cached sessionStorage entries.
      */
     clear() {
         this.memoryCache.clear();
+        this._pendingStorageWrites.clear();
+        if (this._flushTimer !== null) {
+            if (typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
+                try { window.cancelIdleCallback(this._flushTimer); } catch (_) { clearTimeout(this._flushTimer); }
+            } else {
+                clearTimeout(this._flushTimer);
+            }
+            this._flushTimer = null;
+        }
         try {
             const keysToRemove = [];
             for (let i = 0; i < sessionStorage.length; i++) {

@@ -23,7 +23,7 @@ export class EpgManager {
     static MAX_GUIDE_CACHE_PC = 2;
     static MAX_GUIDE_CACHE_LOW_RAM = 1;
     static MAX_CHANNEL_PROGRAM_CACHE = 150;
-    static MAX_DECOMPRESSED_BYTES_PC = 20 * 1024 * 1024;
+    static MAX_DECOMPRESSED_BYTES_PC = 80 * 1024 * 1024;
     static MAX_DECOMPRESSED_BYTES_LOW_RAM = 8 * 1024 * 1024;
 
     /**

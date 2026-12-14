@@ -215,7 +215,7 @@
 
         <!-- App Info Settings Container -->
         <div id="app-info-section" class="settings-section settings-section--app-info">
-            <button id="app-info-btn" class="btn btn--secondary btn--block focusable universal-onclick" type="button">
+            <button id="app-info-btn" class="btn btn--secondary btn--block btn--list-row focusable universal-onclick" type="button">
                 <img src="images/info.svg" class="btn__icon" alt="">
                 <span data-i18n="settings.appInfo">App Info</span>
                 <img src="images/arrow.svg" class="btn__chevron" alt="" aria-hidden="true">
@@ -224,7 +224,7 @@
     </div>
 
     <!-- Mobile-Only Entry Row for Advanced Settings Popup -->
-    <div id="mobile-advanced-item" class="setting-item universal-onclick">
+    <div id="mobile-advanced-item" class="setting-item setting-item--mobile-only universal-onclick">
         <div class="setting-info">
             <div class="setting-label" data-i18n="settings.advancedSettings">Advanced Settings</div>
         </div>
@@ -237,7 +237,7 @@
 </div>
 
 <!-- Language Modal -->
-<div id="language-modal" class="modal" role="dialog" aria-modal="true">
+<div id="language-modal" class="modal modal--language modal--auto-apply" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <div class="language-modal__heading">
             <button type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
@@ -270,7 +270,7 @@
 </div>
 
 <!-- Color Modal -->
-<div id="color-modal" class="modal" role="dialog" aria-modal="true">
+<div id="color-modal" class="modal modal--auto-apply" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
             <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -319,7 +319,7 @@
 
 
 <!-- Update Mode Modal -->
-<div id="update-mode-modal" class="modal" role="dialog" aria-modal="true">
+<div id="update-mode-modal" class="modal modal--auto-apply" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
             <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -346,7 +346,7 @@
 </div>
 
 <!-- Version Selector Modal -->
-<div id="version-selector-modal" class="modal" role="dialog" aria-modal="true">
+<div id="version-selector-modal" class="modal modal--versions modal--auto-apply" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--lg">
         <button type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable" aria-label="Back">
             <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -356,7 +356,7 @@
         </button>
         <h2 class="modal__title" data-i18n="settings.selectVersion">Select Version</h2>
         <div class="modal__body modal__body--scroll">
-            <div id="version-list-loader" class="loader-center-container hidden">
+            <div id="version-list-loader" class="loader-center-container version-list-loader hidden">
                 <div class="ivids-loader"></div>
             </div>
             <div id="version-options" class="version-option-list">
@@ -410,7 +410,7 @@
 </div>
 
 <!-- App Info Modal -->
-<div id="app-info-modal" class="modal" role="dialog" aria-modal="true">
+<div id="app-info-modal" class="modal modal--app-info modal--auto-apply" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
             <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -446,7 +446,7 @@
 </div>
 
 <!-- Changes Modal -->
-<div id="changes-modal" class="modal" role="dialog" aria-modal="true">
+<div id="changes-modal" class="modal modal--changes" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--lg">
         <button type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
             <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -465,7 +465,7 @@
 </div>
 
 <!-- Update Check Modal -->
-<div id="update-check-modal" class="modal" role="dialog" aria-modal="true">
+<div id="update-check-modal" class="modal modal--update-check" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back" type="button">
             <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -490,7 +490,7 @@
 </div>
 
 <!-- Advanced Settings Modal (Mobile Popup Sub-page) -->
-<div id="advanced-settings-modal" class="modal" role="dialog" aria-modal="true">
+<div id="advanced-settings-modal" class="modal modal--grouped-list" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back" type="button">
             <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -601,7 +601,7 @@
 </div>
 
 <!-- Response Delay Modal -->
-<div id="delay-action-modal" class="modal" role="dialog" aria-modal="true">
+<div id="delay-action-modal" class="modal modal--auto-apply" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back" type="button">
             <img src="images/back.svg" class="btn__icon" alt="Back">

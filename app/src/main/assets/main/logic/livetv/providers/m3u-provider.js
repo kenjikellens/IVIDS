@@ -26,9 +26,27 @@ export class M3uProvider extends BaseStreamProvider {
     }
 
     /**
+     * Unwraps accidental /proxy?url= wrappers when a proxy server rewrites playlist entries.
+     * Ensures stored Channel URLs always hold direct upstream HTTP/HTTPS endpoints.
+     *
+     * @param {string} rawUrl - Parsed entry URL from M3U text.
+     * @returns {string} Unwrapped upstream HTTP/HTTPS URL or original string.
+     */
+    _unwrapProxyEntryUrl(rawUrl) {
+        if (!rawUrl || !rawUrl.includes('/proxy?url=')) return rawUrl;
+        try {
+            const parsed = new URL(rawUrl, 'http://localhost');
+            const unwrapped = parsed.searchParams.get('url');
+            return unwrapped || rawUrl;
+        } catch (_) {
+            return rawUrl;
+        }
+    }
+
+    /**
      * Fetches the playlist content (using direct CORS first for public GitHub/iptv-org playlists,
-     * falling back to the local proxy) and returns normalized Channel instances with explicit country metadata.
-     * 
+     * falling back to the local proxy with raw=1) and returns normalized Channel instances with explicit country metadata.
+     *
      * @returns {Promise<Array<Channel>>} Parsed channels.
      */
     async fetchChannels() {
@@ -44,13 +62,17 @@ export class M3uProvider extends BaseStreamProvider {
                 try {
                     response = await this.fetchWithTimeout(optimizedPlaylistUrl);
                 } catch (directErr) {
+                    console.warn(`[M3uProvider] Direct CORS fetch failed for ${this.name}; retrying via proxy:`, directErr?.message || directErr);
                     response = null;
                 }
             }
 
             if (!response || !response.ok) {
-                const targetUrl = proxyUrl(optimizedPlaylistUrl);
-                response = await this.fetchWithTimeout(targetUrl);
+                const proxiedUrl = proxyUrl(optimizedPlaylistUrl);
+                const rawTargetUrl = proxiedUrl.includes('/proxy?') && !proxiedUrl.includes('&raw=')
+                    ? `${proxiedUrl}&raw=1`
+                    : proxiedUrl;
+                response = await this.fetchWithTimeout(rawTargetUrl);
             }
 
             if (!response.ok) {
@@ -61,7 +83,8 @@ export class M3uProvider extends BaseStreamProvider {
             const rawText = await response.text();
             const parsedItems = M3UParser.parse(rawText);
 
-            return parsedItems
+            const normalizedChannels = parsedItems
+                .map(item => ({ ...item, url: this._unwrapProxyEntryUrl((item.url || '').trim()) }))
                 .filter(item => {
                     const rawName = (item.name || '').toLowerCase();
                     const rawUrl = (item.url || '').toLowerCase();
@@ -89,8 +112,13 @@ export class M3uProvider extends BaseStreamProvider {
                         headers: mergedHeaders
                     });
                 });
+
+            if (parsedItems.length > 0 && normalizedChannels.length === 0) {
+                console.warn(`[M3uProvider] All ${parsedItems.length} parsed entries were filtered out for ${this.name}`);
+            }
+            return normalizedChannels;
         } catch (error) {
-            console.warn(`[M3uProvider] Failed to load ${this.name}:`, error.message);
+            console.warn(`[M3uProvider] Failed to load ${this.name} (${this.url}):`, error?.name || '', error?.message || error);
             return [];
         }
     }

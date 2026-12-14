@@ -2,6 +2,7 @@ import { Router } from '../js/router.js';
 import { SpatialNav } from '../js/spatial-nav.js';
 import { applyAccentColorTheme } from '../js/utils/ui-helper.js';
 import { getActiveAccount, clearActiveAccountCache } from '../../logic/account-helper.js';
+import { PersistentStorage } from '../../logic/persistent-storage.js';
 // Import session clearing logic to reset cloud credentials on logout
 import { clearSession } from '../../logic/crypto.js';
 
@@ -20,6 +21,16 @@ export async function init() {
     const signInBtn = document.getElementById('account-sign-in-btn');
     const createAccBtn = document.getElementById('account-create-acc-btn');
     const signOutBtn = document.getElementById('account-sign-out-btn');
+    const settingsBtn = document.getElementById('account-settings-btn');
+
+    if (settingsBtn) {
+        /**
+         * Navigates directly from the mobile Account header into Settings.
+         */
+        settingsBtn.onclick = () => {
+            Router.loadPage('settings', {}, true);
+        };
+    }
 
     // Hide all actions first
     if (signInBtn) {
@@ -86,17 +97,17 @@ export async function init() {
     }
 
     if (signOutBtn) {
+        /**
+         * Signs out the active cloud/local profile, purges PersistentStorage credentials,
+         * restores default accent styling, and reloads the account view.
+         */
         signOutBtn.onclick = () => {
-            // Remove user profiles and session data from local storage
-            localStorage.removeItem('ivids-current-profile');
-            localStorage.removeItem('ivids-cloud-session');
+            PersistentStorage.removeItem('ivids-current-profile');
+            PersistentStorage.removeItem('ivids-cloud-session');
             clearActiveAccountCache();
-            
-            // Clear in-memory crypto credentials
             clearSession();
-            
-            // Reapply primary/accent color to default settings if any, or reload
-            const savedSettings = localStorage.getItem('ivids-settings');
+
+            const savedSettings = PersistentStorage.getItem('ivids-settings');
             let globalSettings = {};
             if (savedSettings) {
                 try {
@@ -106,7 +117,7 @@ export async function init() {
                 }
             }
             applyAccentColorTheme(globalSettings.accentColor || '#46d369');
-            
+
             // Reset Router's current page to force reload the account view
             Router.currentPage = null;
             Router.loadPage('account');

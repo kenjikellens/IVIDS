@@ -10,6 +10,7 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.PushbackInputStream;
 import java.net.ConnectException;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
@@ -36,6 +37,7 @@ public final class AndroidStreamProxy {
     private static final long DNS_CACHE_TTL_MS = 60_000L;
     private static final long DEAD_HOST_TTL_MS = 300_000L;
     private static final int MAX_HOST_CACHE_ENTRIES = 256;
+    private static final int MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 
     private static final ConcurrentHashMap<String, CacheEntry> SAFE_DNS_CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Long> DEAD_HOST_CACHE = new ConcurrentHashMap<>();
@@ -96,9 +98,10 @@ public final class AndroidStreamProxy {
         }
         Map<String, String> reqHeaders = request.getRequestHeaders();
         if (reqHeaders == null) {
-            return false;
+            return true;
         }
         boolean hasTrustedCallerHeader = false;
+        String secFetchDest = "";
         for (Map.Entry<String, String> entry : reqHeaders.entrySet()) {
             if (entry.getKey() == null || entry.getValue() == null) continue;
             String keyLower = entry.getKey().toLowerCase(Locale.ROOT);
@@ -111,8 +114,8 @@ public final class AndroidStreamProxy {
                 hasTrustedCallerHeader = true;
             }
             if ("sec-fetch-dest".equals(keyLower)) {
-                String destLower = val.toLowerCase(Locale.ROOT);
-                if ("document".equals(destLower) || "iframe".equals(destLower)) {
+                secFetchDest = val.toLowerCase(Locale.ROOT);
+                if ("document".equals(secFetchDest) || "iframe".equals(secFetchDest)) {
                     return false;
                 }
             }
@@ -124,7 +127,7 @@ public final class AndroidStreamProxy {
                 }
             }
         }
-        return hasTrustedCallerHeader;
+        return hasTrustedCallerHeader || "video".equals(secFetchDest) || "audio".equals(secFetchDest) || secFetchDest.isEmpty();
     }
 
     /**
@@ -170,20 +173,8 @@ public final class AndroidStreamProxy {
                 return false;
             }
             for (InetAddress addr : addresses) {
-                if (addr.isAnyLocalAddress()
-                        || addr.isLoopbackAddress()
-                        || addr.isLinkLocalAddress()
-                        || addr.isMulticastAddress()) {
+                if (!isSafeIpAddress(addr)) {
                     return false;
-                }
-                byte[] rawBytes = addr.getAddress();
-                if (rawBytes.length == 4) {
-                    int b0 = rawBytes[0] & 0xFF;
-                    int b1 = rawBytes[1] & 0xFF;
-                    // Reject 127.0.0.0/8, 0.0.0.0/8, 169.254.0.0/16 (link-local), and 100.64.0.0/10 (CGNAT)
-                    if (b0 == 127 || b0 == 0 || (b0 == 169 && b1 == 254) || (b0 == 100 && b1 >= 64 && b1 <= 127)) {
-                        return false;
-                    }
                 }
             }
             cacheDnsSafety(hostLower, true);
@@ -191,6 +182,57 @@ public final class AndroidStreamProxy {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * Validates an individual IPv4 or IPv6 address against loopback, link-local, CGNAT,
+     * IPv6 ULA/site-local, and IPv4-mapped IPv6 bypass patterns while keeping IPv4 LAN IPTV reachable.
+     *
+     * @param addr Resolved IP address.
+     * @return true if safe to proxy, false otherwise.
+     */
+    static boolean isSafeIpAddress(InetAddress addr) {
+        if (addr == null
+                || addr.isAnyLocalAddress()
+                || addr.isLoopbackAddress()
+                || addr.isLinkLocalAddress()
+                || addr.isMulticastAddress()) {
+            return false;
+        }
+        byte[] rawBytes = addr.getAddress();
+        if (rawBytes.length == 4) {
+            return isSafeIpv4Bytes(rawBytes[0] & 0xFF, rawBytes[1] & 0xFF);
+        }
+        if (rawBytes.length == 16) {
+            int b0 = rawBytes[0] & 0xFF;
+            int b1 = rawBytes[1] & 0xFF;
+            // Reject IPv6 ULA (fc00::/7) and deprecated site-local (fec0::/10)
+            if ((b0 & 0xFE) == 0xFC || (b0 == 0xFE && (b1 & 0xC0) == 0xC0)) {
+                return false;
+            }
+            boolean isIpv4Mapped = true;
+            for (int i = 0; i < 10; i++) {
+                if (rawBytes[i] != 0) {
+                    isIpv4Mapped = false;
+                    break;
+                }
+            }
+            if (isIpv4Mapped && (rawBytes[10] & 0xFF) == 0xFF && (rawBytes[11] & 0xFF) == 0xFF) {
+                return isSafeIpv4Bytes(rawBytes[12] & 0xFF, rawBytes[13] & 0xFF);
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Checks IPv4 leading octets against loopback, unspecified, link-local, and CGNAT ranges.
+     *
+     * @param b0 First IPv4 octet (0..255).
+     * @param b1 Second IPv4 octet (0..255).
+     * @return true if allowed for upstream proxy connections.
+     */
+    private static boolean isSafeIpv4Bytes(int b0, int b1) {
+        return b0 != 127 && b0 != 0 && !(b0 == 169 && b1 == 254) && !(b0 == 100 && b1 >= 64 && b1 <= 127);
     }
 
     /**
@@ -295,6 +337,7 @@ public final class AndroidStreamProxy {
         String referer = proxyUri.getQueryParameter("referer");
         String origin = proxyUri.getQueryParameter("origin");
         String userAgent = proxyUri.getQueryParameter("user-agent");
+        boolean rawMode = "1".equals(proxyUri.getQueryParameter("raw"));
         String incomingRange = extractIncomingHeader(request, "Range");
 
         String lowerUrl = targetUrl.toLowerCase(Locale.ROOT);
@@ -398,7 +441,7 @@ public final class AndroidStreamProxy {
             return LocalAssetHandler.buildErrorResponse(statusCode >= 400 ? statusCode : 502, "Upstream Error", corsHeaders);
         }
 
-        return buildProxyWebResponse(conn, targetUrl, lowerUrl, statusCode, winningUa, winningRef, winningOrig, corsHeaders);
+        return buildProxyWebResponse(conn, targetUrl, lowerUrl, statusCode, winningUa, winningRef, winningOrig, rawMode, corsHeaders);
     }
 
     private static WebResourceResponse buildProxyWebResponse(
@@ -409,6 +452,7 @@ public final class AndroidStreamProxy {
             String winningUa,
             String winningRef,
             String winningOrig,
+            boolean rawMode,
             Map<String, String> corsHeaders) {
         try {
             String contentType = conn.getContentType();
@@ -418,8 +462,28 @@ public final class AndroidStreamProxy {
             String contentEncoding = conn.getContentEncoding();
             boolean isGzipEncoded = (contentEncoding != null && contentEncoding.toLowerCase(Locale.ROOT).contains("gzip"))
                     || lowerUrl.endsWith(".gz");
-            boolean isM3u8 = lowerUrl.contains(".m3u8") || contentType.toLowerCase(Locale.ROOT).contains("mpegurl");
             InputStream rawStream = isGzipEncoded ? new GZIPInputStream(conn.getInputStream()) : conn.getInputStream();
+
+            boolean isM3u8 = false;
+            if (!rawMode && statusCode != 206 && !isGzipEncoded && !contentType.toLowerCase(Locale.ROOT).startsWith("video/")) {
+                PushbackInputStream peekStream = new PushbackInputStream(rawStream, 8192);
+                byte[] peekBuf = new byte[4096];
+                int peeked = peekStream.read(peekBuf);
+                if (peeked > 0) {
+                    peekStream.unread(peekBuf, 0, peeked);
+                    String headText = new String(peekBuf, 0, peeked, StandardCharsets.UTF_8);
+                    boolean hasHlsTags = headText.contains("#EXT-X-");
+                    boolean isChannelPlaylist = headText.contains("#EXTM3U") && headText.contains("#EXTINF:") && !hasHlsTags;
+                    isM3u8 = !isChannelPlaylist && (
+                            lowerUrl.contains(".m3u8")
+                            || contentType.toLowerCase(Locale.ROOT).contains("mpegurl")
+                            || (headText.contains("#EXTM3U") && hasHlsTags)
+                    );
+                } else {
+                    isM3u8 = lowerUrl.contains(".m3u8") || contentType.toLowerCase(Locale.ROOT).contains("mpegurl");
+                }
+                rawStream = peekStream;
+            }
 
             if (isM3u8 && statusCode != 206) {
                 byte[] bodyBytes = rewriteM3u8Manifest(conn, rawStream, targetUrl, winningRef, winningOrig, winningUa);
@@ -481,7 +545,12 @@ public final class AndroidStreamProxy {
             URI baseUri = new URI(targetUrl);
 
             String line;
+            int totalBytes = 0;
             while ((line = reader.readLine()) != null) {
+                totalBytes += line.length() + 1;
+                if (totalBytes > MAX_MANIFEST_BYTES) {
+                    throw new IOException("M3U8 manifest exceeds maximum allowed size");
+                }
                 String trimmed = line.trim();
                 if (trimmed.isEmpty()) continue;
                 if (trimmed.startsWith("#")) {
@@ -493,8 +562,10 @@ public final class AndroidStreamProxy {
                             String resolvedUri = (rawUri.startsWith("http://") || rawUri.startsWith("https://"))
                                     ? rawUri
                                     : baseUri.resolve(rawUri).toString();
-                            String proxiedUri = "/proxy?url=" + URLEncoder.encode(resolvedUri, "UTF-8") + suffix;
-                            trimmed = trimmed.substring(0, uStart) + proxiedUri + trimmed.substring(uEnd);
+                            if (resolvedUri.startsWith("http://") || resolvedUri.startsWith("https://")) {
+                                String proxiedUri = "/proxy?url=" + URLEncoder.encode(resolvedUri, "UTF-8") + suffix;
+                                trimmed = trimmed.substring(0, uStart) + proxiedUri + trimmed.substring(uEnd);
+                            }
                         }
                     }
                     sb.append(trimmed).append("\n");
@@ -502,10 +573,12 @@ public final class AndroidStreamProxy {
                     String resolved = (trimmed.startsWith("http://") || trimmed.startsWith("https://"))
                             ? trimmed
                             : baseUri.resolve(trimmed).toString();
-                    sb.append("/proxy?url=")
-                      .append(URLEncoder.encode(resolved, "UTF-8"))
-                      .append(suffix)
-                      .append("\n");
+                    if (resolved.startsWith("http://") || resolved.startsWith("https://")) {
+                        sb.append("/proxy?url=")
+                          .append(URLEncoder.encode(resolved, "UTF-8"))
+                          .append(suffix)
+                          .append("\n");
+                    }
                 }
             }
         } finally {

@@ -21,8 +21,39 @@
  */
 
 import { StreamOptimizer } from './stream-optimizer.js';
+import { HlsLoader } from '../../../gui/js/hls-loader.js';
+import { UrlSecurityPolicy } from '../../../gui/js/utils/url-security-policy.js';
+
+const DEAD_HOST_TTL_MS = 30 * 1000;
 
 export class LiveStreamEngine {
+    /**
+     * Checks whether a host is temporarily quarantined after a gateway/DNS failure.
+     * Purges expired entries automatically so shared CDNs recover cleanly.
+     *
+     * @param {string} host - Lowercase hostname.
+     * @returns {boolean} True while within the temporary quarantine window.
+     */
+    static _isHostDead(host) {
+        if (!host) return false;
+        const expiry = LiveStreamEngine._deadHosts.get(host);
+        if (!expiry) return false;
+        if (Date.now() > expiry) {
+            LiveStreamEngine._deadHosts.delete(host);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Marks an upstream host as temporarily unreachable for 30 seconds after 502/504 errors.
+     *
+     * @param {string} host - Lowercase hostname.
+     */
+    static _markHostDead(host) {
+        if (!host) return;
+        LiveStreamEngine._deadHosts.set(host, Date.now() + DEAD_HOST_TTL_MS);
+    }
     /**
      * Initializes a new LiveStreamEngine bound to a target HTMLVideoElement.
      *
@@ -91,9 +122,16 @@ export class LiveStreamEngine {
             this.onLoading(channel);
         }
 
+        await HlsLoader.ensureLoaded();
+        if (genId !== this.generationId) return false;
+        if (typeof window === 'undefined' || typeof window.Hls === 'undefined') {
+            console.warn(`[LiveStreamEngine] Hls.js unavailable for "${channel.name || 'stream'}"; using native video fallback only.`);
+        }
+
         const rawUrl = (channel.url || '').trim();
         const primaryUrl = StreamOptimizer.optimizeStreamUrl(rawUrl);
         if (!primaryUrl) {
+            console.warn(`[LiveStreamEngine] Missing stream URL for "${channel.name || 'unknown'}"`);
             if (this.onOffline) this.onOffline(channel, 'Missing stream URL');
             return false;
         }
@@ -111,7 +149,7 @@ export class LiveStreamEngine {
             });
         }
 
-        const orderedCandidates = candidateUrls.filter(u => !LiveStreamEngine._deadHosts.has(LiveStreamEngine._extractUpstreamHost(u)));
+        const orderedCandidates = candidateUrls.filter(u => !LiveStreamEngine._isHostDead(LiveStreamEngine._extractUpstreamHost(u)));
         let effectiveCandidates = orderedCandidates.length > 0
             ? orderedCandidates
             : (this.isPreview ? [] : candidateUrls);
@@ -120,6 +158,7 @@ export class LiveStreamEngine {
         if (this.isPreview && effectiveCandidates.length > 2) {
             effectiveCandidates = effectiveCandidates.slice(0, 2);
         }
+        console.log(`[LiveStreamEngine] Loading "${channel.name || 'stream'}" (${effectiveCandidates.length}/${candidateUrls.length} candidates, preview: ${this.isPreview})`);
 
         for (let i = 0; i < effectiveCandidates.length; i++) {
             if (genId !== this.generationId) return false;
@@ -146,6 +185,7 @@ export class LiveStreamEngine {
 
         if (genId === this.generationId) {
             this._cleanupCurrentAttempt();
+            console.warn(`[LiveStreamEngine] All playback routes exhausted for "${channel.name || 'stream'}" (${UrlSecurityPolicy.redactUrlSecrets(primaryUrl)})`);
             if (this.onOffline) {
                 this.onOffline(channel, 'All playback routes exhausted');
             }
@@ -239,6 +279,7 @@ export class LiveStreamEngine {
             };
 
             this.watchdogTimer = setTimeout(() => {
+                console.warn(`[LiveStreamEngine] Timeout (${timeoutMs}ms) loading ${UrlSecurityPolicy.redactUrlSecrets(endpointUrl)}`);
                 this._cleanupCurrentAttempt();
                 finish(false);
             }, timeoutMs);
@@ -285,6 +326,16 @@ export class LiveStreamEngine {
 
                 const onVideoPlaying = () => {
                     video.removeEventListener('playing', onVideoPlaying);
+                    console.log(`[LiveStreamEngine] Playing "${channel.name || 'stream'}" (${detectedQuality}, ${video.videoWidth}x${video.videoHeight})`);
+                    if (!this.isPreview && hls.levels?.length > 1 && video.videoWidth === 0) {
+                        setTimeout(() => {
+                            if (genId === this.generationId && this.hls === hls && !video.paused && video.videoWidth === 0 && hls.currentLevel >= 0) {
+                                console.warn('[LiveStreamEngine] Video frames 0x0 after playing; unlocking ABR auto level (-1).');
+                                hls.currentLevel = -1;
+                                hls.nextLevel = -1;
+                            }
+                        }, 900);
+                    }
                     finish(true, detectedQuality);
                 };
                 this._activeAttemptCleanup = () => video.removeEventListener('playing', onVideoPlaying);
@@ -301,6 +352,7 @@ export class LiveStreamEngine {
                     if (this.onTracksUpdated) this.onTracksUpdated(this.getStreamOptions());
                     video.play().catch((err) => {
                         if (err && err.name === 'AbortError') return;
+                        console.warn('[LiveStreamEngine] video.play() rejected:', err?.name, err?.message);
                         finish(false);
                     });
                 });
@@ -348,11 +400,12 @@ export class LiveStreamEngine {
                     }
 
                     const statusCode = data?.response?.code;
+                    console.warn(`[LiveStreamEngine] Fatal HLS error (${data.type}/${data.details}, status=${statusCode || 'n/a'}) on ${UrlSecurityPolicy.redactUrlSecrets(endpointUrl)}`);
                     const isProxied = endpointUrl.includes('/proxy?');
                     const skipFallback = Boolean(isProxied && (statusCode === 502 || statusCode === 504 || statusCode === 404 || statusCode === 403));
                     if (isProxied && (statusCode === 502 || statusCode === 504)) {
                         const deadHost = LiveStreamEngine._extractUpstreamHost(endpointUrl);
-                        if (deadHost) LiveStreamEngine._deadHosts.add(deadHost);
+                        if (deadHost) LiveStreamEngine._markHostDead(deadHost);
                     }
 
                     video.removeEventListener('playing', onVideoPlaying);
@@ -364,6 +417,7 @@ export class LiveStreamEngine {
             } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
                 this._startNativePlayback(video, endpointUrl, channel.quality || 'HD', genId, finish);
             } else {
+                console.warn('[LiveStreamEngine] Neither Hls.js nor native HLS playback is supported in this environment.');
                 finish(false);
             }
         });
@@ -389,6 +443,7 @@ export class LiveStreamEngine {
             finish(true, qualityLabel);
         };
         const onError = () => {
+            console.warn(`[LiveStreamEngine] Native video error (code=${video.error?.code || 'unknown'}) on ${UrlSecurityPolicy.redactUrlSecrets(endpointUrl)}`);
             cleanupNativeListeners();
             finish(false);
         };
@@ -424,8 +479,13 @@ export class LiveStreamEngine {
         let bestIdx = levels.length - 1;
         let bestScore = -1;
         let maxHeight = 0;
+        const canCheckMse = typeof MediaSource !== 'undefined' && typeof MediaSource.isTypeSupported === 'function';
 
         levels.forEach((lvl, idx) => {
+            const videoCodec = lvl.videoCodec || '';
+            if (canCheckMse && videoCodec && !MediaSource.isTypeSupported(`video/mp4; codecs="${videoCodec}"`)) {
+                return;
+            }
             const height = lvl.height || 0;
             const bitrate = lvl.bitrate || 0;
             const score = height * 1000000 + bitrate;
@@ -435,6 +495,10 @@ export class LiveStreamEngine {
                 maxHeight = height;
             }
         });
+
+        if (bestScore < 0) {
+            return fallbackLabel || 'HD';
+        }
 
         if (levels.length > 1) {
             hls.currentLevel = bestIdx;
@@ -607,5 +671,5 @@ export class LiveStreamEngine {
     }
 }
 
-/** Session cache of upstream hostnames that returned 502/504 DNS or gateway failures. */
-LiveStreamEngine._deadHosts = new Set();
+/** Session map of upstream hostnames temporarily quarantined (30s TTL) after 502/504 failures. */
+LiveStreamEngine._deadHosts = new Map();

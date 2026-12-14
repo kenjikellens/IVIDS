@@ -45,7 +45,7 @@
     </div>
 
     <!-- Filter Modal (Replaces Sidebar) -->
-    <div id="filter-modal" class="modal" role="dialog" aria-modal="true">
+    <div id="filter-modal" class="modal modal--filter" role="dialog" aria-modal="true">
         <div class="modal__dialog modal__dialog--lg">
             <h2 class="modal__title" data-i18n="search.filters">Filters</h2>
 
@@ -124,7 +124,7 @@
     </div>
 
     <!-- Genre Selection Modal -->
-    <div id="genre-modal" class="modal" role="dialog" aria-modal="true">
+    <div id="genre-modal" class="modal modal--option-grid" role="dialog" aria-modal="true">
         <div class="modal__dialog modal__dialog--md">
             <h2 class="modal__title" data-i18n="search.genres">Select Genres</h2>
             <div id="genre-filters" class="modal__body modal__body--scroll chip-grid chip-grid--3col">
@@ -157,7 +157,7 @@
         </div>
     </div>
 
-    <div id="country-modal" class="modal" role="dialog" aria-modal="true">
+    <div id="country-modal" class="modal modal--option-grid" role="dialog" aria-modal="true">
         <div class="modal__dialog modal__dialog--lg">
             <button id="country-back-btn" type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
                 <img src="images/back.svg" class="btn__icon" alt="Back">

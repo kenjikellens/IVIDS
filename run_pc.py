@@ -991,6 +991,7 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             referer = query.get('referer', [None])[0]
             origin = query.get('origin', [None])[0]
             user_agent = query.get('user-agent', query.get('userAgent', [None]))[0]
+            raw_mode = query.get('raw', ['0'])[0] == '1'
 
             target_lower = target_url.lower()
             if not referer or not origin:
@@ -1063,10 +1064,20 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     elif target_path_lower.endswith('.webm'):
                         content_type = 'video/webm'
 
-                is_m3u8 = target_path_lower.endswith('.m3u8') or 'mpegurl' in content_type.lower()
                 is_partial_or_video = (upstream_status == 206) or content_type.lower().startswith('video/')
 
                 first_chunk = b'' if is_partial_or_video else response.read(65536)
+                head_text = first_chunk.decode('utf-8', errors='ignore') if first_chunk else ''
+                has_hls_tags = bool(re.search(r'#EXT-X-(?:TARGETDURATION|STREAM-INF|MEDIA-SEQUENCE|MEDIA|KEY|MAP|BYTERANGE|VERSION)\b', head_text, re.I))
+                is_channel_playlist = (
+                    raw_mode
+                    or ('#EXTM3U' in head_text and '#EXTINF:' in head_text and not has_hls_tags)
+                )
+                is_m3u8 = (not is_channel_playlist) and (
+                    target_path_lower.endswith('.m3u8')
+                    or 'mpegurl' in content_type.lower()
+                    or ('#EXTM3U' in head_text and has_hls_tags)
+                )
 
                 is_gzip = False
                 if first_chunk:
@@ -1092,10 +1103,10 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                         body_parts.append(chunk)
                     body = b''.join(body_parts)
 
-                    # Stream-decompress gzip with a strict 25 MB decompressed cap to avoid memory spikes
+                    # Stream-decompress gzip with a strict 80 MB decompressed cap (handles 46 MB XMLTV guides safely)
                     if is_gzip:
                         try:
-                            max_decompressed_bytes = 25 * 1024 * 1024
+                            max_decompressed_bytes = 80 * 1024 * 1024
                             decompressor = zlib.decompressobj(16 + zlib.MAX_WBITS)
                             out_chunks = []
                             out_size = 0

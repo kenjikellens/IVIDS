@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "app/src/main/assets/main/gui/index.html"
+        ],
+        "createdAt": "2026-12-14T08:19:50.147Z",
+        "reason": "pre-existing design (no inline gradient text in index.html; user requested no visible UI changes)"
+      }
+    ]
+  }
+}

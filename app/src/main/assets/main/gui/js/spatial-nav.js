@@ -907,7 +907,7 @@ export const SpatialNav = {
 
         for (let i = 0; i < allElements.length; i++) {
             el = allElements[i];
-            if (el === current) continue;
+            if (el === current || !this.fastIsVisible(el)) continue;
 
             elRect = el.getBoundingClientRect();
 

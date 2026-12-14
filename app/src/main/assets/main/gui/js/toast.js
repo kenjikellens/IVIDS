@@ -8,7 +8,7 @@ const CONFIG = {
 
 const ALLOWED_TOAST_TAGS = new Set(['SPAN', 'DIV', 'BUTTON', 'P', 'B', 'I', 'STRONG', 'EM', 'BR', 'SMALL']);
 const DROPPED_TOAST_TAGS = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'SVG', 'OBJECT', 'EMBED', 'NOSCRIPT', 'TEMPLATE']);
-const ALLOWED_TOAST_ATTRS = new Set(['class', 'id', 'type', 'data-i18n']);
+const ALLOWED_TOAST_ATTRS = new Set(['class', 'type', 'data-i18n']);
 
 /**
  * Toast Notification Utility

@@ -1,5 +1,5 @@
 <div class="page-container">
-    <div id="playlist-details-view" class="playlists-container">
+    <div id="playlist-details-view" class="playlists-container playlist-details-page">
         <header class="playlist-details-header">
             <div class="playlist-details-header__left">
                 <button id="back-btn" class="btn btn--secondary btn--circle-md focusable tv-back-btn universal-onclick" type="button" title="Back" aria-label="Back">
@@ -53,7 +53,7 @@
     </aside>
 
     <!-- Confirmation Modal -->
-    <div id="confirmation-modal" class="modal modal--danger">
+    <div id="confirmation-modal" class="modal modal--dialog modal--danger">
         <div class="modal__dialog modal__dialog--sm">
             <h2 class="modal__title" data-i18n="playlists.removeItemTitle">Remove Item</h2>
             <p class="modal__desc" data-i18n="playlists.removeItemMessage">Are you sure you want to remove this item from the playlist?</p>
@@ -65,7 +65,7 @@
     </div>
 
     <!-- Edit Playlist Modal -->
-    <div id="edit-playlist-modal" class="modal">
+    <div id="edit-playlist-modal" class="modal modal--dialog">
         <div class="modal__dialog modal__dialog--md">
             <h2 class="modal__title" data-i18n="playlists.editInfo">Edit Info</h2>
             <div class="modal__body">
@@ -79,7 +79,7 @@
     </div>
 
     <!-- Item Context Modal matching Player Stream Options styling on Mobile -->
-    <div id="item-context-modal" class="modal">
+    <div id="item-context-modal" class="modal modal--sheet modal--option-list">
         <div class="modal__dialog modal__dialog--sm">
             <button id="context-back-btn" type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
                 <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -87,7 +87,7 @@
             <h2 id="context-item-title" class="modal__title modal__title--truncate">Movie Title</h2>
             <div class="modal__body modal__body--scroll">
                 <div class="settings-container">
-                    <button id="context-move-btn" class="setting-item focusable universal-onclick" type="button">
+                    <button id="context-move-btn" class="setting-item setting-item--desktop-only focusable universal-onclick" type="button">
                         <span class="setting-info"><span class="setting-label" data-i18n="playlists.moveItem">Move Item</span></span>
                         <span class="setting-control"><span class="edit-trigger" aria-hidden="true"></span></span>
                     </button>
@@ -101,7 +101,7 @@
     </div>
 
     <!-- Add to Another Playlist Modal matching Player Stream Options styling -->
-    <div id="add-to-other-playlist-modal" class="modal">
+    <div id="add-to-other-playlist-modal" class="modal modal--option-list">
         <div class="modal__dialog modal__dialog--sm">
             <button id="other-playlist-back-btn" type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
                 <img src="images/back.svg" class="btn__icon" alt="Back">

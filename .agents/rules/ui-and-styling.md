@@ -20,7 +20,7 @@ trigger: always_on
 - **Focus Visibility**: Ensure all focusable elements have an unambiguous focused appearance via `:focus` and `.focused` selectors.
 
 ## 3. Hover & Focus Animations
-- **Forbidden Transforms**: Buttons and interactive elements MUST NEVER have scale, translate, or displacement moving animations (`translateX`, `translateY`, `translate3d`, `scale`) on hover or focus.
+- **Transform Policy (User Permission Required)**: Do NOT add `scale`, `translate`, or displacement animations (`translateX`, `translateY`, `translate3d`, `scale`) on hover or focus autonomously. They are permitted ONLY when explicitly requested or approved by the user, and every such CSS rule MUST include an inline comment directly above it stating it is used with user permission (`/* Approved by user: ... */`).
 - **Standard Focus Indicator**: The standard hover and focus indicator is ALWAYS a thicker white border (e.g., `outline: 2px solid #ffffff;` or `border-color: #ffffff;`).
 
 ## 4. Accent Colors & Theming

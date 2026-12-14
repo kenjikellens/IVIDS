@@ -42,6 +42,7 @@ export class HeroSlider {
 
         this.currentIndex = 0;
         this.interval = null;
+        this._fadeTimer = null;
         this.duration = CONFIG.DEFAULT_DURATION;
         this.isDestroyed = false;
         this.LOOKAHEAD_COUNT = 2;
@@ -240,6 +241,18 @@ export class HeroSlider {
         // Preload upcoming lookahead buffer (next 2 slides ahead)
         this.preloadLookahead(index);
 
+        // Release distant backdrop textures on low-RAM/TV devices outside the ±lookahead window
+        if (typeof Api !== 'undefined' && typeof Api.isTV === 'function' && Api.isTV()) {
+            const total = slides.length;
+            slides.forEach((slide, idx) => {
+                const dist = Math.min(Math.abs(idx - index), total - Math.abs(idx - index));
+                if (dist > this.LOOKAHEAD_COUNT && slide.style.backgroundImage) {
+                    slide.style.backgroundImage = '';
+                    slide.dataset.loaded = 'false';
+                }
+            });
+        }
+
         // Highlight matching circular dot indicator
         if (this.indicatorsContainer) {
             const dots = this.indicatorsContainer.querySelectorAll('.hero-indicator-dot');
@@ -267,8 +280,13 @@ export class HeroSlider {
         } else {
             // Subsequent transitions - fade out content, change text, fade in
             if (content) content.classList.add('transitioning');
+            if (this._fadeTimer) {
+                clearTimeout(this._fadeTimer);
+                this._fadeTimer = null;
+            }
 
-            setTimeout(() => {
+            this._fadeTimer = setTimeout(() => {
+                this._fadeTimer = null;
                 if (this.isDestroyed) return;
 
                 if (this.titleEl) this.titleEl.textContent = item.title || item.name;
@@ -364,6 +382,10 @@ export class HeroSlider {
     destroy() {
         this.isDestroyed = true;
         this.stopAutoPlay();
+        if (this._fadeTimer) {
+            clearTimeout(this._fadeTimer);
+            this._fadeTimer = null;
+        }
         
         if (this.visibilityObserver) {
             this.visibilityObserver.disconnect();

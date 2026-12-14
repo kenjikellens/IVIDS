@@ -6,6 +6,7 @@ import { getLoaderHtml } from '../js/loader.js';
 import { lazyLoader } from '../js/lazy-loader.js';
 import { debounce } from '../js/utils/debounce.js';
 import { manageModal, createPosterElement } from '../js/utils/ui-helper.js';
+import { PosterGridController } from '../js/utils/poster-grid-controller.js';
 import { escapeHtml } from '../js/utils/sanitize.js';
 
 
@@ -674,6 +675,7 @@ async function fetchResults(reset) {
  * @param {HTMLElement} container - The DOM grid container element.
  */
 function renderResultItems(items, container) {
+    PosterGridController.bindContainer(container);
     const fragment = document.createDocumentFragment();
 
     items.forEach(item => {
@@ -685,7 +687,7 @@ function renderResultItems(items, container) {
         }
         const isWatched = getWatchedItem(item.id, mediaType);
 
-        const btn = createPosterElement(item, mediaType, 0, isWatched);
+        const btn = createPosterElement(item, mediaType, 0, isWatched, null, { delegated: true });
         if (btn) {
             fragment.appendChild(btn);
         }

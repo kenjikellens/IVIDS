@@ -6,7 +6,7 @@
     <div class="media-backdrop details-backdrop" id="details-backdrop">
         <div class="media-backdrop__overlay details-backdrop-overlay"></div>
     </div>
-    <div id="details-page-loader" class="loader-center-container">
+    <div id="details-page-loader" class="loader-center-container details-page-loader">
         <div class="ivids-loader"><img src="svg/loader.svg" class="ivids-loader-svg" alt="Loading..."></div>
     </div>
     <div class="details-layout is-loading">
@@ -19,6 +19,7 @@
                     <span id="details-rating"></span>
                 </div>
                 <p class="details-overview" id="details-overview"></p>
+                <button type="button" id="details-overview-toggle" class="details-overview-toggle hidden focusable universal-onclick" aria-expanded="false">...more</button>
                 <div class="details-actions btn-group">
                     <button class="btn btn--primary focusable universal-onclick" id="details-play" type="button" aria-label="Play">
                         <img src="images/play.svg" class="btn__icon btn__icon--mobile" alt="" aria-hidden="true">
@@ -55,14 +56,14 @@
                     <!-- Filled by JS with IVIDS .season-btn -->
                 </div>
             </div>
-            <div id="details-episodes" class="episodes-list">
+            <div id="details-episodes" class="episodes-list details-list-pane">
                 <!-- Filled by JS -->
             </div>
         </div>
 
         <!-- Tab Panel: Extra (Trailers & Specials) -->
         <div class="tab-panel hidden" id="panel-extra">
-            <div class="disney-extras-list" id="extras-list">
+            <div class="disney-extras-list details-list-pane" id="extras-list">
                 <!-- Filled by JS -->
             </div>
         </div>
@@ -87,7 +88,7 @@
 </div>
 
 <!-- Add to Playlist Modal -->
-<div id="add-to-playlist-modal" class="modal" role="dialog" aria-modal="true">
+<div id="add-to-playlist-modal" class="modal modal--sheet" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <h2 class="modal__title" data-i18n="details.addToPlaylist">Add to Playlist</h2>
         <div id="playlist-selection-list" class="modal__body modal__body--scroll playlist-selection-list">

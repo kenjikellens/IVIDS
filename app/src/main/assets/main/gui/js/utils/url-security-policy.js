@@ -1,0 +1,95 @@
+const ALLOWED_RELEASE_PATH_PREFIX = '/kenjikellens/ivids/';
+const ALLOWED_GITHUB_ASSET_HOSTS = new Set([
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com'
+]);
+const SENSITIVE_QUERY_KEYS = new Set(['password', 'pass', 'token', 'apikey', 'api_key', 'auth', 'key']);
+
+/**
+ * UrlSecurityPolicy
+ * =================
+ * Centralizes URL protocol/origin allowlist checks and credential redaction across
+ * release downloads, third-party video embeds, and diagnostic logs.
+ */
+export class UrlSecurityPolicy {
+    /**
+     * Validates that an external release or installer link targets official IVIDS GitHub repositories over HTTPS.
+     * Rejects non-HTTPS schemes, embedded credentials, path traversal segments, and unknown third-party hosts.
+     *
+     * @param {string} rawUrl - Candidate external release or download URL.
+     * @returns {boolean} True if safe to open externally or route to update downloaders.
+     */
+    static isAllowedReleaseUrl(rawUrl) {
+        if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+        try {
+            const parsed = new URL(rawUrl.trim());
+            if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+                return false;
+            }
+            const host = parsed.hostname.toLowerCase();
+            if (host === 'github.com') {
+                return parsed.pathname.toLowerCase().startsWith(ALLOWED_RELEASE_PATH_PREFIX)
+                    && !parsed.pathname.includes('..');
+            }
+            return ALLOWED_GITHUB_ASSET_HOSTS.has(host);
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * Validates that a third-party embed player URL uses http(s) and does not point to local/loopback origins.
+     * Prevents javascript:, data:, file:, or internal local-network targets from loading inside player iframes.
+     *
+     * @param {string} rawUrl - Candidate iframe embed URL.
+     * @returns {boolean} True when safe to assign as player iframe source.
+     */
+    static isSafeEmbedUrl(rawUrl) {
+        if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+        try {
+            const parsed = new URL(rawUrl.trim());
+            if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+                return false;
+            }
+            if (parsed.username || parsed.password) {
+                return false;
+            }
+            const host = parsed.hostname.toLowerCase();
+            return host !== 'localhost'
+                && host !== '127.0.0.1'
+                && host !== '0.0.0.0'
+                && host !== '::1'
+                && !host.endsWith('.localhost');
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * Redacts sensitive query parameters and URL credentials before emitting diagnostic logs.
+     * Preserves host and path structure for debugging while hiding passwords and API tokens.
+     *
+     * @param {string} rawUrl - URL string that may contain query tokens or credentials.
+     * @returns {string} Sanitized URL string safe for console diagnostics.
+     */
+    static redactUrlSecrets(rawUrl) {
+        if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '';
+        try {
+            const trimmed = rawUrl.trim();
+            const isRelative = trimmed.startsWith('/');
+            const parsed = isRelative ? new URL(trimmed, 'http://localhost') : new URL(trimmed);
+            if (parsed.username) parsed.username = '***';
+            if (parsed.password) parsed.password = '***';
+            parsed.searchParams.forEach((val, key) => {
+                if (SENSITIVE_QUERY_KEYS.has(key.toLowerCase())) {
+                    parsed.searchParams.set(key, '***');
+                } else if (key.toLowerCase() === 'url' && val) {
+                    parsed.searchParams.set(key, UrlSecurityPolicy.redactUrlSecrets(val));
+                }
+            });
+            return isRelative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.toString();
+        } catch {
+            return '[invalid-url]';
+        }
+    }
+}

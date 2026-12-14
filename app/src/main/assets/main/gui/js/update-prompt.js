@@ -1,6 +1,7 @@
 import { SpatialNav } from './spatial-nav.js';
 import { parseMarkdown } from './utils/markdown-parser.js';
 import { VersionManager } from './version-manager.js';
+import { UrlSecurityPolicy } from './utils/url-security-policy.js';
 
 /**
  * UpdatePrompt Class
@@ -135,8 +136,6 @@ export class UpdatePrompt {
         openModals.forEach(m => {
             if (m.id !== 'update-overlay' && m.id !== 'update-changelog-modal') {
                 m.classList.remove('show', 'is-open', 'active');
-                m.style.setProperty('display', 'none', 'important');
-                m.style.setProperty('visibility', 'hidden', 'important');
             }
         });
 
@@ -432,10 +431,15 @@ export class UpdatePrompt {
                 this.handleError();
             }
         } else if (window.latestUpdateDownloadUrl) {
+            if (!UrlSecurityPolicy.isAllowedReleaseUrl(window.latestUpdateDownloadUrl)) {
+                console.warn('UpdatePrompt: Rejected untrusted download URL:', UrlSecurityPolicy.redactUrlSecrets(window.latestUpdateDownloadUrl));
+                this.handleError();
+                return;
+            }
             if (progressText) {
                 progressText.textContent = initialStatus;
             }
-            window.open(window.latestUpdateDownloadUrl, '_blank');
+            window.open(window.latestUpdateDownloadUrl, '_blank', 'noopener,noreferrer');
             this.dismiss();
         } else {
             console.warn('UpdatePrompt: No native bridge or update download link found.');

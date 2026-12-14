@@ -5,6 +5,7 @@ import { SpatialNav } from '../js/spatial-nav.js';
 import { EpgManager } from '../../logic/livetv/epg-manager.js';
 import { getNamespacedKey } from '../../logic/account-helper.js';
 import { escapeHtml, isSafeMediaUrl } from '../js/utils/sanitize.js';
+import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
 import I18n from '../js/i18n.js';
 
 /**
@@ -39,7 +40,8 @@ let searchDebounceTimer = null;
 let categoryFocusTimer = null;
 let progressiveRenderTimer = null;
 let detailUiDebounceTimer = null;
-let loadSourcesPromise = null;
+let activeSourceLoadId = 0;
+let activeRestoreRouter = null;
 let liveTvPageBackHandler = null;
 let detailRequestId = 0;
 let isPageActive = false;
@@ -260,6 +262,7 @@ export async function init(params) {
      */
     const restoreRouter = () => {
         isPageActive = false;
+        activeSourceLoadId++;
         Router.loadPage = originalLoadPage;
         Router.goBack = originalGoBack;
         if (activeProgressCallback) {
@@ -275,6 +278,7 @@ export async function init(params) {
         searchDebounceTimer = null;
         previewTimeout = null;
         scrollRafPending = false;
+        activeRestoreRouter = null;
         SpatialNav.setPageLogic(null);
         EpgManager.clearGuideCache();
         if (liveTvPageBackHandler) {
@@ -282,16 +286,17 @@ export async function init(params) {
             liveTvPageBackHandler = null;
         }
     };
+    activeRestoreRouter = restoreRouter;
 
     SpatialNav.setPageLogic({ findNext: findNextLiveTvFocus });
 
     /**
      * Wraps Router.loadPage to cleanup the preview player before navigating.
      */
-    Router.loadPage = async function(pageName, paramsArg, addToHistory, targetFocus) {
+    Router.loadPage = async function(pageName, paramsArg, addToHistory, targetFocus, isBackTransition) {
         destroyPreviewEngine();
         restoreRouter();
-        return originalLoadPage.call(Router, pageName, paramsArg, addToHistory, targetFocus);
+        return originalLoadPage.call(Router, pageName, paramsArg, addToHistory, targetFocus, isBackTransition);
     };
 
     /**
@@ -316,8 +321,10 @@ export async function init(params) {
 
     setupEventListeners();
 
+    const loadToken = ++activeSourceLoadId;
     if (sourceManager.cachedChannels.length > 0) {
         allChannels = sourceManager.cachedChannels;
+        console.log(`[LiveTV] Instant render from memory cache: ${allChannels.length} channels (complete: ${sourceManager.isCacheComplete})`);
         renderCategoriesList();
         filterAndRenderChannels(true);
         SpatialNav.focusFirst();
@@ -328,19 +335,25 @@ export async function init(params) {
         renderLoadingSkeletons();
     }
 
-    if (!loadSourcesPromise) {
-        loadSourcesPromise = loadAllSources().then(() => {
-            loadSourcesPromise = null;
-            if (Router.currentPage === 'livetv' && !document.querySelector('.focused')) {
-                SpatialNav.focusFirst();
-            }
-        }).catch(err => {
-            loadSourcesPromise = null;
-            console.error('Error in background source loading:', err);
-        });
-    }
+    loadAllSources(loadToken).then(() => {
+        if (loadToken === activeSourceLoadId && Router.currentPage === 'livetv' && !document.querySelector('.focused')) {
+            SpatialNav.focusFirst();
+        }
+    }).catch(err => {
+        console.error('[LiveTV] Error in background source loading:', err);
+    });
 
     SpatialNav.focusFirst();
+}
+
+/**
+ * Tears down the active Live TV preview stream and restores Router hooks when navigating away.
+ */
+export function destroy() {
+    destroyPreviewEngine();
+    if (activeRestoreRouter) {
+        activeRestoreRouter();
+    }
 }
 
 /**
@@ -370,7 +383,8 @@ function initPreviewEngine() {
             if (offlineMsg) offlineMsg.classList.add('hidden');
             if (previewCard) previewCard.classList.add('is-playing');
         },
-        onOffline: () => {
+        onOffline: (channel, reason) => {
+            console.warn(`[LiveTV] Preview offline for "${channel?.name || 'unknown'}": ${reason || 'unavailable'} (${UrlSecurityPolicy.redactUrlSecrets(channel?.url || '')})`);
             if (loader) loader.classList.add('hidden');
             if (previewCard) previewCard.classList.remove('is-playing');
             if (offlineMsg) {
@@ -553,9 +567,11 @@ function renderCategoriesList() {
 
 /**
  * Asynchronously loads M3U channel lists from all registered providers progressively.
- * Never discards channels via broken-channels.json so every channel remains available.
+ * Synchronizes UI updates strictly against the active page loadToken and clears stale rows when empty.
+ *
+ * @param {number} [loadToken=activeSourceLoadId] - Active page mount token preventing stale async renders.
  */
-async function loadAllSources() {
+async function loadAllSources(loadToken = activeSourceLoadId) {
     const empty = document.getElementById('no-channels-message');
 
     try {
@@ -568,17 +584,20 @@ async function loadAllSources() {
 
         let initialRenderDone = sourceManager.cachedChannels.length > 0;
         const onProgressUpdate = (progressChannels) => {
-            if (!isPageActive) return;
+            if (!isPageActive || loadToken !== activeSourceLoadId) return;
+            if (!Array.isArray(progressChannels) || progressChannels.length === 0) return;
+
             allChannels = progressChannels;
             if (!initialRenderDone && allChannels.length > 0) {
                 initialRenderDone = true;
+                console.log(`[LiveTV] First progressive batch rendered: ${allChannels.length} channels`);
                 renderCategoriesList();
                 const currentFocused = document.querySelector('.focused');
                 filterAndRenderChannels(!currentFocused);
             } else if (initialRenderDone && !progressiveRenderTimer) {
                 progressiveRenderTimer = setTimeout(() => {
                     progressiveRenderTimer = null;
-                    if (!isPageActive) return;
+                    if (!isPageActive || loadToken !== activeSourceLoadId) return;
                     renderCategoriesList();
                     updateFilteredChannelsArray();
                     const container = document.getElementById('channels-list');
@@ -600,7 +619,7 @@ async function loadAllSources() {
                 activeProgressCallback = null;
             }
         }
-        if (!isPageActive) return;
+        if (!isPageActive || loadToken !== activeSourceLoadId) return;
 
         if (progressiveRenderTimer) {
             clearTimeout(progressiveRenderTimer);
@@ -611,16 +630,20 @@ async function loadAllSources() {
             detailUiDebounceTimer = null;
         }
 
+        console.log(`[LiveTV] Source load complete: ${allChannels.length} total channels, ${sourceManager.categoryIndex.size} categories.`);
         renderCategoriesList();
+        const currentFocused = document.querySelector('.focused');
+        filterAndRenderChannels(!currentFocused && allChannels.length > 0);
         if (allChannels.length === 0) {
-            if (empty) empty.classList.remove('hidden');
-        } else {
-            const currentFocused = document.querySelector('.focused');
-            filterAndRenderChannels(!currentFocused);
+            console.warn('[LiveTV] No channels resolved across enabled providers; displaying empty state.');
         }
     } catch (error) {
-        console.error('Error loading sources:', error);
-        if (empty) empty.classList.remove('hidden');
+        console.error('[LiveTV] Error loading sources:', error);
+        if (isPageActive && loadToken === activeSourceLoadId) {
+            allChannels = [];
+            renderCategoriesList();
+            filterAndRenderChannels(false);
+        }
     }
 }
 
@@ -759,7 +782,7 @@ async function showChannelDetail(channel) {
         }, 70);
     }
 
-    const lowRamDevice = isLowRamAndroidDevice();
+    const previewDelayMs = isInitialSelection ? 500 : 1000;
 
     previewTimeout = setTimeout(async () => {
         if (!isPageActive || reqId !== detailRequestId || !selectedChannel || selectedChannel.url !== channel.url) return;
@@ -817,7 +840,7 @@ async function showChannelDetail(channel) {
                 });
             }
         }
-    }, lowRamDevice ? 650 : 500);
+    }, previewDelayMs);
 }
 
 /**
@@ -960,18 +983,62 @@ function setupEventListeners() {
             const row = e.target.closest('.channel-list-item');
             const meta = row ? rowMetaMap.get(row) : null;
             if (!meta) return;
-            showChannelDetail(meta.channel);
+            if (!selectedChannel || selectedChannel.url !== meta.channel.url) {
+                showChannelDetail(meta.channel);
+            }
             if (meta.index >= renderedCount - 5) {
                 renderNextChunk();
             } else if (meta.index <= windowStartIndex + 3 && windowStartIndex > 0) {
                 renderPrevChunk();
             }
         };
+        channelsListEl.onmouseover = (e) => {
+            const row = e.target.closest('.channel-list-item');
+            if (!row) return;
+            if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+            const meta = rowMetaMap.get(row);
+            if (meta && meta.channel && (!selectedChannel || selectedChannel.url !== meta.channel.url)) {
+                showChannelDetail(meta.channel);
+            }
+        };
     }
+}
+
+let CHANNEL_ROW_PROTOTYPE = null;
+
+/**
+ * Builds or returns a cached DOM prototype node for Live TV channel rows so chunk scrolling clones nodes instead of re-parsing HTML strings.
+ * @returns {HTMLDivElement} Reusable channel row prototype element.
+ */
+function getChannelRowPrototype() {
+    if (CHANNEL_ROW_PROTOTYPE) return CHANNEL_ROW_PROTOTYPE;
+    const proto = document.createElement('div');
+    proto.className = 'channel-list-item channel-card card card--interactive focusable universal-onclick';
+    proto.tabIndex = 0;
+
+    const logoWrap = document.createElement('div');
+    logoWrap.className = 'channel-card__logo-wrap channel-list-logo-container';
+    const img = document.createElement('img');
+    img.className = 'channel-card__logo channel-list-logo';
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    logoWrap.appendChild(img);
+
+    const metaWrap = document.createElement('div');
+    metaWrap.className = 'channel-card__meta channel-list-meta-container';
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'channel-card__title channel-list-name';
+    metaWrap.appendChild(titleSpan);
+
+    proto.append(logoWrap, metaWrap);
+    CHANNEL_ROW_PROTOTYPE = proto;
+    return proto;
 }
 
 /**
  * Builds an interactive channel row element bound to the bounded virtual window index.
+ * Clones a pre-built prototype node to avoid repeated innerHTML parsing on Android TV.
  *
  * @param {object} channel - Channel object to render.
  * @param {number} index - Zero-based index within filteredChannels.
@@ -979,30 +1046,27 @@ function setupEventListeners() {
  * @returns {{ item: HTMLElement, isFocusedTarget: boolean }} Constructed row element and focus match flag.
  */
 function createChannelRow(channel, index, focusedUrl) {
-    const item = document.createElement('div');
-    item.className = 'channel-list-item channel-card card card--interactive focusable universal-onclick';
-    item.tabIndex = 0;
+    const item = getChannelRowPrototype().cloneNode(true);
     item.dataset.url = channel.url;
 
     const rawLogo = channel.logo;
     const useVectorOnly = isLowRamAndroidDevice();
     const iconUrl = (!useVectorOnly && isSafeMediaUrl(rawLogo) && !failedLogoUrls.has(rawLogo)) ? rawLogo : 'images/livetv.svg';
 
-    item.innerHTML = `
-        <div class="channel-card__logo-wrap channel-list-logo-container">
-            <img src="${escapeHtml(iconUrl)}" alt="" class="channel-card__logo channel-list-logo" loading="lazy" decoding="async">
-        </div>
-        <div class="channel-card__meta channel-list-meta-container">
-            <span class="channel-card__title channel-list-name">${escapeHtml(channel.name)}</span>
-        </div>
-    `;
-    const logoImg = item.querySelector('.channel-list-logo');
-    if (logoImg && iconUrl !== 'images/livetv.svg') {
-        logoImg.onerror = () => {
-            logoImg.onerror = null;
-            failedLogoUrls.add(rawLogo);
-            logoImg.src = 'images/livetv.svg';
-        };
+    const logoImg = item.firstElementChild?.firstElementChild;
+    const nameSpan = item.lastElementChild?.firstElementChild;
+    if (nameSpan) {
+        nameSpan.textContent = channel.name || '';
+    }
+    if (logoImg) {
+        logoImg.src = iconUrl;
+        if (iconUrl !== 'images/livetv.svg') {
+            logoImg.onerror = () => {
+                logoImg.onerror = null;
+                failedLogoUrls.add(rawLogo);
+                logoImg.src = 'images/livetv.svg';
+            };
+        }
     }
 
     rowMetaMap.set(item, { channel, index });

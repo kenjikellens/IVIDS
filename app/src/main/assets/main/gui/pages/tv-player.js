@@ -4,6 +4,7 @@ import { EpgManager } from '../../logic/livetv/epg-manager.js';
 import { Toast } from '../js/toast.js';
 import { LiveStreamEngine } from '../../logic/livetv/core/live-stream-engine.js';
 import { escapeHtml, isSafeMediaUrl } from '../js/utils/sanitize.js';
+import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
 import { StreamOptionsDrawer } from '../js/utils/stream-options-drawer.js';
 import I18n from '../js/i18n.js';
 
@@ -314,7 +315,8 @@ export async function init(params) {
                 loader.style.display = 'flex';
             }
         },
-        onPlaying: () => {
+        onPlaying: (ch, quality) => {
+            console.log(`[TVPlayer] Playback active: "${ch?.name || title?.textContent || 'stream'}" (${quality || 'HD'})`);
             if (offlineFallback) offlineFallback.classList.add('hidden');
             if (loader) {
                 loader.classList.add('hidden');
@@ -325,7 +327,8 @@ export async function init(params) {
         onTracksUpdated: () => {
             refreshSettingsPanelPreservingFocus();
         },
-        onOffline: () => {
+        onOffline: (ch, reason) => {
+            console.warn(`[TVPlayer] Stream offline for "${ch?.name || title?.textContent || 'stream'}": ${reason || 'unavailable'} (${UrlSecurityPolicy.redactUrlSecrets(ch?.url || currentStreamUrl)})`);
             if (loader) {
                 loader.classList.add('hidden');
                 loader.style.display = 'none';
@@ -347,6 +350,7 @@ export async function init(params) {
             : (getCurrentChannel() || { url: channelOrUrl, name: title?.textContent || I18n.t('livetv.title'), headers: channelHeaders || {} });
 
         currentStreamUrl = channelObj.url || (typeof channelOrUrl === 'string' ? channelOrUrl : '');
+        console.log(`[TVPlayer] Starting channel "${channelObj.name || 'stream'}" -> ${UrlSecurityPolicy.redactUrlSecrets(currentStreamUrl)}`);
         if (playerEngine) {
             playerEngine.loadChannel(channelObj, channelHeaders || channelObj.headers);
         }
@@ -626,4 +630,13 @@ export async function init(params) {
     };
 
     showOverlay(true);
+}
+
+/**
+ * Tears down active Live TV player listeners, timers, and HLS stream resources on route exit.
+ */
+export function destroy() {
+    if (typeof window.tvPlayerCleanups === 'function') {
+        window.tvPlayerCleanups();
+    }
 }

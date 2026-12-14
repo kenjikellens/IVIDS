@@ -11,6 +11,8 @@ import { PersistentStorage } from '../../logic/persistent-storage.js';
 import { VersionManager } from '../js/version-manager.js';
 import { escapeHtml } from '../js/utils/sanitize.js';
 import { SourceListEditor } from '../js/utils/source-list-editor.js';
+import { FlagEmojiPolyfill } from '../js/flag-emoji-polyfill.js';
+import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
 
 
 let settingsManagerInstance = null;
@@ -61,11 +63,32 @@ const LANGUAGE_OPTIONS = [
  */
 export async function init() {
     console.log('Settings page init() called');
+    FlagEmojiPolyfill.ensureLoaded().then((loaded) => {
+        if (loaded && settingsManagerInstance) {
+            settingsManagerInstance.updateDisplays();
+        }
+    });
+    if (settingsManagerInstance && typeof settingsManagerInstance.destroy === 'function') {
+        settingsManagerInstance.destroy();
+    }
     if (window.i18n && window.i18n.translations) {
         window.i18n.applyTranslations();
     }
     settingsManagerInstance = new SettingsManager();
     window.settingsInstance = settingsManagerInstance;
+}
+
+/**
+ * Tears down active SettingsManager global listeners when navigating away from Settings.
+ */
+export function destroy() {
+    if (settingsManagerInstance && typeof settingsManagerInstance.destroy === 'function') {
+        settingsManagerInstance.destroy();
+    }
+    settingsManagerInstance = null;
+    if (window.settingsInstance) {
+        window.settingsInstance = null;
+    }
 }
 
 // Register specific handlers on global window to be called by app.js when settings page is active.
@@ -530,7 +553,7 @@ class SettingsManager {
         }
 
         // Intercept ArrowUp and ArrowDown globally in capturing phase when actively reordering items on TV
-        window.addEventListener('keydown', (e) => {
+        this._boundMovingKeydownHandler = (e) => {
             if (this.movingProviderId) {
                 this._handleMovingKeydown(e, 'movingProviderId', 'playerProviders', () => this.renderPlayerProviders());
             } else if (this.movingM3uId) {
@@ -538,7 +561,8 @@ class SettingsManager {
             } else if (this.movingSourceOrderId) {
                 this._handleMovingKeydown(e, 'movingSourceOrderId', 'playbackSourceOrderItems', () => this.renderSourceOrderList());
             }
-        }, true);
+        };
+        window.addEventListener('keydown', this._boundMovingKeydownHandler, true);
 
         new RealDebridClient('').isEnvBackupAvailable().then((hasBackup) => {
             this.hasDebridEnvBackup = hasBackup;
@@ -546,6 +570,17 @@ class SettingsManager {
         }).catch(() => {});
 
         this.updateDisplays();
+    }
+
+    /**
+     * Removes global capturing keyboard listeners attached by SettingsManager on page exit.
+     * Prevents duplicate keydown handlers from accumulating across repeated Settings visits.
+     */
+    destroy() {
+        if (this._boundMovingKeydownHandler) {
+            window.removeEventListener('keydown', this._boundMovingKeydownHandler, true);
+            this._boundMovingKeydownHandler = null;
+        }
     }
 
     /**
@@ -928,19 +963,21 @@ class SettingsManager {
         branchCard.dataset.value = 'branch';
         branchCard.innerHTML = `
             <div class="version-chip-content">
-                <span class="language-card__name">${window.i18n?.t('settings.branchBuild') || 'Live Branch Build'}</span>
-                <div class="version-chip-desc">${window.i18n?.t('settings.branchBuildDesc') || 'Direct main branch IVIDS.apk build'}</div>
+                <span class="language-card__name">${escapeHtml(window.i18n?.t('settings.branchBuild') || 'Live Branch Build')}</span>
+                <div class="version-chip-desc">${escapeHtml(window.i18n?.t('settings.branchBuildDesc') || 'Direct main branch IVIDS.apk build')}</div>
             </div>
             <span class="language-card__check" aria-hidden="true">✓</span>
         `;
 
+        /**
+         * Selects the live GitHub main branch APK and launches UpdatePrompt confirmation cleanly.
+         */
         branchCard.onclick = () => {
             const anchor = this.triggeringButton || document.getElementById('check-updates-btn');
             const vModal = document.getElementById('version-selector-modal');
             if (vModal) {
                 vModal.classList.remove('show', 'is-open', 'active');
-                vModal.style.setProperty('display', 'none', 'important');
-                vModal.style.setProperty('visibility', 'hidden', 'important');
+                vModal.classList.add('hidden');
             }
             this.closeModal(false);
             console.log('Settings: Selected branch build');
@@ -961,7 +998,7 @@ class SettingsManager {
                 if (window.AndroidUpdate) {
                     window.AndroidUpdate.downloadFromRepo();
                 } else {
-                    window.open('https://github.com/kenjikellens/IVIDS/releases', '_blank');
+                    window.open('https://github.com/kenjikellens/IVIDS/releases', '_blank', 'noopener,noreferrer');
                 }
             });
         };
@@ -1006,16 +1043,23 @@ class SettingsManager {
                     <span class="language-card__check" aria-hidden="true">✓</span>
                 `;
 
+                /**
+                 * Validates the selected release download URL and triggers either UpdatePrompt
+                 * or native fallback installer without injecting inline CSS !important rules.
+                 */
                 relCard.onclick = () => {
                     const anchor = this.triggeringButton || document.getElementById('check-updates-btn');
                     const vModal = document.getElementById('version-selector-modal');
                     if (vModal) {
                         vModal.classList.remove('show', 'is-open', 'active');
-                        vModal.style.setProperty('display', 'none', 'important');
-                        vModal.style.setProperty('visibility', 'hidden', 'important');
+                        vModal.classList.add('hidden');
                     }
                     this.closeModal(false);
-                    console.log(`Settings: Selected version ${rel.tag_name} via ${downloadUrl}`);
+                    if (!UrlSecurityPolicy.isAllowedReleaseUrl(downloadUrl)) {
+                        console.warn('Settings: Rejected untrusted release URL:', UrlSecurityPolicy.redactUrlSecrets(downloadUrl));
+                        return;
+                    }
+                    console.log(`Settings: Selected version ${rel.tag_name} via ${UrlSecurityPolicy.redactUrlSecrets(downloadUrl)}`);
                     window.latestUpdateDownloadUrl = downloadUrl;
                     window.latestUpdateVersion = rel.tag_name;
                     window.latestRelease = rel;
@@ -1030,7 +1074,7 @@ class SettingsManager {
                                 window.AndroidUpdate.downloadAndInstallForUrl(downloadUrl);
                             }
                         } else {
-                            window.open(downloadUrl, '_blank');
+                            window.open(downloadUrl, '_blank', 'noopener,noreferrer');
                         }
                     });
                 };
@@ -1284,6 +1328,9 @@ class SettingsManager {
                 }
             };
             updateLangStepper();
+            FlagEmojiPolyfill.ensureLoaded().then((loaded) => {
+                if (loaded) updateLangStepper();
+            });
 
             const prevBtn = document.getElementById('lang-prev-btn');
             if (prevBtn) {

@@ -3,6 +3,7 @@ import { SpatialNav } from '../js/spatial-nav.js';
 import { applyAccentColorTheme } from '../js/utils/ui-helper.js';
 import { login, register } from '../../logic/crypto.js';
 import { clearActiveAccountCache } from '../../logic/account-helper.js';
+import { PersistentStorage } from '../../logic/persistent-storage.js';
 
 const RATE_LIMIT_KEY = 'ivids-login-rate-limit';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -247,24 +248,41 @@ function setLoading(loading) {
     }
 }
 
+/**
+ * Hydrates active cloud/local session tokens and namespaced user stores inside PersistentStorage
+ * so SharedPreferences and account caches remain synchronized after login or registration.
+ *
+ * @param {object} sessionPayload - Authenticated account payload returned by CloudAuthClient.
+ */
 function hydrateSession({ pushId, username, email, info }) {
     const profile = info.profile || { name: username, color: '#E50914' };
     const ns = `ivids-acc-${pushId}`;
 
-    localStorage.setItem('ivids-cloud-session', JSON.stringify({ pushId, username, email }));
-    localStorage.setItem('ivids-current-profile', JSON.stringify({
+    PersistentStorage.setItem('ivids-cloud-session', JSON.stringify({ pushId, username, email }));
+    PersistentStorage.setItem('ivids-current-profile', JSON.stringify({
         id: pushId,
         name: profile.name || username,
         color: profile.color || '#E50914'
     }));
     clearActiveAccountCache();
-    localStorage.setItem(`${ns}-user_playlists`, JSON.stringify(info.playlists || []));
-    localStorage.setItem(`${ns}-recently-watched`, JSON.stringify(info.recentlyWatched || []));
-    localStorage.setItem(`${ns}-settings`, JSON.stringify(info.settings || {}));
-    localStorage.setItem(`${ns}-watch-progress`, JSON.stringify(info.watchProgress || {}));
+    PersistentStorage.setItem(`${ns}-user_playlists`, JSON.stringify(info.playlists || []));
+    PersistentStorage.setItem(`${ns}-recently-watched`, JSON.stringify(info.recentlyWatched || []));
+    PersistentStorage.setItem(`${ns}-settings`, JSON.stringify(info.settings || {}));
+    PersistentStorage.setItem(`${ns}-watch-progress`, JSON.stringify(info.watchProgress || {}));
 
     if (info.settings?.accentColor) {
         applyAccentColorTheme(info.settings.accentColor);
+    }
+}
+
+/**
+ * Clears active cooldown interval timers when navigating away from the login screen.
+ * Prevents orphaned timers from updating unmounted DOM elements.
+ */
+export function destroy() {
+    if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
     }
 }
 

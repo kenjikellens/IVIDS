@@ -34,7 +34,7 @@ This workflow provides the standardized protocol for creating and integrating a 
   - NEVER create standalone `css/<page-name>.css` files (they are not imported by `index.html`).
   - Add a single-line comment above every CSS class definition explaining what UI element it styles.
   - Use `var(--primary-color)` for theme accent highlights.
-  - Focus indicator MUST be the standard thicker white border (NO `scale`, `translateX`, or `translateY` animations on focus/hover).
+  - Focus indicator MUST be the standard thicker white border; do NOT add `scale`, `translateX`, or `translateY` animations on focus/hover unless explicitly requested/approved by the user (and include an inline `/* Approved by user: ... */` comment above the rule).
 
 ### 4. Register in Sidebar Navigation (Optional)
 If the page belongs in the main navigation menu:

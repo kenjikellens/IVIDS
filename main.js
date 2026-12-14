@@ -220,27 +220,49 @@ async function downloadFile(url, outputPath, onProgress) {
     });
 }
 
+const STATIC_CDN_BYPASS_HOST_RE = /^https?:\/\/(?:image\.tmdb\.org|api\.themoviedb\.org|fonts\.googleapis\.com|fonts\.gstatic\.com)\//i;
+
+/**
+ * Checks whether a webRequest target is a static CDN asset (image/font/stylesheet/TMDB API)
+ * that can bypass IPTV stream header rewriting without header cloning or URL parsing overhead.
+ *
+ * @param {Electron.OnBeforeSendHeadersListenerDetails|Electron.OnHeadersReceivedListenerDetails} details - Request metadata.
+ * @returns {boolean} True when the request does not need stream proxy header rewriting.
+ */
+function shouldBypassStreamInterceptor(details) {
+    return Boolean(details && details.url && STATIC_CDN_BYPASS_HOST_RE.test(details.url));
+}
+
 let mainWindow = null;
 
 /**
  * createWindow Function
  * =====================
- * Creates the primary browser window, disables the native menu bar,
+ * Creates the primary browser window, configures a dark background to eliminate white startup flash,
  * configures secure webPreferences, and loads the HTML5 GUI.
  */
 function createWindow() {
     mainWindow = new BrowserWindow({
         width: 1280,
         height: 720,
+        backgroundColor: '#000000',
+        show: false,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
             contextIsolation: true,
             nodeIntegration: false,
+            sandbox: true,
             // TODO: Investigate migrating to webSecurity: true by routing TMDB/VidSrc requests
             // through Electron's session.webRequest API or local HTTP server proxy to mitigate XSS risks.
             webSecurity: false
         },
         icon: path.join(__dirname, 'app/src/main/ic_launcher-playstore.png')
+    });
+
+    mainWindow.once('ready-to-show', () => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.show();
+        }
     });
 
     // Hide default menu bar for standard app look
@@ -264,10 +286,11 @@ function createWindow() {
         return { action: 'deny' };
     });
 
-    // Injects a console event listener to print renderer process logs directly to the terminal for debugging.
-    mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
-        console.log(`[RENDERER CONSOLE] [Level ${level}] ${message} (${path.basename(sourceId)}:${line})`);
-    });
+    if (!app.isPackaged || process.env.IVIDS_DEBUG_LOGS === '1') {
+        mainWindow.webContents.on('console-message', (event, level, message, line, sourceId) => {
+            console.log(`[RENDERER CONSOLE] [Level ${level}] ${message} (${path.basename(sourceId)}:${line})`);
+        });
+    }
 
     mainWindow.on('closed', () => {
         mainWindow = null;
@@ -287,6 +310,10 @@ function configureStreamNetworkInterceptors() {
     const vlcUA = 'VLC/3.0.20 LibVLC/3.0.20';
 
     defaultSession.webRequest.onBeforeSendHeaders({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+        if (shouldBypassStreamInterceptor(details)) {
+            callback({});
+            return;
+        }
         const headers = { ...details.requestHeaders };
         const urlLower = (details.url || '').toLowerCase();
         const isRawIptv = /^https?:\/\/\d+\.\d+\.\d+\.\d+|:(?:8008|8080|8880|25461|1935)\/|\/play\/[a-z0-9]+/i.test(urlLower);
@@ -348,6 +375,10 @@ function configureStreamNetworkInterceptors() {
     });
 
     defaultSession.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+        if (shouldBypassStreamInterceptor(details)) {
+            callback({});
+            return;
+        }
         const responseHeaders = { ...(details.responseHeaders || {}) };
         delete responseHeaders['access-control-allow-origin'];
         delete responseHeaders['Access-Control-Allow-Origin'];

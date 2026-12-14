@@ -6,6 +6,8 @@ import { imageCache } from '../../../logic/image-cache.js';
 import { domRecycler } from '../dom-recycler.js';
 import { renderSkeletonRow, renderSkeletonErrorRow } from '../skeleton-renderer.js';
 import { SpatialNav } from '../spatial-nav.js';
+import { PosterGridController } from './poster-grid-controller.js';
+import { MobileActionSheet } from '../mobile/mobile-action-sheet.js';
 
 
 /**
@@ -66,29 +68,30 @@ export function setupRow(elementId, items, defaultType = null) {
             console.error('Error creating row container:', containerError);
         }
 
+        PosterGridController.bindContainer(rowPosters);
+
+        const fragment = document.createDocumentFragment();
         items.forEach((item, index) => {
             try {
                 if (!item.poster_path) return;
 
                 const existingBtn = existingButtons[index] || null;
-                const btn = createPosterElement(item, defaultType, 0, false, existingBtn);
+                const btn = createPosterElement(item, defaultType, 0, false, existingBtn, { delegated: true });
                 if (btn && !existingBtn) {
-                    rowPosters.appendChild(btn);
+                    fragment.appendChild(btn);
                 }
             } catch (itemError) {
                 console.error('Error rendering poster item:', itemError);
             }
         });
+        if (fragment.childNodes.length > 0) {
+            rowPosters.appendChild(fragment);
+        }
 
         // Remove any remaining skeletons if data count is smaller
         for (let i = items.length; i < existingButtons.length; i++) {
             existingButtons[i].remove();
         }
-
-        // Ensure all poster elements in this row are queued for loading
-        Array.from(rowPosters.querySelectorAll('.card--poster, .collection-card')).forEach(btn => {
-            lazyLoader.loadImage(btn);
-        });
 
         // Ensure newly created poster elements have tabindex
         SpatialNav.ensureTabindex(rowPosters);
@@ -155,12 +158,16 @@ export function manageModal(modal, focusTarget = null, onClose = null) {
         }
     }
 
-    // Force inline display settings to override any stylesheet conflicts
-    modal.style.setProperty('display', 'flex', 'important');
-    modal.style.setProperty('visibility', 'visible', 'important');
-    modal.style.setProperty('z-index', '99999', 'important');
+    // Clear any stale inline overrides and activate modal classes cleanly without !important
+    modal.removeAttribute('hidden');
+    modal.classList.remove('hidden');
+    modal.style.removeProperty('display');
+    modal.style.removeProperty('visibility');
+    modal.style.removeProperty('opacity');
+    modal.style.removeProperty('z-index');
 
     let modalBackHandler;
+    let sheetController = modal.classList.contains('modal--sheet') ? new MobileActionSheet() : null;
 
     const handleOutsideClick = (e) => {
         if (e.target === modal) {
@@ -173,18 +180,23 @@ export function manageModal(modal, focusTarget = null, onClose = null) {
     };
     modal.addEventListener('click', handleOutsideClick);
 
+    /**
+     * Closes the managed modal, detaches drag-to-dismiss mobile sheet listeners,
+     * restores back-handler stack state, and returns focus cleanly.
+     */
     const closeModal = () => {
+        if (sheetController) {
+            sheetController.detach();
+            sheetController = null;
+        }
         modal.removeEventListener('click', handleOutsideClick);
         if (modalBackHandler) {
             SpatialNav.popBackHandler(modalBackHandler);
             modalBackHandler = null;
         }
         modal.classList.remove('show', 'is-open');
-        modal.style.setProperty('opacity', '0', 'important');
         setTimeout(() => {
             modal.classList.remove('active', 'is-open');
-            modal.style.setProperty('display', 'none', 'important');
-            modal.style.setProperty('visibility', 'hidden', 'important');
             if (originalParent && originalParent.appendChild) {
                 originalParent.appendChild(modal);
             }
@@ -197,6 +209,16 @@ export function manageModal(modal, focusTarget = null, onClose = null) {
         }
     };
 
+    if (sheetController) {
+        sheetController.attach(modal, () => {
+            if (onClose) {
+                onClose();
+            } else {
+                closeModal();
+            }
+        });
+    }
+
     modalBackHandler = () => {
         if (onClose) {
             onClose();
@@ -208,9 +230,6 @@ export function manageModal(modal, focusTarget = null, onClose = null) {
     SpatialNav.pushBackHandler(modalBackHandler);
 
     modal.classList.add('is-open', 'active', 'show');
-    setTimeout(() => {
-        modal.style.setProperty('opacity', '1', 'important');
-    }, 10);
     SpatialNav.setFocusTrap(modal);
     if (focusTarget) {
         SpatialNav.setFocus(focusTarget);
@@ -226,21 +245,22 @@ export function manageModal(modal, focusTarget = null, onClose = null) {
 
 /**
  * Creates or updates a focusable poster button element for a media item.
- * Centralizes duplicate markup generation between rows and search grids.
+ * Centralizes markup generation between rows and grids using CSS loading states and optional delegated clicks.
  * @param {Object} item - Media content object.
  * @param {string} [defaultType] - Default media type ('movie' or 'tv').
  * @param {number} [sizeContainerWidth] - Width for recommended size calculation.
  * @param {boolean} [isWatched] - Whether to render a watched pill indicator.
  * @param {HTMLElement} [existingBtn] - Optional existing button element to recycle.
+ * @param {Object} [options] - Rendering options (`delegated`: omit per-item onclick closure when true).
  * @returns {HTMLElement} The created or recycled button element.
  */
-export function createPosterElement(item, defaultType = null, sizeContainerWidth = 0, isWatched = false, existingBtn = null) {
+export function createPosterElement(item, defaultType = null, sizeContainerWidth = 0, isWatched = false, existingBtn = null, options = {}) {
     if (!item.poster_path) return null;
 
     let btn = existingBtn;
     if (btn) {
         btn.innerHTML = '';
-        btn.classList.remove('is-skeleton');
+        btn.classList.remove('is-skeleton', 'is-loading');
         btn.classList.add('universal-onclick');
         btn.removeAttribute('aria-hidden');
     } else {
@@ -252,17 +272,14 @@ export function createPosterElement(item, defaultType = null, sizeContainerWidth
     const img = document.createElement('img');
     img.className = 'card__media poster';
     img.decoding = 'async';
-    img.style.opacity = '0'; // Hide initially
     img.onload = () => {
-        img.style.opacity = '1';
-        const loader = btn.querySelector('.poster-loader');
-        if (loader) loader.remove();
+        btn.classList.remove('is-loading');
+        img.classList.add('is-loaded');
         triggerBootImageLoaded();
     };
     img.onerror = () => {
-        const loader = btn.querySelector('.poster-loader');
-        if (loader) loader.remove();
-        img.style.opacity = '1';
+        btn.classList.remove('is-loading');
+        img.classList.add('is-loaded');
         triggerBootImageLoaded();
     };
 
@@ -272,12 +289,10 @@ export function createPosterElement(item, defaultType = null, sizeContainerWidth
     // If the image is already in the blob cache, set src directly for instant rendering
     if (imageCache.has(imageUrl)) {
         img.src = imageCache.get(imageUrl);
-        img.style.opacity = '1';
+        img.classList.add('is-loaded');
     } else {
         img.dataset.src = imageUrl;
-        const loader = createLoaderElement();
-        loader.classList.add('poster-loader');
-        btn.appendChild(loader);
+        btn.classList.add('is-loading');
     }
     img.alt = item.title || item.name || 'Unknown';
 
@@ -300,13 +315,15 @@ export function createPosterElement(item, defaultType = null, sizeContainerWidth
     btn.dataset.id = item.id;
     btn.dataset.type = type;
 
-    btn.onclick = () => {
-        try {
-            Router.loadPage('details', { id: item.id, type: type });
-        } catch (navError) {
-            console.error('Error navigating to details:', navError);
-        }
-    };
+    if (!options?.delegated) {
+        btn.onclick = () => {
+            try {
+                Router.loadPage('details', { id: item.id, type: type });
+            } catch (navError) {
+                console.error('Error navigating to details:', navError);
+            }
+        };
+    }
 
     if (isWatched) {
         const watched = document.createElement('div');

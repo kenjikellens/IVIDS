@@ -643,6 +643,7 @@ class TmdbHttpClient {
 
     /**
      * Fetches JSON from TMDb and optionally pairs an unlocalized request to restore original posters.
+     * Restricts dual-request artwork merging to callers that explicitly set preserveOriginalArtwork: true.
      *
      * @param {string} url - Localized TMDb request URL.
      * @param {Object} [options={}] - Controls preserveOriginalArtwork and unlocalizedUrl overrides.
@@ -650,7 +651,7 @@ class TmdbHttpClient {
      */
     async fetchTmdb(url, options = {}) {
         const lang = this._configStore.getLanguageCode();
-        const needArtwork = options.preserveOriginalArtwork !== false && lang !== 'en' && url.includes('language=');
+        const needArtwork = options.preserveOriginalArtwork === true && lang !== 'en' && url.includes('language=');
         if (!needArtwork) {
             const res = await this.deduplicatedFetch(url);
             return await res.json();

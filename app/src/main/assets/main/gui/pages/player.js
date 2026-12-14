@@ -7,6 +7,8 @@ import { VodStreamResolver } from '../../logic/vod/vod-stream-resolver.js';
 import { proxyUrl } from '../js/utils/proxy.js';
 import { escapeHtml } from '../js/utils/sanitize.js';
 import { StreamOptionsDrawer } from '../js/utils/stream-options-drawer.js';
+import { HlsLoader } from '../js/hls-loader.js';
+import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
 
 let activeHudController = null;
 let popstateHandler = null;
@@ -218,6 +220,16 @@ function exitPlayer(params) {
         Router.goBack('details', { id: params.id, type: backType });
     } else {
         Router.loadPage('home');
+    }
+}
+
+/**
+ * Tears down active player listeners, HUD timers, and decoders on route exit.
+ * Delegates to window.playerCleanups so Router lifecycle cleanup stays consistent.
+ */
+export function destroy() {
+    if (typeof window.playerCleanups === 'function') {
+        window.playerCleanups();
     }
 }
 
@@ -585,6 +597,13 @@ async function startNativePlayback(streamUrl, onPlaybackFailed = null) {
 
     const isHls = probe.isHls;
     const playbackUrl = probe.sourceUrl || streamUrl;
+    if (isHls) {
+        await HlsLoader.ensureLoaded();
+        if (playbackGeneration !== gen) {
+            clearLoadTimer();
+            return;
+        }
+    }
     if (isHls && typeof window.Hls !== 'undefined' && window.Hls.isSupported()) {
         activeHls = new window.Hls({
             enableWorker: true,
@@ -631,10 +650,11 @@ async function startNativePlayback(streamUrl, onPlaybackFailed = null) {
 }
 
 /**
- * Loads one of the 7 embed servers (or a YouTube trailer) inside `#player-iframe`.
+ * Loads an allowlisted embed player (or trailer URL) inside `#player-iframe` with no-referrer isolation.
+ * Rejects non-HTTP(S), credentialed, or local-loopback embed targets before attaching them to the DOM.
  *
- * @param {string} url - Embed player URL.
- * @returns {HTMLIFrameElement|null} The active iframe element.
+ * @param {string} url - Candidate embed player URL.
+ * @returns {HTMLIFrameElement|null} Active iframe element or null when blocked by policy.
  */
 function startEmbedPlayback(url) {
     teardownNativeMedia();
@@ -646,6 +666,11 @@ function startEmbedPlayback(url) {
         statusPanel.classList.add('hidden');
         statusPanel.style.display = 'none';
     }
+    if (!UrlSecurityPolicy.isSafeEmbedUrl(url)) {
+        console.warn('[IVIDS Player] Blocked unsafe embed URL:', UrlSecurityPolicy.redactUrlSecrets(url));
+        if (loadingOverlay) loadingOverlay.style.display = 'none';
+        return null;
+    }
     if (loadingOverlay) loadingOverlay.style.display = 'flex';
 
     const container = document.getElementById('video-container');
@@ -654,6 +679,7 @@ function startEmbedPlayback(url) {
         iframe = document.createElement('iframe');
         iframe.id = 'player-iframe';
         iframe.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+        iframe.referrerPolicy = 'no-referrer';
         iframe.className = 'focusable';
         iframe.tabIndex = 0;
         iframe.style.position = 'absolute';
@@ -668,9 +694,10 @@ function startEmbedPlayback(url) {
     }
 
     if (iframe) {
+        iframe.referrerPolicy = 'no-referrer';
         iframe.style.display = 'block';
         iframe.onload = () => {
-            console.log(`[IVIDS Player] Embed loaded (src: ${iframe.src})`);
+            console.log(`[IVIDS Player] Embed loaded (${UrlSecurityPolicy.redactUrlSecrets(iframe.src)})`);
             if (loadingOverlay) loadingOverlay.style.display = 'none';
         };
         iframe.src = url;

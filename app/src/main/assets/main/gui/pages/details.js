@@ -101,6 +101,7 @@ function render(item, type) {
         const title = document.getElementById('details-title');
         const date = document.getElementById('details-date');
         const overview = document.getElementById('details-overview');
+        const overviewToggle = document.getElementById('details-overview-toggle');
         const playBtn = document.getElementById('details-play');
         const trailerBtn = document.getElementById('details-trailer');
         const playlistBtn = document.getElementById('details-playlist');
@@ -169,10 +170,38 @@ function render(item, type) {
             }
         }
 
+        const resolvedTitle = item.title || item.name || '';
+        const mobileHeaderTitle = document.getElementById('mobile-top-header-title');
+        if (mobileHeaderTitle && resolvedTitle && document.getElementById('app')?.classList.contains('app-shell--mobile-subpage')) {
+            mobileHeaderTitle.textContent = resolvedTitle;
+        }
+
         if (overview) {
             const cleanOverview = (item.overview || '').trim();
             overview.textContent = cleanOverview;
             overview.classList.toggle('hidden', !cleanOverview);
+            overview.classList.remove('is-expanded');
+
+            if (overviewToggle) {
+                const translateSafe = (key, fallback) => {
+                    const text = I18n.t(key);
+                    return text && text !== key ? text : fallback;
+                };
+                const isExpandable = cleanOverview.length > 110;
+                overviewToggle.classList.toggle('hidden', !isExpandable);
+                overviewToggle.setAttribute('aria-expanded', 'false');
+                overviewToggle.textContent = translateSafe('details.more', '...more');
+                /**
+                 * Toggles expanded full synopsis text inside the mobile LivingAlbumHero header.
+                 */
+                overviewToggle.onclick = () => {
+                    const expanded = overview.classList.toggle('is-expanded');
+                    overviewToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+                    overviewToggle.textContent = expanded
+                        ? translateSafe('details.less', 'Less')
+                        : translateSafe('details.more', '...more');
+                };
+            }
         }
 
         if (bg) {

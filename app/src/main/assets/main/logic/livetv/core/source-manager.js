@@ -543,6 +543,8 @@ export class SourceManager {
         });
 
         this.isCacheComplete = false;
+        const priorChannels = Array.isArray(this.cachedChannels) ? this.cachedChannels : [];
+        const hasInitialChannels = priorChannels.length > 0;
         const merged = [];
         const byNormalizedUrl = new Map();
         const throttleMs = lowRam ? 600 : 450;
@@ -554,8 +556,8 @@ export class SourceManager {
             this._progressSubscribers.forEach(cb => {
                 try {
                     cb(list);
-                } catch (_) {
-                    // Ignore subscriber callback errors
+                } catch (err) {
+                    console.warn('[SourceManager] Progress subscriber callback threw:', err);
                 }
             });
         };
@@ -571,68 +573,93 @@ export class SourceManager {
         };
 
         this._inFlightPromise = (async () => {
-            if (!forceRefresh && this.cachedChannels.length === 0) {
-                const snapshot = await this._readCachedSnapshot();
-                if (snapshot && snapshot.channels.length > 0) {
-                    const hydrated = [];
-                    for (let i = 0; i < snapshot.channels.length; i++) {
-                        const raw = snapshot.channels[i];
-                        const ch = new Channel(raw);
-                        if (Array.isArray(raw.countries)) {
-                            raw.countries.forEach(ctry => ch.addCountry(ctry));
+            let fallbackChannels = priorChannels;
+            try {
+                if (!forceRefresh && fallbackChannels.length === 0) {
+                    const snapshot = await this._readCachedSnapshot();
+                    if (snapshot && snapshot.channels.length > 0) {
+                        const hydrated = [];
+                        for (let i = 0; i < snapshot.channels.length; i++) {
+                            const raw = snapshot.channels[i];
+                            const ch = new Channel(raw);
+                            if (Array.isArray(raw.countries)) {
+                                raw.countries.forEach(ctry => ch.addCountry(ctry));
+                            }
+                            hydrated.push(ch);
+                            if (lowRam && i > 0 && i % 800 === 0) {
+                                await new Promise(resolve => setTimeout(resolve, 0));
+                            }
                         }
-                        if (ch.normalizedUrl) {
-                            byNormalizedUrl.set(ch.normalizedUrl, ch);
-                        }
-                        hydrated.push(ch);
-                        if (lowRam && i > 0 && i % 800 === 0) {
-                            await new Promise(resolve => setTimeout(resolve, 0));
-                        }
-                    }
-                    this.cachedChannels = hydrated;
-                    this._rebuildCategoryIndex(hydrated, true);
-                    notifySubscribers(hydrated);
+                        fallbackChannels = hydrated;
+                        this.cachedChannels = hydrated;
+                        this._rebuildCategoryIndex(hydrated, true);
+                        notifySubscribers(hydrated);
 
-                    if ((Date.now() - snapshot.timestamp) < this.cacheTtlMs) {
-                        this.lastFetchTimestamp = snapshot.timestamp;
-                        this.isCacheComplete = true;
-                        this._inFlightPromise = null;
-                        this._progressSubscribers.clear();
-                        return this.cachedChannels;
+                        const ageSec = Math.round((Date.now() - (snapshot.timestamp || 0)) / 1000);
+                        const isSnapshotFresh = (Date.now() - snapshot.timestamp) < this.cacheTtlMs;
+                        console.log(`[SourceManager] Hydrated ${hydrated.length} channels from IndexedDB (age: ${ageSec}s, fresh: ${isSnapshotFresh})`);
+
+                        if (isSnapshotFresh) {
+                            this.lastFetchTimestamp = snapshot.timestamp;
+                            this.isCacheComplete = true;
+                            return this.cachedChannels;
+                        }
                     }
                 }
-            }
 
-            const brokenSet = await this._loadBrokenUrlsSet();
+                const brokenSet = await this._loadBrokenUrlsSet();
 
-            await this._runProviderPool(providerList, concurrency, (channels) => {
-                const changed = this._ingestProviderChannels(channels, brokenSet, byNormalizedUrl, merged);
-                if (changed) {
+                await this._runProviderPool(providerList, concurrency, (channels) => {
+                    const changed = this._ingestProviderChannels(channels, brokenSet, byNormalizedUrl, merged);
+                    // Only push incremental progress before any snapshot/prior channels are visible to avoid wiping active rows mid-refresh
+                    if (changed && fallbackChannels.length === 0 && !hasInitialChannels) {
+                        this.cachedChannels = merged;
+                        const ts = Date.now();
+                        if (lastProgressNotify === 0 || (ts - lastProgressNotify) >= throttleMs) {
+                            flushProgress();
+                        } else if (!progressFlushTimer) {
+                            progressFlushTimer = setTimeout(flushProgress, throttleMs - (ts - lastProgressNotify));
+                        }
+                    }
+                });
+
+                if (progressFlushTimer) {
+                    clearTimeout(progressFlushTimer);
+                    progressFlushTimer = null;
+                }
+
+                if (merged.length > 0) {
+                    this._sortChannels(merged);
                     this.cachedChannels = merged;
-                    const ts = Date.now();
-                    if (lastProgressNotify === 0 || (ts - lastProgressNotify) >= throttleMs) {
-                        flushProgress();
-                    } else if (!progressFlushTimer) {
-                        progressFlushTimer = setTimeout(flushProgress, throttleMs - (ts - lastProgressNotify));
-                    }
+                    this._rebuildCategoryIndex(merged, true);
+                    this.lastFetchTimestamp = Date.now();
+                    this.isCacheComplete = true;
+                    console.log(`[SourceManager] Loaded ${merged.length} fresh channels across ${providerList.length} providers.`);
+                    notifySubscribers(merged);
+                    this._writeCachedSnapshot(merged);
+                } else if (fallbackChannels.length > 0) {
+                    this.cachedChannels = fallbackChannels;
+                    this._rebuildCategoryIndex(fallbackChannels, true);
+                    this.isCacheComplete = true;
+                    console.warn(`[SourceManager] Refresh returned 0 channels; keeping ${fallbackChannels.length} cached channels.`);
+                    notifySubscribers(fallbackChannels);
+                } else {
+                    this.cachedChannels = [];
+                    this._rebuildCategoryIndex([], true);
+                    this.isCacheComplete = true;
+                    console.warn(`[SourceManager] Loaded 0 channels across ${providerList.length} providers.`);
+                    notifySubscribers([]);
                 }
-            });
 
-            if (progressFlushTimer) {
-                clearTimeout(progressFlushTimer);
-                progressFlushTimer = null;
+                return this.cachedChannels;
+            } finally {
+                if (progressFlushTimer) {
+                    clearTimeout(progressFlushTimer);
+                    progressFlushTimer = null;
+                }
+                this._inFlightPromise = null;
+                this._progressSubscribers.clear();
             }
-            this._sortChannels(merged);
-
-            this.cachedChannels = merged;
-            this._rebuildCategoryIndex(merged, true);
-            this.lastFetchTimestamp = Date.now();
-            this.isCacheComplete = true;
-            this._inFlightPromise = null;
-            notifySubscribers(merged);
-            this._progressSubscribers.clear();
-            this._writeCachedSnapshot(merged);
-            return this.cachedChannels;
         })();
 
         return this._inFlightPromise;

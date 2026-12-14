@@ -3,6 +3,9 @@ package com.kenjigames.ivids;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.Uri;
@@ -29,6 +32,7 @@ import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -258,6 +262,16 @@ public class UpdateManager {
     }
 
     /**
+     * Returns the app-private cache subdirectory for downloaded update APKs.
+     * Keeps update binaries isolated from shared external storage to prevent tampering.
+     *
+     * @return The private updates cache directory inside internal cache storage.
+     */
+    private File getUpdateDirectory() {
+        return new File(mActivity.getCacheDir(), "updates");
+    }
+
+    /**
      * Attempts to trigger the installation of an already downloaded APK if it exists on disk.
      * Prevents unnecessary re-downloading if the installation failed or was interrupted by system permission prompts.
      * 
@@ -265,9 +279,9 @@ public class UpdateManager {
      */
     @JavascriptInterface
     public boolean installExistingApk() {
-        File downloadDir = new File(mActivity.getExternalCacheDir(), "updates");
+        File downloadDir = getUpdateDirectory();
         File apkFile = new File(downloadDir, "IVIDS-update.apk");
-        if (apkFile.exists() && apkFile.length() > 0) {
+        if (apkFile.exists() && apkFile.length() > 0 && verifyApkSigningCertificate(apkFile)) {
             Log.d(TAG, "Found existing downloaded APK (" + apkFile.length() + " bytes). Re-triggering installation...");
             mActivity.runOnUiThread(() -> installApk(apkFile));
             return true;
@@ -284,7 +298,7 @@ public class UpdateManager {
     @JavascriptInterface
     public boolean clearCachedApk() {
         try {
-            File downloadDir = new File(mActivity.getExternalCacheDir(), "updates");
+            File downloadDir = getUpdateDirectory();
             File apkFile = new File(downloadDir, "IVIDS-update.apk");
             File markerFile = new File(downloadDir, VERSION_MARKER_FILE);
             boolean deleted = false;
@@ -309,7 +323,7 @@ public class UpdateManager {
      * @param version The version string to store (e.g., "v0.6.1").
      */
     private void saveVersionMarker(String version) {
-        File downloadDir = new File(mActivity.getExternalCacheDir(), "updates");
+        File downloadDir = getUpdateDirectory();
         File markerFile = new File(downloadDir, VERSION_MARKER_FILE);
         try (FileOutputStream fos = new FileOutputStream(markerFile)) {
             fos.write(version.getBytes("UTF-8"));
@@ -324,7 +338,7 @@ public class UpdateManager {
      * @return The version string of the cached APK, or null if no marker exists.
      */
     private String getVersionMarker() {
-        File downloadDir = new File(mActivity.getExternalCacheDir(), "updates");
+        File downloadDir = getUpdateDirectory();
         File markerFile = new File(downloadDir, VERSION_MARKER_FILE);
         if (!markerFile.exists()) {
             return null;
@@ -348,16 +362,16 @@ public class UpdateManager {
      */
     @JavascriptInterface
     public boolean installExistingApkForVersion(String targetVersion) {
-        File downloadDir = new File(mActivity.getExternalCacheDir(), "updates");
+        File downloadDir = getUpdateDirectory();
         File apkFile = new File(downloadDir, "IVIDS-update.apk");
         if (apkFile.exists() && apkFile.length() > 0) {
             String cachedVersion = getVersionMarker();
-            if (cachedVersion != null && cachedVersion.equals(targetVersion)) {
+            if (cachedVersion != null && cachedVersion.equals(targetVersion) && verifyApkSigningCertificate(apkFile)) {
                 Log.d(TAG, "Cached APK matches target version " + targetVersion + ". Re-triggering installation...");
                 mActivity.runOnUiThread(() -> installApk(apkFile));
                 return true;
             } else {
-                Log.d(TAG, "Cached APK version (" + cachedVersion + ") does not match target (" + targetVersion + "). Will re-download.");
+                Log.d(TAG, "Cached APK version (" + cachedVersion + ") invalid or does not match target (" + targetVersion + "). Will re-download.");
                 apkFile.delete();
                 File markerFile = new File(downloadDir, VERSION_MARKER_FILE);
                 if (markerFile.exists()) markerFile.delete();
@@ -559,7 +573,7 @@ public class UpdateManager {
                     return;
                 }
 
-                File downloadDir = new File(mActivity.getExternalCacheDir(), "updates");
+                File downloadDir = getUpdateDirectory();
                 if (!downloadDir.exists()) {
                     downloadDir.mkdirs();
                 }
@@ -613,6 +627,66 @@ public class UpdateManager {
     }
 
     /**
+     * Verifies that a downloaded update APK shares the installed app's package name and signing certificate.
+     * Deletes tampered or mismatched archives before the system package installer is ever invoked.
+     *
+     * @param apkFile The downloaded APK file to verify against the running package signature.
+     * @return true when package identity and SHA-256 signing certificate match, false otherwise.
+     */
+    private boolean verifyApkSigningCertificate(File apkFile) {
+        if (apkFile == null || !apkFile.exists()) {
+            return false;
+        }
+        try {
+            PackageManager pm = mActivity.getPackageManager();
+            int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? PackageManager.GET_SIGNING_CERTIFICATES
+                    : PackageManager.GET_SIGNATURES;
+
+            PackageInfo installedInfo = pm.getPackageInfo(mActivity.getPackageName(), flags);
+            PackageInfo archiveInfo = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), flags);
+            if (archiveInfo == null || !mActivity.getPackageName().equals(archiveInfo.packageName)) {
+                Log.e(TAG, "Update APK package mismatch or unreadable archive.");
+                return false;
+            }
+
+            Signature[] installedSigs = extractSignatures(installedInfo);
+            Signature[] archiveSigs = extractSignatures(archiveInfo);
+            if (installedSigs == null || archiveSigs == null || installedSigs.length == 0 || archiveSigs.length == 0) {
+                Log.e(TAG, "Missing signing certificates for update verification.");
+                return false;
+            }
+
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] expectedHash = digest.digest(installedSigs[0].toByteArray());
+            for (Signature archiveSig : archiveSigs) {
+                if (MessageDigest.isEqual(expectedHash, digest.digest(archiveSig.toByteArray()))) {
+                    return true;
+                }
+            }
+            Log.e(TAG, "Update APK signing certificate does not match installed app.");
+            return false;
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to verify update APK signing certificate", e);
+            return false;
+        }
+    }
+
+    /**
+     * Extracts signing certificates from a PackageInfo across pre-Pie and Pie+ Android API levels.
+     * Keeps certificate comparison uniform on both legacy and modern Android devices.
+     *
+     * @param packageInfo The PackageInfo instance from the installed package or APK archive.
+     * @return The array of signing Signature entries, or null if unavailable.
+     */
+    private Signature[] extractSignatures(PackageInfo packageInfo) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return packageInfo.signingInfo != null ? packageInfo.signingInfo.getApkContentsSigners() : null;
+        }
+        return packageInfo.signatures;
+    }
+
+    /**
      * Triggers the Android system package installer to install the downloaded APK.
      * Uses FileProvider to securely grant the installer read access to the downloaded file.
      * 
@@ -620,6 +694,12 @@ public class UpdateManager {
      */
     private void installApk(File apkFile) {
         try {
+            if (!verifyApkSigningCertificate(apkFile)) {
+                apkFile.delete();
+                clearCachedApk();
+                notifyWebUpdateError();
+                return;
+            }
             notifyWebUpdateStatus("installing");
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

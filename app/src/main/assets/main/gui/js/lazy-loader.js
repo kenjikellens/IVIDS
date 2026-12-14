@@ -85,13 +85,17 @@ export class LazyLoader {
      */
     loadImage(element) {
         if (!element) return Promise.resolve();
+        const card = (element.classList?.contains('card--poster') || element.classList?.contains('poster-wrapper'))
+            ? element
+            : element.closest?.('.card--poster, .poster-wrapper');
         const img = element.tagName === 'IMG' ? element : element.querySelector('img');
         if (!img) return Promise.resolve();
 
         const originalUrl = img.dataset?.src;
         if (!originalUrl) {
             if (img.complete && img.naturalWidth > 0) {
-                img.style.opacity = '1';
+                if (card) card.classList.remove('is-loading');
+                img.classList.add('is-loaded');
                 const loader = element.querySelector('.poster-loader');
                 if (loader) loader.remove();
             }
@@ -107,7 +111,8 @@ export class LazyLoader {
         // If already cached in memory, display instantly
         if (typeof imageCache !== 'undefined' && imageCache.has(originalUrl)) {
             img.src = imageCache.get(originalUrl);
-            img.style.opacity = '1';
+            if (card) card.classList.remove('is-loading');
+            img.classList.add('is-loaded');
             const loader = element.querySelector('.poster-loader');
             if (loader) loader.remove();
             return Promise.resolve();
@@ -121,7 +126,8 @@ export class LazyLoader {
                 if (resolved) return;
                 resolved = true;
                 if (safetyTimer) clearTimeout(safetyTimer);
-                img.style.opacity = '1';
+                if (card) card.classList.remove('is-loading');
+                img.classList.add('is-loaded');
                 const loader = element.querySelector('.poster-loader');
                 if (loader) loader.remove();
                 resolve();
@@ -273,7 +279,7 @@ export class LazyLoader {
                 const rowEl = document.getElementById(cat.id);
                 if (rowEl) {
                     const posters = Array.from(rowEl.querySelectorAll('.card--poster, .collection-card'));
-                    posters.slice(maxCols).forEach(poster => {
+                    posters.slice(maxCols, maxCols + 2).forEach(poster => {
                         phase2Promises.push(this.loadImage(poster));
                     });
                 }
@@ -298,7 +304,7 @@ export class LazyLoader {
                     const rowEl = document.getElementById(cat.id);
                     if (rowEl) {
                         const posters = Array.from(rowEl.querySelectorAll('.card--poster, .collection-card'));
-                        const phase3RowPromises = posters.map(poster => this.loadImage(poster));
+                        const phase3RowPromises = posters.slice(0, maxCols).map(poster => this.loadImage(poster));
                         await Promise.allSettled(phase3RowPromises);
                     }
                 }

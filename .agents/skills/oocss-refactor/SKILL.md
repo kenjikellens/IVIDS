@@ -22,7 +22,7 @@ This skill executes the **CSS Class Reuse Contract** in [AGENTS.md §4](file:///
 | **Unify within a file** | Inside one file, components that share a look share ONE grouped base selector; modifiers hold only differences. |
 | **No context overrides** | No `.modal__footer .btn`, `.login-panel .form-input`. Use a modifier (`.btn--block`) or a container object (`.btn-group--fill`). |
 | **Icons follow text** | Icons are masks with `background-color: currentColor`; states change `color` on the component only. |
-| **TV standards** | Every interactive element keeps `focusable`; focus = white border `#ffffff`; no `scale`/`translate` on hover/focus; no inline styles; no `!important` unless overriding external player markup. |
+| **TV standards** | Every interactive element keeps `focusable`; focus = white border `#ffffff`; no unprompted `scale`/`translate` on hover/focus (only allowed with explicit user approval and an inline `/* Approved by user: ... */` comment); no inline styles; no `!important` unless overriding external player markup. |
 
 ---
 

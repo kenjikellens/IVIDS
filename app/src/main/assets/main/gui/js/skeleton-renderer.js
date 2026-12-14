@@ -1,9 +1,8 @@
-import { createLoaderElement } from './loader.js';
-
 /**
- * Renders a skeleton row with placeholder posters.
+ * Renders a skeleton row with lightweight CSS placeholder posters sized to the visible viewport width.
+ * Avoids allocating per-card animated SVG DOM loaders on low-end devices.
  * @param {string} elementId - The ID of the row container element.
- * @param {number} count - Number of skeleton posters to render (default 20).
+ * @param {number} count - Maximum number of skeleton posters to render (default 20).
  * @param {string} cardType - The type of card to render (e.g. 'collection' or 'poster').
  */
 export function renderSkeletonRow(elementId, count = 20, cardType = 'poster') {
@@ -21,21 +20,17 @@ export function renderSkeletonRow(elementId, count = 20, cardType = 'poster') {
         container.appendChild(rowPosters);
     }
 
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const visibleCount = Math.min(count, Math.max(6, Math.ceil(vw / 120) + 2));
     const fragment = document.createDocumentFragment();
 
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < visibleCount; i++) {
         const skeleton = document.createElement('button');
         skeleton.type = 'button';
         skeleton.className = cardType === 'collection'
             ? 'collection-card focusable is-skeleton'
             : 'card card--poster card--interactive poster-wrapper focusable focusable-card is-skeleton universal-onclick';
         skeleton.setAttribute('aria-hidden', 'true'); // Placeholder only
-
-        // We use a CSS-only shimmer effect instead of injecting multiple loader dots
-        // but we'll keep the simple loader element if the user wants the "IVIDS" spinner look
-        const loader = createLoaderElement();
-        skeleton.appendChild(loader);
-
         fragment.appendChild(skeleton);
     }
 

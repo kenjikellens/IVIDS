@@ -119,6 +119,27 @@ public class MainActivity extends AppCompatActivity {
          * @return A WebResourceResponse when handled/blocked, or null to let WebView proceed normally.
          */
         @Override
+        public boolean shouldOverrideUrlLoading(WebView view, String url) {
+            if (!LocalAssetHandler.isAppAssetUrl(url)) {
+                Log.w(TAG, "Blocked untrusted top-level WebView navigation");
+                return true;
+            }
+            return false;
+        }
+
+        @RequiresApi(Build.VERSION_CODES.N)
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+            Uri url = request != null ? request.getUrl() : null;
+            String urlStr = url != null ? url.toString() : "";
+            if (request != null && request.isForMainFrame() && !LocalAssetHandler.isAppAssetUrl(urlStr)) {
+                Log.w(TAG, "Blocked untrusted main-frame navigation");
+                return true;
+            }
+            return false;
+        }
+
+        @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
             if (LocalAssetHandler.isAssetRequest(url)) {

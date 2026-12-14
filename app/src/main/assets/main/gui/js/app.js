@@ -13,28 +13,14 @@ import { imageCache } from '../../logic/image-cache.js';
 import { cacheManager } from '../../logic/cache-manager.js';
 import { RippleEffect } from './ripple.js';
 import { ActionDelayManager } from './action-delay.js';
+import { TizenBridge } from './tizen-bridge.js';
+import { FlagEmojiPolyfill } from './flag-emoji-polyfill.js';
+import { MobileShellController } from './mobile/mobile-shell-controller.js';
 import './loader.js';
 import './i18n.js';
 
 if (typeof window !== 'undefined') {
     window.SpatialNav = SpatialNav;
-}
-
-/**
- * Defers flag-emoji polyfill import until idle so initial boot bandwidth stays free for UI and API requests.
- */
-const _loadFlagPolyfill = () => {
-    import('https://cdn.jsdelivr.net/npm/country-flag-emoji-polyfill@0.1.7/+esm')
-        .then(({ polyfillCountryFlagEmojis }) => {
-            try { polyfillCountryFlagEmojis(); } catch (e) { console.warn('Failed to run flag emoji polyfill:', e); }
-        })
-        .catch(err => console.warn('Failed to load country-flag-emoji-polyfill script:', err));
-};
-
-if (typeof requestIdleCallback === 'function') {
-    requestIdleCallback(_loadFlagPolyfill, { timeout: 4000 });
-} else {
-    setTimeout(_loadFlagPolyfill, 2000);
 }
 
 /**
@@ -424,6 +410,7 @@ class AppBootstrapper {
     constructor() {
         this.updateCoordinator = new UpdateCoordinator();
         this.networkMonitor = new NetworkMonitor();
+        this.mobileShell = null;
     }
 
     /**
@@ -458,14 +445,23 @@ class AppBootstrapper {
         }
     }
 
-    /** Initializes global ErrorHandler, applies persisted settings, and binds native update listeners. */
+    /** Initializes global ErrorHandler, applies persisted settings, loads Tizen bridge on Tizen devices, and schedules idle flag polyfill. */
     initServices() {
         ErrorHandler.init();
         this.loadSettings();
+        TizenBridge.ensureLoaded();
+        if (typeof requestIdleCallback === 'function') {
+            requestIdleCallback(() => FlagEmojiPolyfill.ensureLoaded(), { timeout: 2500 });
+        } else {
+            setTimeout(() => FlagEmojiPolyfill.ensureLoaded(), 1200);
+        }
         this.updateCoordinator.init();
     }
 
-    /** Initializes ripple feedback, action-delay timing, splash auto-dismiss safety timer, and the navigation sidebar. */
+    /**
+     * Initializes ripple feedback, action-delay timing, splash auto-dismiss timer,
+     * the navigation sidebar, and MobileShellController synchronization.
+     */
     initUI() {
         try { RippleEffect.init(); } catch (err) { console.error('App: Failed to initialize RippleEffect:', err); }
         try { ActionDelayManager.init(); } catch (err) { console.error('App: Failed to initialize ActionDelayManager:', err); }
@@ -479,6 +475,16 @@ class AppBootstrapper {
         }, 3500);
 
         try { Sidebar.init(); } catch (err) { console.error('Error initializing sidebar:', err); }
+
+        const appEl = document.getElementById('app');
+        this.mobileShell = new MobileShellController(
+            appEl,
+            () => Router.goBack(),
+            (route) => Router.loadPage(route, {}, true)
+        );
+        this.mobileShell.init();
+        Router.setShellController(this.mobileShell);
+        window.addEventListener('beforeunload', () => this.mobileShell?.destroy(), { once: true });
     }
 
     /** Opens the exit confirmation modal on TV/desktop layouts and invokes platform exit bridges when confirmed. */
@@ -571,10 +577,10 @@ class AppBootstrapper {
                 Router.saveHistory();
             }
             if (event.state && event.state.page) {
-                Router.loadPage(event.state.page, event.state.params || {}, false);
+                Router.loadPage(event.state.page, event.state.params || {}, false, null, true);
             } else {
                 const currentRoute = Router.parseCurrentUrl();
-                Router.loadPage(currentRoute.page, currentRoute.params, false);
+                Router.loadPage(currentRoute.page, currentRoute.params, false, null, true);
             }
         });
     }

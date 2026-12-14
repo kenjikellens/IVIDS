@@ -1,3 +1,6 @@
+import { PersistentStorage } from './persistent-storage.js';
+import { clearActiveAccountCache } from './account-helper.js';
+
 const FIREBASE_CONFIG = {
     databaseURL: 'https://spreadsheet-95159-default-rtdb.europe-west1.firebasedatabase.app'
 };
@@ -125,78 +128,184 @@ function getDefaultInfo(username) {
     };
 }
 
+/**
+ * CloudAuthClient
+ * ===============
+ * Manages end-to-end encrypted Firebase cloud profiles, fail-closed account registration,
+ * and synchronized credential cache cleanup via PersistentStorage.
+ */
+export class CloudAuthClient {
+    /**
+     * Initializes an isolated cloud authentication client with no cached decryption key.
+     */
+    constructor() {
+        this._cachedKey = null;
+    }
+
+    /**
+     * Authenticates an account against Firebase by deriving the PBKDF2 key from email + PIN
+     * and verifying AES-GCM decryption of both username and cloud profile payload.
+     *
+     * @param {string} email - User email address.
+     * @param {string} username - Optional expected display username.
+     * @param {string} pin - User numeric PIN secret.
+     * @returns {Promise<object>} Result object containing `{ success, info, pushId, key, username }` on success.
+     */
+    async login(email, username, pin) {
+        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedUsername = username ? username.trim() : '';
+        const emailHash = await getEmailHash(normalizedEmail);
+
+        try {
+            const record = await firebaseJson(`/users/${emailHash}.json`);
+            if (!record || !isValidRecord(record)) {
+                return { success: false };
+            }
+
+            const key = await deriveKey(normalizedEmail, pin, record.salt);
+            const decryptedUser = await decrypt(key, record.user.iv, record.user.ct);
+
+            if (!normalizedUsername || decryptedUser === normalizedUsername) {
+                const decryptedInfo = await decrypt(key, record.info.iv, record.info.ct);
+                const info = JSON.parse(decryptedInfo);
+                this._cachedKey = key;
+                _cachedKey = key;
+                return { success: true, info, pushId: emailHash, key, username: decryptedUser };
+            }
+        } catch (error) {
+            // Fall through to failure on validation/decryption error
+        }
+
+        return { success: false };
+    }
+
+    /**
+     * Registers a new encrypted cloud account after verifying fail-closed that no record already
+     * exists at the target email hash path in Firebase.
+     *
+     * @param {string} email - User email address.
+     * @param {string} username - Chosen display username.
+     * @param {string} pin - User numeric PIN secret.
+     * @returns {Promise<object>} Result object indicating registration success or `'already_registered'`.
+     */
+    async register(email, username, pin) {
+        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedUsername = username.trim();
+        const emailHash = await getEmailHash(normalizedEmail);
+
+        const existingRecord = await firebaseJson(`/users/${emailHash}.json`);
+        if (existingRecord !== null && existingRecord !== undefined) {
+            return { success: false, reason: 'already_registered' };
+        }
+
+        const saltHex = generateSalt();
+        const key = await deriveKey(normalizedEmail, pin, saltHex);
+        const userBlob = await encrypt(key, normalizedUsername);
+        const info = getDefaultInfo(normalizedUsername);
+        const infoBlob = await encrypt(key, JSON.stringify(info));
+
+        await firebaseJson(`/users/${emailHash}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ salt: saltHex, user: userBlob, info: infoBlob })
+        });
+
+        this._cachedKey = key;
+        _cachedKey = key;
+        return { success: true, pushId: emailHash, key, info };
+    }
+
+    /**
+     * Encrypts and persists updated cloud user info under the authenticated email-hash record.
+     *
+     * @param {string} pushId - Email hash record identifier.
+     * @param {CryptoKey} key - Derived AES-GCM encryption key.
+     * @param {object} info - Profile, settings, playlists, and watch progress payload.
+     */
+    async syncInfo(pushId, key, info) {
+        if (!pushId || !key) {
+            throw new Error('Missing cloud session key');
+        }
+
+        const infoBlob = await encrypt(key, JSON.stringify(info));
+        await firebaseJson(`/users/${encodeURIComponent(pushId)}/info.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(infoBlob)
+        });
+    }
+
+    /**
+     * Returns the currently cached AES-GCM CryptoKey for the active cloud session.
+     *
+     * @returns {CryptoKey|null} Active session encryption key, or null if signed out.
+     */
+    getCachedKey() {
+        return this._cachedKey;
+    }
+
+    /**
+     * Clears the in-memory derived encryption key along with PersistentStorage session state
+     * and cached active account metadata so logout leaves zero residual cloud credentials.
+     */
+    clearSession() {
+        this._cachedKey = null;
+        _cachedKey = null;
+        PersistentStorage.removeItem('ivids-cloud-session');
+        PersistentStorage.removeItem('ivids-current-profile');
+        clearActiveAccountCache();
+    }
+}
+
+const defaultAuthClient = new CloudAuthClient();
+
+/**
+ * Authenticates an existing cloud user via the default CloudAuthClient singleton.
+ *
+ * @param {string} email - User email address.
+ * @param {string} username - Optional expected username.
+ * @param {string} pin - User PIN secret.
+ * @returns {Promise<object>} Authentication outcome payload.
+ */
 export async function login(email, username, pin) {
-    const normalizedEmail = email.trim().toLowerCase();
-    const normalizedUsername = username ? username.trim() : '';
-    const emailHash = await getEmailHash(normalizedEmail);
-
-    try {
-        const record = await firebaseJson(`/users/${emailHash}.json`);
-        if (!record || !isValidRecord(record)) {
-            return { success: false };
-        }
-
-        const key = await deriveKey(normalizedEmail, pin, record.salt);
-        const decryptedUser = await decrypt(key, record.user.iv, record.user.ct);
-
-        if (!normalizedUsername || decryptedUser === normalizedUsername) {
-            const decryptedInfo = await decrypt(key, record.info.iv, record.info.ct);
-            const info = JSON.parse(decryptedInfo);
-            _cachedKey = key;
-            return { success: true, info, pushId: emailHash, key, username: decryptedUser };
-        }
-    } catch (error) {
-        // Fall through to failure on validation/decryption error
-    }
-
-    return { success: false };
+    return defaultAuthClient.login(email, username, pin);
 }
 
+/**
+ * Registers a new encrypted cloud profile after fail-closed collision checking.
+ *
+ * @param {string} email - User email address.
+ * @param {string} username - Display username.
+ * @param {string} pin - User PIN secret.
+ * @returns {Promise<object>} Registration outcome payload.
+ */
 export async function register(email, username, pin) {
-    const normalizedEmail = email.trim().toLowerCase();
-    const normalizedUsername = username.trim();
-    
-    // Check duplication by checking if we can log in with this email hash
-    const duplicate = await login(normalizedEmail, normalizedUsername, pin);
-    if (duplicate.success) {
-        return { success: false, reason: 'already_registered' };
-    }
-
-    const saltHex = generateSalt();
-    const key = await deriveKey(normalizedEmail, pin, saltHex);
-    const userBlob = await encrypt(key, normalizedUsername);
-    const info = getDefaultInfo(normalizedUsername);
-    const infoBlob = await encrypt(key, JSON.stringify(info));
-
-    const emailHash = await getEmailHash(normalizedEmail);
-    await firebaseJson(`/users/${emailHash}.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ salt: saltHex, user: userBlob, info: infoBlob })
-    });
-
-    _cachedKey = key;
-    return { success: true, pushId: emailHash, key, info };
+    return defaultAuthClient.register(email, username, pin);
 }
 
+/**
+ * Encrypts and uploads updated account metadata to Firebase for the active session.
+ *
+ * @param {string} pushId - Cloud user identifier.
+ * @param {CryptoKey} key - Derived session encryption key.
+ * @param {object} info - Encrypted account info payload.
+ */
 export async function syncInfo(pushId, key, info) {
-    if (!pushId || !key) {
-        throw new Error('Missing cloud session key');
-    }
-
-    const infoBlob = await encrypt(key, JSON.stringify(info));
-    await firebaseJson(`/users/${encodeURIComponent(pushId)}/info.json`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(infoBlob)
-    });
+    return defaultAuthClient.syncInfo(pushId, key, info);
 }
 
+/**
+ * Retrieves the cached session CryptoKey from the default CloudAuthClient instance.
+ *
+ * @returns {CryptoKey|null} Active CryptoKey or null.
+ */
 export function getCachedKey() {
-    return _cachedKey;
+    return defaultAuthClient.getCachedKey();
 }
 
+/**
+ * Clears cloud credentials from memory, PersistentStorage, and account helper caches.
+ */
 export function clearSession() {
-    _cachedKey = null;
-    localStorage.removeItem('ivids-cloud-session');
+    defaultAuthClient.clearSession();
 }

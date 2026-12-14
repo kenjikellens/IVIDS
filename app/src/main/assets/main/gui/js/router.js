@@ -4,12 +4,15 @@ import { Splash } from './splash.js';
 import { Sidebar } from '../components/sidebar/sidebar.js';
 import { lazyLoader } from './lazy-loader.js';
 import { domRecycler } from './dom-recycler.js';
+import { NavigationTransitionCoordinator } from './mobile/navigation-transition-coordinator.js';
+
+const _transitionCoordinator = new NavigationTransitionCoordinator();
 
 /** In-memory cache of fetched page HTML templates, keyed by page name. Eliminates re-fetching on back-nav. */
 const _htmlCache = new Map();
 
 /** Cache key for page templates so edited mobile button markup is fetched after an app restart. */
-let PAGE_TEMPLATE_CACHE_VERSION = '20261117T1453';
+let PAGE_TEMPLATE_CACHE_VERSION = '20261214T0945';
 
 /** Flag to track whether the initial boot page has loaded. Used to skip splash signals on subsequent loads. */
 let _initialLoadComplete = false;
@@ -20,6 +23,9 @@ let _loadGeneration = 0;
 /** Active AbortController for aborting in-flight HTML template fetches on page change or timeout. */
 let _activeAbortController = null;
 
+/** Active loaded page controller module whose destroy() hook runs on route departure. */
+let _activePageModule = null;
+
 /** Session storage key for persisting navigation history across reloads on mobile/browser. */
 const NAV_HISTORY_STORAGE_KEY = 'ivids-nav-history';
 const MAX_NAV_HISTORY = 30;
@@ -29,6 +35,17 @@ export const Router = {
     params: {},
     history: [],
     isLoading: false,
+    _shellController: null,
+
+    /**
+     * Registers the MobileShellController instance used to sync top headers and route animations.
+     * Decouples shell chrome updates from router module imports.
+     *
+     * @param {object|null} controller - MobileShellController instance.
+     */
+    setShellController(controller) {
+        this._shellController = controller;
+    },
 
     /**
      * Persists the in-memory navigation history stack to sessionStorage.
@@ -154,7 +171,7 @@ export const Router = {
 
     /**
      * Clears the HTML template cache and forces a clean reload of the currently active route.
-     * Used after cache invalidation (e.g. Ctrl+F5) to re-render all views and images at full quality.
+     * Refreshes stylesheets and HTML templates without creating duplicate ES module instances.
      */
     reloadCurrentPage() {
         _htmlCache.clear();
@@ -163,7 +180,6 @@ export const Router = {
         this.currentPage = null;
         this.isLoading = false;
         const stamp = Date.now();
-        PAGE_TEMPLATE_CACHE_VERSION = String(stamp);
         document.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
             const baseHref = link.getAttribute('href')?.split('?')[0];
             if (baseHref) link.setAttribute('href', `${baseHref}?v=${stamp}`);
@@ -172,15 +188,73 @@ export const Router = {
     },
 
     /**
+     * Tears down the previously active page module and player hooks before unmounting its DOM.
+     * Prevents capturing window listeners and active decoders from leaking across page transitions.
+     */
+    _teardownActivePage() {
+        if (_activePageModule && typeof _activePageModule.destroy === 'function') {
+            try {
+                _activePageModule.destroy();
+            } catch (destroyErr) {
+                console.error('Error destroying active page module:', destroyErr);
+            }
+        }
+        _activePageModule = null;
+
+        if (typeof window.playerCleanups === 'function') {
+            try { window.playerCleanups(); } catch (e) { console.error('Error in playerCleanups:', e); }
+        }
+        if (typeof window.tvPlayerCleanups === 'function') {
+            try { window.tvPlayerCleanups(); } catch (e) { console.error('Error in tvPlayerCleanups:', e); }
+        }
+    },
+
+    /**
+     * Sequentially prefetches lightweight HTML page templates during browser idle slices.
+     * Avoids eager bulk JS module parsing spikes on low-end Android TV hardware.
+     * @param {string} activePage - Currently mounted route name to skip.
+     */
+    _scheduleIdleHtmlPrefetch(activePage) {
+        const templateQueue = ['details', 'search', 'playlists', 'movies', 'series'].filter(p => p !== activePage && !_htmlCache.has(p));
+        const scheduleStep = (fn) => {
+            if (typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(fn, { timeout: 3000 });
+            } else {
+                setTimeout(fn, 600);
+            }
+        };
+
+        const prefetchNext = () => {
+            const nextPage = templateQueue.shift();
+            if (!nextPage) return;
+            if (_htmlCache.has(nextPage)) {
+                scheduleStep(prefetchNext);
+                return;
+            }
+            fetch(`pages/${nextPage}.html?v=${PAGE_TEMPLATE_CACHE_VERSION}`)
+                .then(res => (res.ok ? res.text() : null))
+                .then(html => { if (html) _htmlCache.set(nextPage, html); })
+                .catch(() => {})
+                .finally(() => {
+                    if (templateQueue.length > 0) scheduleStep(prefetchNext);
+                });
+        };
+
+        setTimeout(() => scheduleStep(prefetchNext), 2000);
+    },
+
+    /**
      * Loads page HTML templates, JS controllers, and spatial navigation rules, updating viewport layout and sidebar display status.
-     * Affects page loading state, route history stack, active sidebar visibility/display style, and focus target.
+     * Affects page loading state, route history stack, active sidebar visibility/display style, mobile chrome header, and focus target.
      * @param {string} pageName - The ID of the page to load.
      * @param {Object} params - Route parameter mapping.
      * @param {boolean} addToHistory - Whether to push the previous route onto the history stack.
      * @param {HTMLElement|string} targetFocus - Optional element/selector to focus after load.
+     * @param {boolean} [isBackTransition=false] - Whether this navigation was triggered via back history.
      */
-    async loadPage(pageName, params = {}, addToHistory = true, targetFocus = null) {
+    async loadPage(pageName, params = {}, addToHistory = true, targetFocus = null, isBackTransition = false) {
         if (this.isLoading) return; // Prevent double loading
+        const previousPage = this.currentPage;
 
         if (window.activeHeroSlider && typeof window.activeHeroSlider.destroy === 'function') {
             try {
@@ -222,7 +296,8 @@ export const Router = {
         this.isLoading = true;
         this.params = params;
 
-        // Unmount previous spatial nav page logic safely prior to clearing view
+        // Unmount previous spatial nav page logic and active page controller safely prior to clearing view
+        this._teardownActivePage();
         if (SpatialNav && SpatialNav.currentPageLogic && typeof SpatialNav.currentPageLogic.unmount === 'function') {
             try {
                 SpatialNav.currentPageLogic.unmount();
@@ -327,6 +402,13 @@ export const Router = {
             mainView.innerHTML = html;
             mainView.scrollTop = 0;
 
+            const isMobile = Boolean(this._shellController?.isMobileMode());
+            const transitionDirection = _transitionCoordinator.resolveDirection(previousPage, pageName, isBackTransition);
+            _transitionCoordinator.playTransition(mainView, transitionDirection, isMobile);
+            if (this._shellController) {
+                this._shellController.syncRoute(pageName, this.history.length);
+            }
+
             // Apply translations immediately and synchronously to prevent visual glitching of default English texts
             try {
                 if (window.i18n && typeof window.i18n.applyTranslations === 'function') {
@@ -344,6 +426,7 @@ export const Router = {
                 if (currentGen !== _loadGeneration) return;
 
                 // 3. Initialize Page
+                _activePageModule = module;
                 if (module && module.init) {
                     const initParams = isBrowsePage ? { ...params, route: pageName } : params;
                     await module.init(initParams);
@@ -385,42 +468,18 @@ export const Router = {
             if (!_initialLoadComplete) {
                 _initialLoadComplete = true;
                 Splash.signalContentLoaded();
-
-                // Pre-import critical page modules and prefetch HTML templates after initial load for faster subsequent navigation
-                setTimeout(() => {
-                    const criticalPages = ['home', 'details', 'search', 'movies', 'series', 'livetv', 'playlists'];
-                    criticalPages.forEach(p => {
-                        if (p !== pageName) {
-                            const isBrowse = ['home', 'movies', 'series'].includes(p);
-                            const modulePath = isBrowse ? '../pages/browse.js' : `../pages/${p}.js`;
-                            import(`${modulePath}?v=${PAGE_TEMPLATE_CACHE_VERSION}`).catch(() => { /* silent preload failure is OK */ });
-
-                            // Prefetch HTML template and cache it
-                            if (!_htmlCache.has(p)) {
-                                fetch(`pages/${p}.html?v=${PAGE_TEMPLATE_CACHE_VERSION}`)
-                                    .then(response => {
-                                        if (response.ok) {
-                                            return response.text();
-                                        }
-                                        throw new Error(`Failed to prefetch ${p}`);
-                                    })
-                                    .then(html => {
-                                        _htmlCache.set(p, html);
-                                    })
-                                    .catch(() => { /* silent preload failure is OK */ });
-                            }
-                        }
-                    });
-                }, 2000);
+                this._scheduleIdleHtmlPrefetch(pageName);
             }
 
-            // Apply translations
-            try {
-                if (window.i18n && typeof window.i18n.applyTranslations === 'function') {
-                    window.i18n.applyTranslations(mainView);
+            // Re-translate only if the page controller injected untranslated dynamic markup
+            if (!['home', 'movies', 'series'].includes(pageName)) {
+                try {
+                    if (window.i18n && typeof window.i18n.applyTranslations === 'function') {
+                        window.i18n.applyTranslations(mainView);
+                    }
+                } catch (i18nError) {
+                    console.error('Error applying translations:', i18nError);
                 }
-            } catch (i18nError) {
-                console.error('Error applying translations:', i18nError);
             }
             if (currentGen !== _loadGeneration) return;
 
@@ -445,9 +504,9 @@ export const Router = {
                 <div class="error-page-container">
                     <h1 data-i18n="error.pageTitle">Error loading page</h1>
                     <p>${error.message || 'An unexpected error occurred.'}</p>
-                    <div class="mt-20 btn-group">
+                    <div class="btn-group">
                         <button id="retry-page-btn" class="btn btn--primary focusable" data-i18n="error.retry">Retry</button>
-                        <button id="home-page-btn" class="btn btn--secondary focusable ml-10" data-i18n="error.goHome">Go Home</button>
+                        <button id="home-page-btn" class="btn btn--secondary focusable" data-i18n="error.goHome">Go Home</button>
                     </div>
                 </div>
             `;
@@ -518,11 +577,18 @@ export const Router = {
         }
     },
 
+    /**
+     * Navigates back to the previous page on the router stack or its hierarchy fallback route.
+     * Plays a mobile pop transition when returning on compact layouts.
+     *
+     * @param {string|null} [fallbackPage=null] - Optional override destination when history is empty.
+     * @param {Object} [fallbackParams={}] - Parameters for fallback destination.
+     */
     goBack(fallbackPage = null, fallbackParams = {}) {
         if (this.history.length > 0) {
             const lastPage = this.history.pop();
             this.saveHistory();
-            this.loadPage(lastPage.page, lastPage.params || {}, false);
+            this.loadPage(lastPage.page, lastPage.params || {}, false, null, true);
         } else {
             // No history (likely after direct deep-link boot)
             const fallback = fallbackPage
@@ -530,9 +596,9 @@ export const Router = {
                 : this.getFallbackRoute(this.currentPage, this.params);
             if (fallback && fallback.page) {
                 console.log(`No history, using fallback: ${fallback.page}`);
-                this.loadPage(fallback.page, fallback.params || {}, false);
+                this.loadPage(fallback.page, fallback.params || {}, false, null, true);
             } else if (this.currentPage !== 'home') {
-                this.loadPage('home', {}, false);
+                this.loadPage('home', {}, false, null, true);
             } else {
                 console.log('Already on home and no history. App will not close.');
             }
