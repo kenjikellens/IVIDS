@@ -60,6 +60,12 @@ export class MobileShellController {
                 if (typeof this.onNavigate === 'function') this.onNavigate('settings');
             };
         }
+        const subpageSettingsBtn = document.getElementById('mobile-subpage-settings-btn');
+        if (subpageSettingsBtn) {
+            subpageSettingsBtn.onclick = () => {
+                if (typeof this.onNavigate === 'function') this.onNavigate('settings');
+            };
+        }
 
         if (window.visualViewport) {
             window.visualViewport.addEventListener('resize', this._boundViewportHandler);
@@ -114,6 +120,7 @@ export class MobileShellController {
         const titleEl = document.getElementById('mobile-top-header-title');
         const subpageGroup = document.getElementById('mobile-header-subpage-group');
         const rootGroup = document.getElementById('mobile-header-root-group');
+        const subpageSettingsBtn = document.getElementById('mobile-subpage-settings-btn');
 
         if (headerEl) {
             headerEl.classList.toggle('hidden', !isMobile || isPlayer);
@@ -123,6 +130,9 @@ export class MobileShellController {
         }
         if (rootGroup) {
             rootGroup.classList.toggle('hidden', !showRootUtilities);
+        }
+        if (subpageSettingsBtn) {
+            subpageSettingsBtn.classList.toggle('hidden', !(showSubpageHeader && this._currentPage === 'account'));
         }
         if (titleEl && showSubpageHeader) {
             titleEl.textContent = explicitTitle || this._resolveRouteTitle(this._currentPage);

@@ -435,15 +435,14 @@ function findNextInSettingsPage(current, direction) {
         return null;
     }
 
-    // 7. Clean vertical list progression through setting sections:
+    // 7. Clean vertical list progression through organized 5-category settings sections:
     const settingSequence = [
         'edit-language-btn',
         'dec-uiscale-btn',
         'edit-color-btn',
+        'edit-delay-action-btn',
         'toggle-adult-btn',
         'toggle-datasaver-btn',
-        'edit-delay-action-btn',
-        'advanced-dropdown-btn',
         'edit-source-order-btn',
         'edit-player-btn',
         'edit-debrid-btn',

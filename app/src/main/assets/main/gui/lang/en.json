@@ -40,6 +40,10 @@
   "settings": {
     "title": "Settings",
     "appearance": "Appearance",
+    "appearanceInput": "General & Appearance",
+    "contentData": "Content & Data",
+    "playbackSources": "Playback & Sources",
+    "updatesAbout": "Updates & About",
     "language": "Language",
     "uiScale": "UI Scale",
     "accentColor": "Accent Color",

@@ -11,6 +11,7 @@ import { PersistentStorage } from '../../logic/persistent-storage.js';
 import { VersionManager } from '../js/version-manager.js';
 import { escapeHtml } from '../js/utils/sanitize.js';
 import { SourceListEditor } from '../js/utils/source-list-editor.js';
+import { SettingsCategoryNavigator } from '../js/utils/settings-category-navigator.js';
 import { FlagEmojiPolyfill } from '../js/flag-emoji-polyfill.js';
 import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
 
@@ -120,6 +121,7 @@ class SettingsManager {
         this.movingSourceOrderId = null;
         this.movingOriginalList = null;
         this.hasDebridEnvBackup = false;
+        this.categoryNavigator = null;
         this.applySettingsGlobally();
         this.initializeUI();
         this.applySettings();
@@ -408,80 +410,37 @@ class SettingsManager {
             editUpdateModeBtn.onclick = () => this.openModal('update-mode-modal');
         }
 
-        // Desktop Advanced Settings dropdown toggle
-        const advancedDropdownBtn = document.getElementById('advanced-dropdown-btn');
-        const advancedContainer = document.getElementById('advanced-dropdown-container');
-        if (advancedDropdownBtn && advancedContainer) {
-            advancedDropdownBtn.onclick = () => {
-                const isHidden = advancedContainer.classList.toggle('hidden');
-                advancedDropdownBtn.setAttribute('aria-expanded', String(!isHidden));
-            };
-        }
-
-        // Mobile Advanced Settings modal trigger
-        const openAdvancedBtn = document.getElementById('open-advanced-modal-btn');
-        if (openAdvancedBtn) {
-            openAdvancedBtn.onclick = () => this.openModal('advanced-settings-modal');
-        }
-        const mobileAdvancedItem = document.getElementById('mobile-advanced-item');
-        if (mobileAdvancedItem) {
-            mobileAdvancedItem.onclick = (e) => {
-                if (!this.isMobileLayout()) return;
-                if (e.target.closest('#open-advanced-modal-btn')) return;
-                this.openModal('advanced-settings-modal');
-            };
-        }
-
-        // Delay Action button (main Settings section)
+        // Delay Action button (General & Appearance category)
         const editDelayBtn = document.getElementById('edit-delay-action-btn');
         if (editDelayBtn) {
             editDelayBtn.onclick = () => this.openModal('delay-action-modal');
         }
 
-        // Mobile inner advanced buttons
-        const mobileEditSourceOrderBtn = document.getElementById('mobile-edit-source-order-btn');
-        if (mobileEditSourceOrderBtn) {
-            mobileEditSourceOrderBtn.onclick = () => this.openModal('source-order-modal');
-        }
-        const mobileEditPlayerBtn = document.getElementById('mobile-edit-player-btn');
-        if (mobileEditPlayerBtn) {
-            mobileEditPlayerBtn.onclick = () => this.openModal('player-modal');
-        }
-        const mobileEditDebridBtn = document.getElementById('mobile-edit-debrid-btn');
-        if (mobileEditDebridBtn) {
-            mobileEditDebridBtn.onclick = () => this.openModal('debrid-modal');
-        }
-        const mobileEditM3uBtn = document.getElementById('mobile-edit-m3u-btn');
-        if (mobileEditM3uBtn) {
-            mobileEditM3uBtn.onclick = () => this.openModal('m3u-modal');
-        }
-        const mobileEditUpdateBtn = document.getElementById('mobile-edit-update-mode-btn');
-        if (mobileEditUpdateBtn) {
-            mobileEditUpdateBtn.onclick = () => this.openModal('update-mode-modal');
-        }
-        const mobileCheckUpdatesBtn = document.getElementById('mobile-check-updates-btn');
-        if (mobileCheckUpdatesBtn) {
-            mobileCheckUpdatesBtn.onclick = (e) => {
-                e.stopPropagation();
-                this.handleCheckUpdatesClick(e);
-            };
-        }
-        const mobileAppInfoBtn = document.getElementById('mobile-app-info-btn');
-        if (mobileAppInfoBtn) {
-            mobileAppInfoBtn.onclick = () => this.openModal('app-info-modal');
-        }
+        // Initialize YouTube-style mobile category drill-down navigator reusing #advanced-settings-modal
+        this.categoryNavigator = new SettingsCategoryNavigator(
+            document.querySelector('.settings-container'),
+            document.getElementById('advanced-settings-modal'),
+            document.getElementById('advanced-settings-modal-title'),
+            document.getElementById('advanced-modal-body')
+        );
 
-        // Handle full-row touch clicks inside #advanced-settings-modal on mobile
-        document.querySelectorAll('#advanced-settings-modal .setting-item').forEach(row => {
-            row.onclick = (event) => {
+        document.querySelectorAll('.settings-container .setting-item--mobile-only[data-category-section]').forEach(row => {
+            const openCategoryFromRow = (e) => {
                 if (!this.isMobileLayout()) return;
-                if (event.target.closest('button, input, select, a, .form-toggle')) return;
-                const action = row.querySelector('.edit-trigger, .btn');
-                if (action) action.click();
+                if (e) e.stopPropagation();
+                const sectionId = row.dataset.categorySection;
+                const titleText = row.querySelector('.setting-label')?.textContent?.trim() || '';
+                this.openCategoryModal(sectionId, titleText);
             };
+            row.onclick = openCategoryFromRow;
+            const trigger = row.querySelector('.edit-trigger');
+            if (trigger) {
+                trigger.onclick = openCategoryFromRow;
+            }
         });
 
         document.querySelectorAll('.settings-container .setting-item').forEach(row => {
+            if (row.hasAttribute('data-category-section')) return;
             row.onclick = (event) => {
                 // In landscape mode / desktop viewports, row clicks are disabled so only explicit buttons or toggles respond.
                 if (!this.isMobileLayout()) return;
@@ -576,10 +535,30 @@ class SettingsManager {
      * Removes global capturing keyboard listeners attached by SettingsManager on page exit.
      * Prevents duplicate keydown handlers from accumulating across repeated Settings visits.
      */
+    /**
+     * Releases key listeners and restores any mounted mobile category section before leaving Settings.
+     */
     destroy() {
+        if (this.categoryNavigator) {
+            this.categoryNavigator.destroy();
+            this.categoryNavigator = null;
+        }
         if (this._boundMovingKeydownHandler) {
             window.removeEventListener('keydown', this._boundMovingKeydownHandler, true);
             this._boundMovingKeydownHandler = null;
+        }
+    }
+
+    /**
+     * Mounts the requested settings category section inside #advanced-settings-modal and opens the submenu.
+     * Ensures YouTube-style category drill-down reuses single-source DOM rows without duplicating IDs.
+     *
+     * @param {string} sectionId - DOM id of the target .settings-section.
+     * @param {string} titleText - Localized category title shown in the submenu header.
+     */
+    openCategoryModal(sectionId, titleText) {
+        if (this.categoryNavigator && this.categoryNavigator.openCategory(sectionId, titleText)) {
+            this.openModal('advanced-settings-modal');
         }
     }
 
@@ -797,10 +776,8 @@ class SettingsManager {
         }
 
         const playerDisplay = document.getElementById('current-player-display');
-        const mobilePlayerDisplay = document.getElementById('mobile-player-display');
         const serversText = (window.i18n?.t('settings.serversCount') || '{count} Servers').replace('{count}', (this.settings.playerProviders || []).length);
         if (playerDisplay) playerDisplay.textContent = serversText;
-        if (mobilePlayerDisplay) mobilePlayerDisplay.textContent = serversText;
 
         const firstTierId = (this.settings.playbackSourceOrder || DEFAULT_PLAYBACK_SOURCE_ORDER)[0];
         const tierLabelKeys = {
@@ -810,9 +787,7 @@ class SettingsManager {
         };
         const firstTierLabel = window.i18n?.t(tierLabelKeys[firstTierId] || 'settings.tierDebridPrimary') || firstTierId;
         const orderDisplay = document.getElementById('current-source-order-display');
-        const mobileOrderDisplay = document.getElementById('mobile-source-order-display');
         if (orderDisplay) orderDisplay.textContent = firstTierLabel;
-        if (mobileOrderDisplay) mobileOrderDisplay.textContent = firstTierLabel;
 
         const hasUserKey = Boolean((this.settings.debridConfig?.apiKey || '').trim());
         const debridStatusText = hasUserKey
@@ -821,15 +796,11 @@ class SettingsManager {
                 ? (window.i18n?.t('settings.debridEnvReady') || '.env Backup')
                 : (window.i18n?.t('settings.debridNotConfigured') || 'Not set'));
         const debridDisplay = document.getElementById('current-debrid-display');
-        const mobileDebridDisplay = document.getElementById('mobile-debrid-display');
         if (debridDisplay) debridDisplay.textContent = debridStatusText;
-        if (mobileDebridDisplay) mobileDebridDisplay.textContent = debridStatusText;
 
         const m3uDisplay = document.getElementById('current-m3u-display');
-        const mobileM3uDisplay = document.getElementById('mobile-m3u-display');
         const playlistsText = (window.i18n?.t('settings.playlistsCount') || '{count} Playlists').replace('{count}', (this.settings.m3uPlaylists || []).length);
         if (m3uDisplay) m3uDisplay.textContent = playlistsText;
-        if (mobileM3uDisplay) mobileM3uDisplay.textContent = playlistsText;
 
         const modeDisplay = document.getElementById('current-update-mode-display');
         if (modeDisplay) {
@@ -876,17 +847,6 @@ class SettingsManager {
         const delayText = delayVal === 0 || delayVal === '0' ? '0ms' : `${delayVal}ms`;
         const delayDisplay = document.getElementById('current-delay-action-display');
         if (delayDisplay) delayDisplay.textContent = delayText;
-
-        const mobileModeDisplay = document.getElementById('mobile-update-mode-display');
-        if (mobileModeDisplay) {
-            mobileModeDisplay.textContent = window.i18n?.t(`settings.mode.${this.settings.updateMode}`) || this.settings.updateMode;
-        }
-
-        const mobileCheckRow = document.getElementById('mobile-check-updates-row');
-        if (mobileCheckRow) {
-            const isManualOrAdvanced = this.settings.updateMode === 'manual' || this.settings.updateMode === 'advanced';
-            mobileCheckRow.style.display = isManualOrAdvanced ? 'flex' : 'none';
-        }
     }
 
     /**
@@ -1436,6 +1396,9 @@ class SettingsManager {
             this.movingM3uId = null;
             this.movingOriginalList = null;
             innerClose();
+            if (modalId === 'advanced-settings-modal' && this.categoryNavigator) {
+                this.categoryNavigator.restoreActiveSection();
+            }
             this.currentModal = null;
             this.closeModalFn = null;
         };

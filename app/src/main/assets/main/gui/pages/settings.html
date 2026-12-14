@@ -3,11 +3,69 @@
         <h1 class="page-title" data-i18n="settings.title">Settings</h1>
     </div>
 
-    <!-- Appearance Settings -->
+    <!-- Mobile YouTube-Style Category Menu -->
     <div class="settings-section">
+        <div class="setting-item setting-item--mobile-only universal-onclick" data-category-section="appearance-settings-section">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.appearanceInput">General &amp; Appearance</div>
+            </div>
+            <div class="setting-control">
+                <button class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="General &amp; Appearance" type="button">
+                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
+                </button>
+            </div>
+        </div>
+
+        <div class="setting-item setting-item--mobile-only universal-onclick" data-category-section="content-settings-section">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.contentData">Content &amp; Data</div>
+            </div>
+            <div class="setting-control">
+                <button class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Content &amp; Data" type="button">
+                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
+                </button>
+            </div>
+        </div>
+
+        <div class="setting-item setting-item--mobile-only universal-onclick" data-category-section="player-settings-section">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.playbackSources">Playback &amp; Sources</div>
+            </div>
+            <div class="setting-control">
+                <button class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Playback &amp; Sources" type="button">
+                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
+                </button>
+            </div>
+        </div>
+
+        <div class="setting-item setting-item--mobile-only universal-onclick" data-category-section="livetv-settings-section">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="nav.livetv">Live TV</div>
+            </div>
+            <div class="setting-control">
+                <button class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Live TV" type="button">
+                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
+                </button>
+            </div>
+        </div>
+
+        <div class="setting-item setting-item--mobile-only universal-onclick" data-category-section="updates-info-settings-section">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.updatesAbout">Updates &amp; About</div>
+            </div>
+            <div class="setting-control">
+                <button class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Updates &amp; About" type="button">
+                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category 1: General & Appearance -->
+    <div id="appearance-settings-section" class="settings-section">
         <h2 class="section-title">
             <img src="images/settings.svg" class="section-title__icon" alt="">
-            <span data-i18n="settings.appearance">Appearance</span>
+            <span data-i18n="settings.appearanceInput">General &amp; Appearance</span>
         </h2>
 
         <div class="setting-item universal-onclick">
@@ -44,49 +102,6 @@
                 </button>
             </div>
         </div>
-    </div>
-    
-    <!-- Content Settings -->
-    <div class="settings-section">
-        <h2 class="section-title">
-            <img src="images/movies.svg" class="section-title__icon" alt="">
-            <span data-i18n="settings.contentSettings">Content</span>
-        </h2>
-
-        <div class="setting-item universal-onclick">
-            <div class="setting-info">
-                <div class="setting-label" data-i18n="settings.adultContent">Adult Content</div>
-                <div class="setting-description" data-i18n="settings.adultContentDesc">Show adult content in browsing and search results</div>
-            </div>
-            <div class="setting-control">
-                <label class="form-toggle focusable" id="toggle-adult-btn">
-                    <input type="checkbox" id="adult-toggle-input">
-                    <span class="form-toggle__slider"></span>
-                </label>
-            </div>
-        </div>
-
-        <!-- HTML Block: Data Saver toggle setting -->
-        <div class="setting-item universal-onclick">
-            <div class="setting-info">
-                <div class="setting-label" data-i18n="settings.dataSaver">Data Saver / Slow Connection</div>
-                <div class="setting-description" data-i18n="settings.dataSaverDesc">Load lower quality photos and reduce network activity</div>
-            </div>
-            <div class="setting-control">
-                <label class="form-toggle focusable" id="toggle-datasaver-btn">
-                    <input type="checkbox" id="datasaver-toggle-input">
-                    <span class="form-toggle__slider"></span>
-                </label>
-            </div>
-        </div>
-    </div>
-
-    <!-- Response Delay Settings (Main Settings) -->
-    <div id="delay-action-section" class="settings-section">
-        <h2 class="section-title">
-            <img src="images/settings.svg" class="section-title__icon" alt="">
-            <span data-i18n="settings.delayAction">Response Delay</span>
-        </h2>
 
         <div class="setting-item universal-onclick">
             <div class="setting-info">
@@ -102,136 +117,149 @@
         </div>
     </div>
 
-    <!-- Landscape / PC Dropdown Trigger (small dropdown centered below main settings) -->
-    <div id="advanced-dropdown-wrapper" class="advanced-dropdown-wrapper">
-        <button id="advanced-dropdown-btn" class="btn btn--secondary focusable universal-onclick advanced-dropdown-btn" type="button" aria-expanded="false" aria-controls="advanced-dropdown-container">
-            <img src="images/settings.svg" class="btn__icon" alt="">
-            <span data-i18n="settings.advancedSettings">Advanced Settings</span>
-            <img src="images/chevron-down.svg" class="dropdown-chevron" alt="" aria-hidden="true">
-        </button>
-    </div>
+    <!-- Category 2: Content & Data -->
+    <div id="content-settings-section" class="settings-section">
+        <h2 class="section-title">
+            <img src="images/movies.svg" class="section-title__icon" alt="">
+            <span data-i18n="settings.contentData">Content &amp; Data</span>
+        </h2>
 
-    <!-- Landscape / PC Collapsible Containers (Player Providers, Live TV Configuration, App Updates, App Info) -->
-    <div id="advanced-dropdown-container" class="advanced-dropdown-container hidden">
-        <!-- Player Settings -->
-        <div id="player-settings-section" class="settings-section">
-            <h2 class="section-title">
-                <img src="images/play.svg" class="section-title__icon" alt="">
-                <span data-i18n="settings.playerProviders">Player Providers</span>
-            </h2>
-
-            <div class="setting-item universal-onclick">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.sourceOrder">Playback Order</div>
-                    <div class="setting-description" data-i18n="settings.sourceOrderDesc">Choose priority order between servers and Debrid</div>
-                </div>
-                <div class="setting-control">
-                    <div id="current-source-order-display" class="current-value-display">—</div>
-                    <button id="edit-source-order-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" type="button" title="Edit Playback Order" aria-label="Edit Playback Order">
-                        <img src="images/edit.svg" class="setting-edit-icon" alt="">
-                    </button>
-                </div>
+        <div class="setting-item universal-onclick">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.adultContent">Adult Content</div>
+                <div class="setting-description" data-i18n="settings.adultContentDesc">Show adult content in browsing and search results</div>
             </div>
-
-            <div class="setting-item universal-onclick">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.playerProvider">Player Provider</div>
-                    <div class="setting-description" data-i18n="settings.playerProviderDesc">Configure the embed endpoint used by the movie and series player</div>
-                </div>
-                <div class="setting-control">
-                    <div id="current-player-display" class="current-value-display">—</div>
-                    <button type="button" id="edit-player-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Edit Provider">
-                        <img src="images/edit.svg" class="setting-edit-icon" alt="Edit">
-                    </button>
-                </div>
-            </div>
-
-            <div class="setting-item universal-onclick">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.debridConfig">Debrid &amp; Stremio</div>
-                    <div class="setting-description" data-i18n="settings.debridConfigDesc">Configure Real-Debrid API key and Stremio addon URLs</div>
-                </div>
-                <div class="setting-control">
-                    <div id="current-debrid-display" class="current-value-display">—</div>
-                    <button id="edit-debrid-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" type="button" title="Edit Debrid & Stremio" aria-label="Edit Debrid & Stremio">
-                        <img src="images/edit.svg" class="setting-edit-icon" alt="">
-                    </button>
-                </div>
+            <div class="setting-control">
+                <label class="form-toggle focusable" id="toggle-adult-btn">
+                    <input type="checkbox" id="adult-toggle-input">
+                    <span class="form-toggle__slider"></span>
+                </label>
             </div>
         </div>
 
-        <!-- Live TV Settings -->
-        <div id="livetv-settings-section" class="settings-section">
-            <h2 class="section-title">
-                <img src="images/livetv.svg" class="section-title__icon" alt="">
-                <span data-i18n="settings_livetv.title">Live TV Configuration</span>
-            </h2>
-
-            <div class="setting-item universal-onclick">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings_livetv.m3uUrl">M3U Playlist URL</div>
-                    <div class="setting-description" data-i18n="settings_livetv.m3uUrlDesc">Enter the URL for your IPTV playlist (.m3u)</div>
-                </div>
-                <div class="setting-control">
-                    <div id="current-m3u-display" class="current-value-display">0 Playlists</div>
-                    <button type="button" id="edit-m3u-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Edit Playlists">
-                        <img src="images/edit.svg" class="setting-edit-icon" alt="Edit">
-                    </button>
-                </div>
+        <div class="setting-item universal-onclick">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.dataSaver">Data Saver / Slow Connection</div>
+                <div class="setting-description" data-i18n="settings.dataSaverDesc">Load lower quality photos and reduce network activity</div>
             </div>
-        </div>
-
-        <!-- App Updates Settings Container -->
-        <div id="app-updates-section" class="settings-section">
-            <h2 class="section-title">
-                <img src="images/info.svg" class="section-title__icon" alt="">
-                <span data-i18n="settings.updates">App Updates</span>
-            </h2>
-
-            <div class="setting-item universal-onclick">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.updateMode">Update Mode</div>
-                </div>
-                <div class="setting-control">
-                    <div id="current-update-mode-display" class="current-value-display">Manual</div>
-                    <button id="edit-update-mode-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Edit Update Mode" type="button">
-                        <img src="images/edit.svg" class="setting-edit-icon" alt="Edit">
-                    </button>
-                </div>
+            <div class="setting-control">
+                <label class="form-toggle focusable" id="toggle-datasaver-btn">
+                    <input type="checkbox" id="datasaver-toggle-input">
+                    <span class="form-toggle__slider"></span>
+                </label>
             </div>
-
-            <div id="check-updates-row" class="setting-item universal-onclick">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.checkNow">Check for Updates</div>
-                    <div class="setting-description" id="check-updates-subtitle" data-i18n="settings.checkNowDesc">Manually search for new app versions</div>
-                </div>
-                <div class="setting-control">
-                    <button id="check-updates-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Check for Updates" aria-label="Check for Updates" type="button">
-                        <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- App Info Settings Container -->
-        <div id="app-info-section" class="settings-section settings-section--app-info">
-            <button id="app-info-btn" class="btn btn--secondary btn--block btn--list-row focusable universal-onclick" type="button">
-                <img src="images/info.svg" class="btn__icon" alt="">
-                <span data-i18n="settings.appInfo">App Info</span>
-                <img src="images/arrow.svg" class="btn__chevron" alt="" aria-hidden="true">
-            </button>
         </div>
     </div>
 
-    <!-- Mobile-Only Entry Row for Advanced Settings Popup -->
-    <div id="mobile-advanced-item" class="setting-item setting-item--mobile-only universal-onclick">
-        <div class="setting-info">
-            <div class="setting-label" data-i18n="settings.advancedSettings">Advanced Settings</div>
+    <!-- Category 3: Playback & Sources -->
+    <div id="player-settings-section" class="settings-section">
+        <h2 class="section-title">
+            <img src="images/play.svg" class="section-title__icon" alt="">
+            <span data-i18n="settings.playbackSources">Playback &amp; Sources</span>
+        </h2>
+
+        <div class="setting-item universal-onclick">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.sourceOrder">Playback Order</div>
+                <div class="setting-description" data-i18n="settings.sourceOrderDesc">Choose priority order between servers and Debrid</div>
+            </div>
+            <div class="setting-control">
+                <div id="current-source-order-display" class="current-value-display">—</div>
+                <button id="edit-source-order-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" type="button" title="Edit Playback Order" aria-label="Edit Playback Order">
+                    <img src="images/edit.svg" class="setting-edit-icon" alt="">
+                </button>
+            </div>
         </div>
-        <div class="setting-control">
-            <button id="open-advanced-modal-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Advanced Settings" type="button">
-                <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-            </button>
+
+        <div class="setting-item universal-onclick">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.playerProvider">Player Provider</div>
+                <div class="setting-description" data-i18n="settings.playerProviderDesc">Configure the embed endpoint used by the movie and series player</div>
+            </div>
+            <div class="setting-control">
+                <div id="current-player-display" class="current-value-display">—</div>
+                <button type="button" id="edit-player-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Edit Provider">
+                    <img src="images/edit.svg" class="setting-edit-icon" alt="Edit">
+                </button>
+            </div>
+        </div>
+
+        <div class="setting-item universal-onclick">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.debridConfig">Debrid &amp; Stremio</div>
+                <div class="setting-description" data-i18n="settings.debridConfigDesc">Configure Real-Debrid API key and Stremio addon URLs</div>
+            </div>
+            <div class="setting-control">
+                <div id="current-debrid-display" class="current-value-display">—</div>
+                <button id="edit-debrid-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" type="button" title="Edit Debrid &amp; Stremio" aria-label="Edit Debrid &amp; Stremio">
+                    <img src="images/edit.svg" class="setting-edit-icon" alt="">
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category 4: Live TV -->
+    <div id="livetv-settings-section" class="settings-section">
+        <h2 class="section-title">
+            <img src="images/livetv.svg" class="section-title__icon" alt="">
+            <span data-i18n="nav.livetv">Live TV</span>
+        </h2>
+
+        <div class="setting-item universal-onclick">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings_livetv.m3uUrl">M3U Playlist URL</div>
+                <div class="setting-description" data-i18n="settings_livetv.m3uUrlDesc">Enter the URL for your IPTV playlist (.m3u)</div>
+            </div>
+            <div class="setting-control">
+                <div id="current-m3u-display" class="current-value-display">0 Playlists</div>
+                <button type="button" id="edit-m3u-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Edit Playlists">
+                    <img src="images/edit.svg" class="setting-edit-icon" alt="Edit">
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category 5: Updates & About -->
+    <div id="updates-info-settings-section" class="settings-section">
+        <h2 class="section-title">
+            <img src="images/info.svg" class="section-title__icon" alt="">
+            <span data-i18n="settings.updatesAbout">Updates &amp; About</span>
+        </h2>
+
+        <div class="setting-item universal-onclick">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.updateMode">Update Mode</div>
+            </div>
+            <div class="setting-control">
+                <div id="current-update-mode-display" class="current-value-display">Manual</div>
+                <button id="edit-update-mode-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Edit Update Mode" type="button">
+                    <img src="images/edit.svg" class="setting-edit-icon" alt="Edit">
+                </button>
+            </div>
+        </div>
+
+        <div id="check-updates-row" class="setting-item universal-onclick">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.checkNow">Check for Updates</div>
+                <div class="setting-description" id="check-updates-subtitle" data-i18n="settings.checkNowDesc">Manually search for new app versions</div>
+            </div>
+            <div class="setting-control">
+                <button id="check-updates-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Check for Updates" aria-label="Check for Updates" type="button">
+                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
+                </button>
+            </div>
+        </div>
+
+        <div id="app-info-row" class="setting-item universal-onclick">
+            <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.appInfo">App Info</div>
+                <div class="setting-description" data-i18n="settings.appInfoDesc">View app version, system info, and changelog</div>
+            </div>
+            <div class="setting-control">
+                <button id="app-info-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="App Info" type="button">
+                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -489,114 +517,14 @@
     </div>
 </div>
 
-<!-- Advanced Settings Modal (Mobile Popup Sub-page) -->
+<!-- Shared Mobile Settings Category Submenu Modal -->
 <div id="advanced-settings-modal" class="modal modal--grouped-list" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back" type="button">
             <img src="images/back.svg" class="btn__icon" alt="Back">
         </button>
-        <h2 id="advanced-settings-modal-title" class="modal__title" data-i18n="settings.advancedSettings">Advanced Settings</h2>
-        <div class="modal__body" id="advanced-modal-body">
-            <!-- Player Providers Group -->
-            <h2 class="section-title" data-i18n="settings.playerProviders">Player Providers</h2>
-
-            <div class="setting-item universal-onclick" id="mobile-source-order-item">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.sourceOrder">Playback Order</div>
-                    <div class="setting-description" data-i18n="settings.sourceOrderDesc">Choose priority order between servers and Debrid</div>
-                </div>
-                <div class="setting-control">
-                    <div id="mobile-source-order-display" class="current-value-display">—</div>
-                    <button id="mobile-edit-source-order-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" type="button" title="Edit Playback Order" aria-label="Edit Playback Order">
-                        <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                    </button>
-                </div>
-            </div>
-
-            <div class="setting-item universal-onclick" id="mobile-player-provider-item">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.playerProvider">Player Provider</div>
-                    <div class="setting-description" data-i18n="settings.playerProviderDesc">Configure the embed endpoint used by the movie and series player</div>
-                </div>
-                <div class="setting-control">
-                    <div id="mobile-player-display" class="current-value-display">—</div>
-                    <button id="mobile-edit-player-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Edit Provider" type="button">
-                        <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                    </button>
-                </div>
-            </div>
-
-            <div class="setting-item universal-onclick" id="mobile-debrid-item">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.debridConfig">Debrid &amp; Stremio</div>
-                    <div class="setting-description" data-i18n="settings.debridConfigDesc">Configure Real-Debrid API key and Stremio addon URLs</div>
-                </div>
-                <div class="setting-control">
-                    <div id="mobile-debrid-display" class="current-value-display">—</div>
-                    <button id="mobile-edit-debrid-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" type="button" title="Edit Debrid & Stremio" aria-label="Edit Debrid & Stremio">
-                        <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                    </button>
-                </div>
-            </div>
-
-            <!-- Live TV Configuration Group -->
-            <h2 class="section-title" data-i18n="settings_livetv.title">Live TV Configuration</h2>
-
-            <div class="setting-item universal-onclick" id="mobile-m3u-item">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings_livetv.m3uUrl">M3U Playlist URL</div>
-                    <div class="setting-description" data-i18n="settings_livetv.m3uUrlDesc">Enter the URL for your IPTV playlist (.m3u)</div>
-                </div>
-                <div class="setting-control">
-                    <div id="mobile-m3u-display" class="current-value-display">0 Playlists</div>
-                    <button id="mobile-edit-m3u-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Edit Playlists" type="button">
-                        <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                    </button>
-                </div>
-            </div>
-
-            <!-- App Updates Group -->
-            <h2 class="section-title" data-i18n="settings.updates">App Updates</h2>
-
-            <div class="setting-item universal-onclick" id="mobile-update-mode-item">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.updateMode">Update Mode</div>
-                </div>
-                <div class="setting-control">
-                    <div id="mobile-update-mode-display" class="current-value-display">Manual</div>
-                    <button id="mobile-edit-update-mode-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Edit Update Mode" type="button">
-                        <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                    </button>
-                </div>
-            </div>
-
-            <div id="mobile-check-updates-row" class="setting-item universal-onclick">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.checkNow">Check for Updates</div>
-                    <div class="setting-description" id="mobile-check-updates-subtitle" data-i18n="settings.checkNowDesc">Manually search for new app versions</div>
-                </div>
-                <div class="setting-control">
-                    <button id="mobile-check-updates-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Check for Updates" aria-label="Check for Updates" type="button">
-                        <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                    </button>
-                </div>
-            </div>
-
-            <!-- App Info Group -->
-            <h2 class="section-title" data-i18n="settings.appInfo">App Info</h2>
-
-            <div class="setting-item universal-onclick" id="mobile-app-info-item">
-                <div class="setting-info">
-                    <div class="setting-label" data-i18n="settings.appInfo">App Info</div>
-                    <div class="setting-description" data-i18n="settings.appInfoDesc">View app version, system info, and changelog</div>
-                </div>
-                <div class="setting-control">
-                    <button id="mobile-app-info-btn" class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="App Info" type="button">
-                        <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                    </button>
-                </div>
-            </div>
-        </div>
+        <h2 id="advanced-settings-modal-title" class="modal__title" data-i18n="settings.title">Settings</h2>
+        <div class="modal__body" id="advanced-modal-body"></div>
     </div>
 </div>
 
