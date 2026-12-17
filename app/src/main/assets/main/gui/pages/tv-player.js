@@ -57,6 +57,7 @@ export function formatPrimaryCategory(groupStr) {
  * @param {Object} params - Dynamic route parameters including video URL and metadata.
  */
 export async function init(params) {
+    destroy();
     await I18n.init();
 
     const video = document.getElementById('tv-video');
@@ -577,10 +578,6 @@ export async function init(params) {
         }
     };
 
-    if (window.tvPlayerCleanups) {
-        window.tvPlayerCleanups();
-    }
-
     window.addEventListener('mousemove', mousemoveHandler);
     if (video) video.addEventListener('click', videoTapHandler);
     if (overlay) {
@@ -600,7 +597,11 @@ export async function init(params) {
     window.tvCloseSettingsPanel = (restoreFocus = true) => closeSettingsPanel(restoreFocus);
     window.tvSettingsBack = () => navigateSettingsBack();
 
+    /** Invalidate pending guide UI and release fullscreen playback resources once per page. */
     window.tvPlayerCleanups = () => {
+        delete window.tvPlayerCleanups;
+        epgRequestId++;
+        EpgManager.clearGuideCache();
         window.removeEventListener('mousemove', mousemoveHandler);
         if (video) video.removeEventListener('click', videoTapHandler);
         if (tvPlayerBackHandler) {

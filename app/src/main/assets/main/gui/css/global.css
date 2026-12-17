@@ -13,6 +13,7 @@
     --app-content-padding-x: clamp(16px, 1.7vw, 28px);
     --app-content-padding-y: clamp(14px, 1.4vw, 22px);
     --app-sidebar-expanded-width: 172px;
+    --app-sidebar-transition: 250ms ease;
     --app-sidebar-width: 56px;
     --nav-size: 38px;
     --nav-icon-size: 20px;
@@ -151,8 +152,8 @@ input, textarea, select { font: inherit; }
 /* Primary flex application shell hosting sidebar rail and main viewport. */
 .app-shell { background: var(--background-color); display: flex; flex-direction: row; height: 100%; position: relative; width: 100%; }
 
-/* Sidebar host container sized to collapsed rail width without expensive will-change layout hints. */
-.sidebar-host { flex: 0 0 var(--app-sidebar-width); height: 100%; width: var(--app-sidebar-width); z-index: var(--z-nav-host); }
+/* Resize the rail and its reserved layout space together. */
+.sidebar-host { flex: 0 0 var(--app-sidebar-width); height: 100%; transition: flex-basis var(--app-sidebar-transition), width var(--app-sidebar-transition); width: var(--app-sidebar-width); z-index: var(--z-nav-host); }
 
 /* Primary vertical scroll viewport container delegating smooth vs instant behavior to SpatialNav. */
 .main-viewport {
@@ -435,21 +436,6 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
     transform: scale(1.04);
     z-index: var(--z-raised);
 }
-
-/* Use a short horizontal tile when the title needs to sit alongside the poster. */
-.card--inline {
-    --art-width: calc((var(--poster-height) - 4px) * 2 / 3);
-    --card-title-size: var(--action-text);
-    --card-desc-size: var(--feature-meta);
-    align-items: center;
-    background: var(--background-elevated);
-    display: flex;
-    gap: 12px;
-    padding-inline-end: 12px;
-    text-align: start;
-}
-/* Keep the title inset if a thumbnail could not be loaded. */
-.card--inline > .card__body:first-child { padding-inline-start: 12px; }
 
 /* Horizontal media item row card layout for episodes, trailers, and playlist items. */
 .card--row {
@@ -1010,16 +996,12 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
 
 /* Concise title metadata shared by Home, Movies and Series. */
 .text-meta { align-items: center; color: var(--text-color); display: flex; flex-wrap: wrap; font-size: var(--feature-meta); font-weight: 600; gap: 0.8em; margin-bottom: 0.65em; }
+/* Collapse the gap when the catalog provides neither a year nor a rating. */
+.text-meta:empty { display: none; }
 /* Keep icons and their values together as a single unit. */
 .text-meta > span { align-items: center; display: inline-flex; gap: 0.36em; }
 /* Small centered dividers separate only the values that are present. */
 .text-meta > span + span::before { background: currentColor; border-radius: 50%; content: ""; height: 0.23em; margin-inline-end: 0.44em; opacity: 0.52; width: 0.23em; }
-/* Let the selected theme identify the kind of media. */
-.text-meta [data-type] { color: var(--primary-color); font-size: 0.9em; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
-/* Unify media-type icons with the corresponding destinations in the sidebar. */
-.text-meta [data-type]::before { background: currentColor; content: ""; height: 1.32em; margin-inline-end: 0.2em; -webkit-mask: url('../images/movies.svg') center / contain no-repeat; mask: url('../images/movies.svg') center / contain no-repeat; width: 1.32em; }
-/* Use the TV glyph for series. */
-.text-meta [data-type="tv"]::before { -webkit-mask-image: url('../images/series.svg'); mask-image: url('../images/series.svg'); }
 /* Fit the rating star to the number's cap height. */
 .text-meta img { height: 1.04em; width: 1.04em; }
 
@@ -1265,13 +1247,20 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
 .provider-item:focus, .provider-item.focused { background: var(--surface-interactive-hover); }
 /* Landscape/TV modal option card unique layout geometry. */
 .language-card,
-.modal--option-list .setting-item { align-items: center; display: flex; font-size: var(--text-base); font-weight: 600; gap: 14px; justify-content: space-between; min-height: 52px; padding: 12px 18px; text-align: left; width: 100%; }
+.modal--option-list .setting-item { align-items: center; display: flex; font-size: var(--text-base); font-weight: 600; gap: 14px; justify-content: space-between; margin: 0; min-height: 52px; padding: 12px 18px; text-align: left; width: 100%; }
+/* Keep long translated labels and selected values within the option row. */
+.modal--option-list .setting-label { overflow-wrap: anywhere; }
+/* Reserve space for the heading when displaying a long current value. */
+.modal--option-list .setting-control { max-width: 55%; min-width: 0; }
+/* Truncate only the summary, leaving full option labels readable inside the submenu. */
+.modal--option-list .setting-control .current-value-display { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Landscape/TV modal option card active selection state */
-.language-card.is-active { background: rgba(var(--primary-rgb), 0.1); color: var(--primary-color); font-weight: 700; outline: 2px solid var(--primary-color); outline-offset: -2px; }
+.language-card.is-active, .modal--option-list .setting-item.is-active { background: rgba(var(--primary-rgb), 0.1); color: var(--primary-color); font-weight: 700; outline: 2px solid var(--primary-color); outline-offset: -2px; }
 /* Landscape/TV modal option card active state with remote D-pad focus */
-.language-card.is-active:focus, .language-card.is-active.focused { outline: 2px solid #ffffff; outline-offset: -2px; }
+.language-card.is-active:focus, .language-card.is-active.focused,
+.modal--option-list .setting-item:is(:focus, :focus-visible, .focused) { outline: 2px solid #ffffff; outline-offset: -2px; }
 /* Landscape/TV modal option card active text label color */
-.language-card.is-active .language-card__name { color: var(--primary-color); font-weight: 700; }
+.language-card.is-active .language-card__name, .modal--option-list .setting-item.is-active .setting-label { color: var(--primary-color); font-weight: 700; }
 /* Landscape/TV modal option card text label truncation */
 .language-card__name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Landscape/TV modal option card checkmark icon indicator */
@@ -1567,12 +1556,6 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
 
 /* Category row containers and carousel navigation handles (instant calm render without staggered delays). */
 .row { opacity: 1; padding: 0; position: relative; z-index: 20; }
-/* A compact history row leaves the first discovery shelf in view even with a single title. */
-.row--compact {
-    --poster-width: calc(var(--action-size) * 6.5);
-    --poster-height: calc(var(--action-size) * 1.8);
-    --row-min-height: calc(var(--poster-height) + 22px);
-}
 /* Contain below-the-fold rails to limit off-screen painting. */
 .row-container {
     align-items: center;
@@ -1671,7 +1654,7 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
     min-width: 44px;
     position: fixed;
     top: 24px;
-    transition: background-color 150ms ease, border-color 150ms ease;
+    transition: inset-inline-start var(--app-sidebar-transition), background-color 150ms ease, border-color 150ms ease;
     width: 44px;
     z-index: var(--z-panel);
 }
@@ -2203,7 +2186,7 @@ iframe, .native-video-player { background: var(--color-black); border: none; hei
 /* Suppressed CSS smooth-scroll override on reduced-motion systems matching SpatialNav behavior. */
 @media (prefers-reduced-motion: reduce) {
     .main-viewport { scroll-behavior: auto; }
-    .hero-slide, .hero-content, .nav-rail, .navbar, .nav-item, .nav-item__label, .nav-item span,
+    .hero-slide, .hero-content, .sidebar-host, .nav-rail, .navbar, .nav-item, .nav-item__label, .nav-item span,
     .btn, .btn::before, .nav-item::before, .card, .card--poster, .poster-wrapper, .language-card, .language-card::before, .chip--option, .toast, .modal, .dropdown-chevron, .playlist-poster-tile, .playlist-poster-tile > .card--poster { transition: none; }
     .row { animation: none; opacity: 1; }
     .toast-blink-icon, .ripple-wave { animation: none; }

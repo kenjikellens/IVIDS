@@ -21,6 +21,7 @@ export class StreamOptionsDrawer {
         getRootTitle = () => 'Stream Options',
         useModalClass = true,
         itemBaseClass = 'setting-item',
+        waitForPick = false,
         onOpen = null,
         onClose = null,
         onRender = null
@@ -34,6 +35,7 @@ export class StreamOptionsDrawer {
         this.getRootTitle = getRootTitle;
         this.useModalClass = useModalClass;
         this.itemBaseClass = itemBaseClass;
+        this.waitForPick = waitForPick;
         this.onOpen = onOpen;
         this.onClose = onClose;
         this.onRender = onRender;
@@ -63,6 +65,7 @@ export class StreamOptionsDrawer {
         this.render();
         this.panelEl.setAttribute('role', 'dialog');
         this.panelEl.setAttribute('aria-modal', 'true');
+        this.anchorBtnEl?.setAttribute('aria-expanded', 'true');
         if (this.titleEl?.id) {
             this.panelEl.setAttribute('aria-labelledby', this.titleEl.id);
         }
@@ -76,6 +79,7 @@ export class StreamOptionsDrawer {
             : `.${this.itemBaseClass}.focusable`;
         const firstOpt = this.panelEl.querySelector(selector) || this.panelEl.querySelector(`.${this.itemBaseClass}.focusable`);
         if (firstOpt) SpatialNav.setFocus(firstOpt);
+        else if (this.backBtnEl) SpatialNav.setFocus(this.backBtnEl);
     }
 
     /**
@@ -86,6 +90,7 @@ export class StreamOptionsDrawer {
     close(restoreFocus = false) {
         if (!this.panelEl) return;
         this.activeSubmenu = null;
+        this.anchorBtnEl?.setAttribute('aria-expanded', 'false');
         if (this.useModalClass) {
             this.panelEl.classList.remove('is-open', 'active');
         } else {
@@ -126,6 +131,24 @@ export class StreamOptionsDrawer {
         }
         this.close(true);
         return true;
+    }
+
+    /** Refresh dynamic options without discarding the active row or moving focus away from Back. */
+    refresh() {
+        if (!this.isOpen() || !this.optionsEl) return;
+        const current = this.optionsEl.querySelector(`.${this.itemBaseClass}.focused`) || document.activeElement;
+        const inOptions = current && this.optionsEl.contains(current);
+        const previousSubmenu = this.activeSubmenu;
+        const previousCategory = inOptions ? current.dataset.submenu : null;
+        const previousIndex = inOptions ? current.dataset.optIdx : null;
+        this.render();
+        if (!inOptions) return;
+        const rows = [...this.optionsEl.querySelectorAll(`.${this.itemBaseClass}.focusable`)];
+        const target = rows.find(row => previousCategory && row.dataset.submenu === previousCategory)
+            || rows.find(row => previousSubmenu === this.activeSubmenu && previousIndex != null && row.dataset.optIdx === previousIndex)
+            || rows.find(row => row.classList.contains('is-active'))
+            || rows[0] || this.backBtnEl;
+        if (target) SpatialNav.setFocus(target);
     }
 
     /**
@@ -177,7 +200,11 @@ export class StreamOptionsDrawer {
                 const idx = Number(btn.dataset.optIdx);
                 const picked = activeCategory.options[idx];
                 if (picked && typeof picked.onPick === 'function') {
-                    picked.onPick();
+                    const result = picked.onPick();
+                    if (this.waitForPick && result?.then) {
+                        void Promise.resolve(result).catch(() => {}).then(() => this.refresh());
+                        return;
+                    }
                 }
                 this.render();
                 const refBtn = this.optionsEl.querySelector(`.${this.itemBaseClass}[data-opt-idx="${idx}"]`);
@@ -186,6 +213,7 @@ export class StreamOptionsDrawer {
         });
     }
 
+    /** Render a category disclosure with its currently selected value. */
     _buildCategoryHtml(cat) {
         if (this.itemBaseClass === 'tv-opt-btn') {
             return `<button type="button" class="tv-opt-btn tv-opt-btn--category focusable universal-onclick" data-submenu="${escapeHtml(cat.key)}">` +
@@ -197,11 +225,12 @@ export class StreamOptionsDrawer {
         return `<button type="button" class="setting-item focusable universal-onclick" data-submenu="${escapeHtml(cat.key)}">` +
             `<span class="setting-info"><span class="setting-label">${escapeHtml(cat.label)}</span></span>` +
             `<span class="setting-control">` +
-            `<span class="current-value-display">${escapeHtml(cat.currentValue || '')}</span>` +
-            `<span class="edit-trigger" aria-hidden="true"></span>` +
+            `<span class="current-value-display" title="${escapeHtml(cat.currentValue || '')}">${escapeHtml(cat.currentValue || '')}</span>` +
+            `<span class="edit-trigger" aria-hidden="true"><img class="setting-edit-icon" src="images/arrow.svg" alt=""></span>` +
             `</span></button>`;
     }
 
+    /** Render a selectable option with its visual and accessible selection state. */
     _buildOptionHtml(activeCategory, opt, idx) {
         if (this.itemBaseClass === 'tv-opt-btn') {
             return `<button type="button" class="tv-opt-btn focusable universal-onclick ${opt.isActive ? 'is-active' : ''}" data-opt-idx="${idx}" data-kind="${escapeHtml(activeCategory.key)}" data-value="${escapeHtml(String(opt.value ?? idx))}">` +
@@ -209,7 +238,7 @@ export class StreamOptionsDrawer {
                 (opt.isActive ? `<span class="tv-opt-checkmark" aria-hidden="true">&#10003;</span>` : '') +
                 `</button>`;
         }
-        return `<button type="button" class="setting-item focusable universal-onclick ${opt.isActive ? 'is-active' : ''}" data-opt-idx="${idx}">` +
+        return `<button type="button" class="setting-item focusable universal-onclick ${opt.isActive ? 'is-active' : ''}" aria-pressed="${Boolean(opt.isActive)}" data-opt-idx="${idx}">` +
             `<span class="setting-info"><span class="setting-label">${escapeHtml(opt.label)}</span></span>` +
             `<span class="setting-control">${opt.isActive ? '<span class="tv-opt-checkmark" aria-hidden="true">&#10003;</span>' : ''}</span>` +
             `</button>`;

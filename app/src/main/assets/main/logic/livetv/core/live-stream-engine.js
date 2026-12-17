@@ -12,9 +12,8 @@
  *      network error, or manifest watchdog timeout.
  *    - Stage 3: Automatic media error recovery (`recoverMediaError()`) and `fallbackUrls` chain.
  *    - Stage 4: Non-destructive offline state notification (never deletes channels).
- * 2. Strict HD/FHD Quality Lock:
- *    - Automatically selects and locks the highest resolution/bitrate level (1080p/720p)
- *      immediately upon `MANIFEST_PARSED` with `capLevelToPlayerSize: false`.
+ * 2. Adaptive quality:
+ *    - Uses measured bandwidth and player size to select a level while keeping manual quality selection.
  * 3. Race-Condition Safe Lifecycle:
  *    - Uses a monotonically increasing `generationId` token so rapid channel scrolling
  *      cancels stale playback attempts cleanly.
@@ -23,8 +22,10 @@
 import { StreamOptimizer } from './stream-optimizer.js';
 import { HlsLoader } from '../../../gui/js/hls-loader.js';
 import { UrlSecurityPolicy } from '../../../gui/js/utils/url-security-policy.js';
+import { isSafeMediaUrl } from '../../../gui/js/utils/sanitize.js';
 
 const DEAD_HOST_TTL_MS = 30 * 1000;
+const MAX_DEAD_HOSTS = 256;
 
 export class LiveStreamEngine {
     /**
@@ -52,6 +53,10 @@ export class LiveStreamEngine {
      */
     static _markHostDead(host) {
         if (!host) return;
+        LiveStreamEngine._deadHosts.delete(host);
+        if (LiveStreamEngine._deadHosts.size >= MAX_DEAD_HOSTS) {
+            LiveStreamEngine._deadHosts.delete(LiveStreamEngine._deadHosts.keys().next().value);
+        }
         LiveStreamEngine._deadHosts.set(host, Date.now() + DEAD_HOST_TTL_MS);
     }
     /**
@@ -76,6 +81,7 @@ export class LiveStreamEngine {
         this.generationId = 0;
         this.watchdogTimer = null;
         this.activeChannel = null;
+        this._cancelActiveAttempt = null;
         this._activeAttemptCleanup = null;
     }
 
@@ -101,7 +107,7 @@ export class LiveStreamEngine {
 
     /**
      * Loads and plays a channel using the Multi-Stage Smart Connection Pipeline.
-     * Automatically skips already-known unreachable hosts during previews and stops redundant direct fallbacks after proxy 502/404 responses.
+     * Skips unreachable hosts during previews and stops redundant direct fallbacks after gateway failures.
      *
      * @param {Object|string} channelOrUrl - Channel instance/object or raw stream URL.
      * @param {Object} [customHeaders] - Optional custom HTTP headers.
@@ -110,6 +116,7 @@ export class LiveStreamEngine {
     async loadChannel(channelOrUrl, customHeaders = null) {
         const genId = ++this.generationId;
         this._cleanupCurrentAttempt();
+        this.activeChannel = null;
 
         if (!this.video || !channelOrUrl) return false;
 
@@ -122,32 +129,30 @@ export class LiveStreamEngine {
             this.onLoading(channel);
         }
 
-        await HlsLoader.ensureLoaded();
+        try {
+            await HlsLoader.ensureLoaded();
+        } catch (error) {
+            console.warn('[LiveStreamEngine] HLS initialization failed:', error?.name);
+        }
         if (genId !== this.generationId) return false;
         if (typeof window === 'undefined' || typeof window.Hls === 'undefined') {
             console.warn(`[LiveStreamEngine] Hls.js unavailable for "${channel.name || 'stream'}"; using native video fallback only.`);
         }
 
-        const rawUrl = (channel.url || '').trim();
+        const rawUrl = typeof channel.url === 'string' ? channel.url.trim() : '';
         const primaryUrl = StreamOptimizer.optimizeStreamUrl(rawUrl);
-        if (!primaryUrl) {
+        /** Accept only HTTP(S) media URLs before constructing internal proxy paths. */
+        const isStreamUrl = url => /^https?:\/\//i.test(url) && isSafeMediaUrl(url);
+        if (!isStreamUrl(primaryUrl)) {
             console.warn(`[LiveStreamEngine] Missing stream URL for "${channel.name || 'unknown'}"`);
             if (this.onOffline) this.onOffline(channel, 'Missing stream URL');
             return false;
         }
 
-        const candidateUrls = [primaryUrl];
-        if (rawUrl && rawUrl !== primaryUrl && !candidateUrls.includes(rawUrl)) {
-            candidateUrls.push(rawUrl);
-        }
-        if (Array.isArray(channel.fallbackUrls)) {
-            channel.fallbackUrls.forEach(fb => {
-                const opt = StreamOptimizer.optimizeStreamUrl(fb);
-                if (opt && !candidateUrls.includes(opt)) {
-                    candidateUrls.push(opt);
-                }
-            });
-        }
+        const fallbackUrls = Array.isArray(channel.fallbackUrls) ? channel.fallbackUrls : [];
+        const candidateUrls = [...new Set([rawUrl, ...fallbackUrls].flatMap(url => (
+            typeof url === 'string' ? [StreamOptimizer.optimizeStreamUrl(url), url.trim()] : []
+        )).filter(isStreamUrl))];
 
         const orderedCandidates = candidateUrls.filter(u => !LiveStreamEngine._isHostDead(LiveStreamEngine._extractUpstreamHost(u)));
         let effectiveCandidates = orderedCandidates.length > 0
@@ -173,7 +178,16 @@ export class LiveStreamEngine {
             for (let r = 0; r < routeOrder.length; r++) {
                 if (genId !== this.generationId) return false;
                 const endpointUrl = routeOrder[r];
-                const attempt = await this._attemptSingleEndpoint(endpointUrl, channel, genId);
+                let attempt;
+                try {
+                    attempt = await this._attemptSingleEndpoint(endpointUrl, channel, headers, genId);
+                } catch (error) {
+                    if (genId !== this.generationId) return false;
+                    this._cleanupCurrentAttempt();
+                    console.warn('[LiveStreamEngine] Could not initialize playback:', error?.name);
+                    continue;
+                }
+                if (genId !== this.generationId) return false;
                 if (attempt.ok) {
                     return true;
                 }
@@ -241,10 +255,11 @@ export class LiveStreamEngine {
      *
      * @param {string} endpointUrl - Direct or proxied URL to load.
      * @param {Object} channel - Channel metadata object.
+     * @param {Object} headers - Effective stream request headers.
      * @param {number} genId - Active generation token.
      * @returns {Promise<{ok: boolean, skipDirectFallback: boolean}>} Attempt status object.
      */
-    _attemptSingleEndpoint(endpointUrl, channel, genId) {
+    _attemptSingleEndpoint(endpointUrl, channel, headers, genId) {
         return new Promise((resolve) => {
             if (genId !== this.generationId || !this.video) {
                 resolve({ ok: false, skipDirectFallback: false });
@@ -254,44 +269,49 @@ export class LiveStreamEngine {
             this._cleanupCurrentAttempt();
 
             let settled = false;
+            let started = false;
             let mediaRecoveryAttempted = false;
             const timeoutMs = this.isPreview ? 5000 : 7000;
 
-            const finish = (success, qualityLabel = 'HD', skipDirectFallback = false) => {
-                if (settled) return;
+            /** Resolve a startup cancelled by stop, navigation, or a new channel. */
+            const cancel = () => {
                 settled = true;
+                started = false;
+                resolve({ ok: false, skipDirectFallback: true });
+            };
+            this._cancelActiveAttempt = cancel;
+
+            /** Complete startup once, retaining listeners needed while streaming. */
+            const finish = (success, qualityLabel = 'HD', skipDirectFallback = false) => {
+                if (settled || this._cancelActiveAttempt !== cancel) return;
+                settled = true;
+                started = success;
                 this._clearWatchdog();
-                if (this._activeAttemptCleanup) {
-                    const cleanupFn = this._activeAttemptCleanup;
-                    this._activeAttemptCleanup = null;
-                    try { cleanupFn(); } catch (_) {}
-                }
-
-                if (genId !== this.generationId) {
-                    resolve({ ok: false, skipDirectFallback: true });
-                    return;
-                }
-
+                resolve({ ok: success, skipDirectFallback });
                 if (success && this.onPlaying) {
                     this.onPlaying(channel, qualityLabel);
                 }
-                resolve({ ok: success, skipDirectFallback });
+            };
+
+            /** Fail startup or surface an unrecoverable error on an already-playing stream. */
+            const fail = (reason, skipDirectFallback = false) => {
+                if (this._cancelActiveAttempt !== cancel) return;
+                const wasPlaying = started;
+                finish(false, 'HD', skipDirectFallback);
+                this._cleanupCurrentAttempt();
+                if (wasPlaying && this.onOffline) this.onOffline(channel, reason);
             };
 
             this.watchdogTimer = setTimeout(() => {
                 console.warn(`[LiveStreamEngine] Timeout (${timeoutMs}ms) loading ${UrlSecurityPolicy.redactUrlSecrets(endpointUrl)}`);
-                this._cleanupCurrentAttempt();
-                finish(false);
+                fail('Playback timed out');
             }, timeoutMs);
 
             const video = this.video;
 
-            if (window.Hls && window.Hls.isSupported()) {
+            if (window.Hls?.isSupported?.()) {
                 const isAndroid = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
-                const channelHeaders = {
-                    ...(StreamOptimizer.getRequiredHeaders(endpointUrl) || {}),
-                    ...(channel.headers || {})
-                };
+                const channelHeaders = headers;
                 const useElectronHeaderBridge = !StreamOptimizer.canUseProxy()
                     && Boolean(channelHeaders['User-Agent'] || channelHeaders['Referer'] || channelHeaders['Origin']);
 
@@ -310,7 +330,7 @@ export class LiveStreamEngine {
                     fragLoadingTimeOut: 5500,
                     fragLoadingMaxRetry: 1,
                     startLevel: this.isPreview ? 0 : -1,
-                    capLevelToPlayerSize: this.isPreview,
+                    capLevelToPlayerSize: true,
                     ...(useElectronHeaderBridge ? {
                         xhrSetup: (xhr) => {
                             if (channelHeaders['User-Agent']) xhr.setRequestHeader('X-IVIDS-User-Agent', channelHeaders['User-Agent']);
@@ -322,58 +342,44 @@ export class LiveStreamEngine {
 
                 this.hls = hls;
 
-                let detectedQuality = channel.quality || 'HD';
-
+                /** Report the quality of the first frame from the current HLS attempt. */
                 const onVideoPlaying = () => {
                     video.removeEventListener('playing', onVideoPlaying);
-                    console.log(`[LiveStreamEngine] Playing "${channel.name || 'stream'}" (${detectedQuality}, ${video.videoWidth}x${video.videoHeight})`);
-                    if (!this.isPreview && hls.levels?.length > 1 && video.videoWidth === 0) {
-                        setTimeout(() => {
-                            if (genId === this.generationId && this.hls === hls && !video.paused && video.videoWidth === 0 && hls.currentLevel >= 0) {
-                                console.warn('[LiveStreamEngine] Video frames 0x0 after playing; unlocking ABR auto level (-1).');
-                                hls.currentLevel = -1;
-                                hls.nextLevel = -1;
-                            }
-                        }, 900);
-                    }
+                    if (this._cancelActiveAttempt !== cancel || this.hls !== hls) return;
+                    let detectedQuality = channel.quality || (this.isPreview ? 'SD' : 'HD');
+                    if (video.videoHeight >= 2160) detectedQuality = '4K UHD';
+                    else if (video.videoHeight >= 1080) detectedQuality = 'FHD 1080p';
+                    else if (video.videoHeight >= 720) detectedQuality = 'HD 720p';
                     finish(true, detectedQuality);
                 };
                 this._activeAttemptCleanup = () => video.removeEventListener('playing', onVideoPlaying);
                 video.addEventListener('playing', onVideoPlaying);
 
-                hls.on(window.Hls.Events.MANIFEST_PARSED, (event, data) => {
-                    if (genId !== this.generationId) {
-                        finish(false);
-                        return;
-                    }
-                    detectedQuality = this.isPreview
-                        ? (channel.quality || 'SD')
-                        : this._lockHighestHdLevel(hls, data?.levels, channel.quality);
+                hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+                    if (this._cancelActiveAttempt !== cancel || this.hls !== hls) return;
                     if (this.onTracksUpdated) this.onTracksUpdated(this.getStreamOptions());
-                    video.play().catch((err) => {
-                        if (err && err.name === 'AbortError') return;
-                        console.warn('[LiveStreamEngine] video.play() rejected:', err?.name, err?.message);
-                        finish(false);
+                    Promise.resolve().then(() => {
+                        if (this.hls === hls) return video.play();
+                    }).catch((err) => {
+                        if (this.hls !== hls || err?.name === 'AbortError') return;
+                        fail('Video playback could not start');
                     });
                 });
 
                 hls.on(window.Hls.Events.AUDIO_TRACKS_UPDATED, () => {
-                    if (genId === this.generationId && this.onTracksUpdated) {
+                    if (this.hls === hls && this.onTracksUpdated) {
                         this.onTracksUpdated(this.getStreamOptions());
                     }
                 });
 
                 hls.on(window.Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
-                    if (genId === this.generationId && this.onTracksUpdated) {
+                    if (this.hls === hls && this.onTracksUpdated) {
                         this.onTracksUpdated(this.getStreamOptions());
                     }
                 });
 
                 hls.on(window.Hls.Events.ERROR, (event, data) => {
-                    if (genId !== this.generationId) {
-                        finish(false);
-                        return;
-                    }
+                    if (this._cancelActiveAttempt !== cancel || this.hls !== hls) return;
                     if (!data.fatal) return;
 
                     if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR && !mediaRecoveryAttempted) {
@@ -387,38 +393,34 @@ export class LiveStreamEngine {
                     }
 
                     // Fall back to native <video> for direct MP4/MP3/AAC/Shoutcast streams that fail HLS manifest parsing
-                    if (window.Hls.ErrorDetails && data.details === window.Hls.ErrorDetails.MANIFEST_PARSING_ERROR) {
+                    if (!settled && data.details === window.Hls.ErrorDetails?.MANIFEST_PARSING_ERROR) {
                         video.removeEventListener('playing', onVideoPlaying);
+                        this.hls = null;
                         try {
                             hls.stopLoad();
                             hls.detachMedia();
                             hls.destroy();
                         } catch (_) {}
-                        if (this.hls === hls) this.hls = null;
-                        this._startNativePlayback(video, endpointUrl, channel.quality || 'HD', genId, finish);
+                        this._startNativePlayback(video, endpointUrl, channel.quality || 'HD', cancel, finish, fail);
                         return;
                     }
 
                     const statusCode = data?.response?.code;
                     console.warn(`[LiveStreamEngine] Fatal HLS error (${data.type}/${data.details}, status=${statusCode || 'n/a'}) on ${UrlSecurityPolicy.redactUrlSecrets(endpointUrl)}`);
                     const isProxied = endpointUrl.includes('/proxy?');
-                    const skipFallback = Boolean(isProxied && (statusCode === 502 || statusCode === 504 || statusCode === 404 || statusCode === 403));
+                    const skipFallback = isProxied && (statusCode === 502 || statusCode === 504);
                     if (isProxied && (statusCode === 502 || statusCode === 504)) {
                         const deadHost = LiveStreamEngine._extractUpstreamHost(endpointUrl);
                         if (deadHost) LiveStreamEngine._markHostDead(deadHost);
                     }
 
-                    video.removeEventListener('playing', onVideoPlaying);
-                    finish(false, 'HD', skipFallback);
+                    fail('Stream playback failed', skipFallback);
                 });
 
                 hls.loadSource(endpointUrl);
                 hls.attachMedia(video);
-            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-                this._startNativePlayback(video, endpointUrl, channel.quality || 'HD', genId, finish);
             } else {
-                console.warn('[LiveStreamEngine] Neither Hls.js nor native HLS playback is supported in this environment.');
-                finish(false);
+                this._startNativePlayback(video, endpointUrl, channel.quality || 'HD', cancel, finish, fail);
             }
         });
     }
@@ -429,24 +431,24 @@ export class LiveStreamEngine {
      * @param {HTMLVideoElement} video - Target video DOM element.
      * @param {string} endpointUrl - Stream URL to load.
      * @param {string} qualityLabel - Quality badge label.
-     * @param {number} genId - Active generation token.
+     * @param {Function} cancel - Identity of the active stream attempt.
      * @param {Function} finish - Completion callback `(success, qualityLabel) => void`.
+     * @param {Function} fail - Reports native loading or playback failure.
      */
-    _startNativePlayback(video, endpointUrl, qualityLabel, genId, finish) {
-        if (genId !== this.generationId || !video) {
-            finish(false);
-            return;
-        }
+    _startNativePlayback(video, endpointUrl, qualityLabel, cancel, finish, fail) {
+        if (this._cancelActiveAttempt !== cancel) return;
 
+        /** Notify callers after the native player renders. */
         const onPlaying = () => {
-            cleanupNativeListeners();
+            video.removeEventListener('playing', onPlaying);
             finish(true, qualityLabel);
         };
+        /** Send startup and midstream errors through the same active-attempt handler. */
         const onError = () => {
             console.warn(`[LiveStreamEngine] Native video error (code=${video.error?.code || 'unknown'}) on ${UrlSecurityPolicy.redactUrlSecrets(endpointUrl)}`);
-            cleanupNativeListeners();
-            finish(false);
+            fail('Native video playback failed');
         };
+        /** Detach all listeners from this native source before replacing it. */
         const cleanupNativeListeners = () => {
             video.removeEventListener('playing', onPlaying);
             video.removeEventListener('error', onError);
@@ -456,59 +458,12 @@ export class LiveStreamEngine {
         video.addEventListener('playing', onPlaying);
         video.addEventListener('error', onError);
         video.src = endpointUrl;
-        video.play().catch((err) => {
-            if (err && err.name === 'AbortError') return;
-            cleanupNativeListeners();
-            finish(false);
+        Promise.resolve().then(() => {
+            if (this._cancelActiveAttempt === cancel) return video.play();
+        }).catch((err) => {
+            if (err?.name === 'AbortError') return;
+            fail('Video playback could not start');
         });
-    }
-
-    /**
-     * Selects the highest available HD/FHD resolution and bitrate level in HLS.js.
-     *
-     * @param {Object} hls - Active Hls.js instance.
-     * @param {Array} levels - Parsed HLS quality levels.
-     * @param {string} [fallbackLabel='HD'] - Default quality label if levels have no height metadata.
-     * @returns {string} Resolved quality badge string ('4K UHD', 'FHD 1080p', 'HD 720p', 'LIVE HD').
-     */
-    _lockHighestHdLevel(hls, levels, fallbackLabel = 'HD') {
-        if (!hls || !Array.isArray(levels) || levels.length === 0) {
-            return fallbackLabel || 'HD';
-        }
-
-        let bestIdx = levels.length - 1;
-        let bestScore = -1;
-        let maxHeight = 0;
-        const canCheckMse = typeof MediaSource !== 'undefined' && typeof MediaSource.isTypeSupported === 'function';
-
-        levels.forEach((lvl, idx) => {
-            const videoCodec = lvl.videoCodec || '';
-            if (canCheckMse && videoCodec && !MediaSource.isTypeSupported(`video/mp4; codecs="${videoCodec}"`)) {
-                return;
-            }
-            const height = lvl.height || 0;
-            const bitrate = lvl.bitrate || 0;
-            const score = height * 1000000 + bitrate;
-            if (score > bestScore) {
-                bestScore = score;
-                bestIdx = idx;
-                maxHeight = height;
-            }
-        });
-
-        if (bestScore < 0) {
-            return fallbackLabel || 'HD';
-        }
-
-        if (levels.length > 1) {
-            hls.currentLevel = bestIdx;
-            hls.nextLevel = bestIdx;
-        }
-
-        if (maxHeight >= 2160) return '4K UHD';
-        if (maxHeight >= 1080) return 'FHD 1080p';
-        if (maxHeight >= 720) return 'HD 720p';
-        return fallbackLabel || 'LIVE HD';
     }
 
     /**
@@ -522,24 +477,28 @@ export class LiveStreamEngine {
     }
 
     /**
-     * Cleans up the current HLS instance and resets the video element without incrementing generationId.
+     * Settles pending startup, detaches listeners, and resets the active media source.
      */
     _cleanupCurrentAttempt() {
         this._clearWatchdog();
+        if (this._cancelActiveAttempt) {
+            const cancel = this._cancelActiveAttempt;
+            this._cancelActiveAttempt = null;
+            cancel();
+        }
         if (this._activeAttemptCleanup) {
             const cleanupFn = this._activeAttemptCleanup;
             this._activeAttemptCleanup = null;
             try { cleanupFn(); } catch (_) {}
         }
         if (this.hls) {
+            const hls = this.hls;
+            this.hls = null;
             try {
-                this.hls.stopLoad();
-                this.hls.detachMedia();
-                this.hls.destroy();
+                hls.destroy();
             } catch (e) {
                 // Ignore destroy errors
             }
-            this.hls = null;
         }
         if (this.video) {
             try {

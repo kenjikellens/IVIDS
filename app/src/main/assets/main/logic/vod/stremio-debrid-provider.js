@@ -6,6 +6,7 @@
  * streams by playability (browser-friendly containers first) and resolution.
  */
 import { isLocalhost as isLocalhostEnv, proxyUrl } from '../../gui/js/utils/proxy.js';
+import { fetchVodJson } from './vod-request.js';
 
 export class StremioDebridProvider {
     /**
@@ -28,9 +29,10 @@ export class StremioDebridProvider {
      * Fetches candidate streams for a movie or TV episode from the configured Stremio addon.
      *
      * @param {Object} mediaMeta - Normalized media descriptor ({ imdbId, type, season, episode }).
+     * @param {AbortSignal} [signal] - Lifetime of the requesting playback route.
      * @returns {Promise<Array<Object>>} Ranked stream descriptors.
      */
-    async fetchStreams(mediaMeta) {
+    async fetchStreams(mediaMeta, signal) {
         if (!this.addonBaseUrl || !mediaMeta?.imdbId) return [];
 
         const stremioType = mediaMeta.type === 'tv' ? 'series' : 'movie';
@@ -43,21 +45,18 @@ export class StremioDebridProvider {
             if (isLocalhostEnv()) {
                 const apiUrl = `/api/debrid/streams?addonBase=${encodeURIComponent(this.addonBaseUrl)}&type=${encodeURIComponent(stremioType)}&id=${encodeURIComponent(streamId)}`;
                 const token = this.rdClient?.userApiKey || '';
-                const res = await fetch(apiUrl, token ? { headers: { 'X-RD-Token': token } } : undefined);
-                if (res.ok) {
-                    const data = await res.json();
+                const data = await fetchVodJson(apiUrl, token ? { headers: { 'X-RD-Token': token } } : {}, signal);
+                if (data) {
                     rawStreams = Array.isArray(data?.streams) ? data.streams : [];
                 }
             } else {
                 const directEndpoint = this._buildDirectEndpoint(stremioType, streamId);
-                const res = await fetch(proxyUrl(directEndpoint));
-                if (res.ok) {
-                    const data = await res.json();
+                const data = await fetchVodJson(proxyUrl(directEndpoint), {}, signal);
+                if (data) {
                     rawStreams = Array.isArray(data?.streams) ? data.streams : [];
                 }
             }
-        } catch (err) {
-            console.warn(`[StremioDebridProvider:${this.id}] Failed to fetch streams:`, err);
+        } catch {
             return [];
         }
 

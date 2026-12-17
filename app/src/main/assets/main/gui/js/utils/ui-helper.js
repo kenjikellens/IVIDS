@@ -72,7 +72,7 @@ export function setupRow(elementId, items, defaultType = null) {
 
         PosterGridController.bindContainer(rowPosters);
 
-        const options = { delegated: true, inline: row?.classList.contains('row--compact') };
+        const options = { delegated: true };
         const fragment = document.createDocumentFragment();
         posters.forEach((item, index) => {
             try {
@@ -252,7 +252,7 @@ export function manageModal(modal, focusTarget = null, onClose = null) {
  * @param {number} [sizeContainerWidth] - Width for recommended size calculation.
  * @param {boolean} [isWatched] - Whether to render a watched pill indicator.
  * @param {HTMLElement} [existingBtn] - Optional existing button element to recycle.
- * @param {Object} [options] - Delegate clicks to the rail or show a compact title alongside the poster.
+ * @param {Object} [options] - Delegate clicks to the rail when requested.
  * @returns {HTMLElement} The created or recycled button element.
  */
 export function createPosterElement(item, defaultType = null, sizeContainerWidth = 0, isWatched = false, existingBtn = null, options = {}) {
@@ -282,14 +282,10 @@ export function createPosterElement(item, defaultType = null, sizeContainerWidth
     img.onerror = () => {
         if (img.parentNode !== btn) return;
         btn.classList.remove('is-loading');
-        if (options.inline) {
-            img.remove();
-        } else {
-            const fallback = document.createElement('span');
-            fallback.className = 'card__title card__title--fallback';
-            fallback.textContent = img.alt;
-            img.replaceWith(fallback);
-        }
+        const fallback = document.createElement('span');
+        fallback.className = 'card__title card__title--fallback';
+        fallback.textContent = img.alt;
+        img.replaceWith(fallback);
         triggerBootImageLoaded();
     };
 
@@ -324,23 +320,6 @@ export function createPosterElement(item, defaultType = null, sizeContainerWidth
 
     btn.dataset.id = item.id;
     btn.dataset.type = type;
-
-    if (options.inline) {
-        btn.classList.add('card--inline');
-        const body = document.createElement('span');
-        body.className = 'card__body';
-        const title = document.createElement('span');
-        title.className = 'card__title';
-        title.textContent = img.alt;
-        img.alt = '';
-        const caption = document.createElement('span');
-        caption.className = 'card__desc';
-        caption.textContent = type === 'tv' && item.season != null && item.episode != null
-            ? `${window.i18n.t('details.season')} ${item.season} · ${window.i18n.t('details.episode')} ${item.episode}`
-            : window.i18n.t(type === 'tv' ? 'nav.series' : 'nav.movies');
-        body.append(title, caption);
-        btn.appendChild(body);
-    }
 
     if (!options?.delegated) {
         btn.onclick = () => {

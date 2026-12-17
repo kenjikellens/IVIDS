@@ -3,7 +3,7 @@ const ALLOWED_GITHUB_ASSET_HOSTS = new Set([
     'objects.githubusercontent.com',
     'release-assets.githubusercontent.com'
 ]);
-const SENSITIVE_QUERY_KEYS = new Set(['password', 'pass', 'token', 'apikey', 'api_key', 'auth', 'key']);
+const XTREAM_LIVE_CREDENTIALS = /(\/live\/)[^/]+\/[^/]+(?=\/[^/]+\/?$)/i;
 
 /**
  * UrlSecurityPolicy
@@ -66,28 +66,31 @@ export class UrlSecurityPolicy {
     }
 
     /**
-     * Redacts sensitive query parameters and URL credentials before emitting diagnostic logs.
-     * Preserves host and path structure for debugging while hiding passwords and API tokens.
+     * Keeps the host and route visible in logs while hiding query values, fragments and stream credentials.
+     * Shows the redacted upstream URL for one layer of the local stream proxy.
      *
      * @param {string} rawUrl - URL string that may contain query tokens or credentials.
+     * @param {boolean} [includeProxyTarget=true] - Whether to include the redacted proxy target.
      * @returns {string} Sanitized URL string safe for console diagnostics.
      */
-    static redactUrlSecrets(rawUrl) {
+    static redactUrlSecrets(rawUrl, includeProxyTarget = true) {
         if (typeof rawUrl !== 'string' || !rawUrl.trim()) return '';
         try {
             const trimmed = rawUrl.trim();
-            const isRelative = trimmed.startsWith('/');
+            const isRelative = trimmed.startsWith('/') && !trimmed.startsWith('//');
             const parsed = isRelative ? new URL(trimmed, 'http://localhost') : new URL(trimmed);
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '[invalid-url]';
             if (parsed.username) parsed.username = '***';
             if (parsed.password) parsed.password = '***';
-            parsed.searchParams.forEach((val, key) => {
-                if (SENSITIVE_QUERY_KEYS.has(key.toLowerCase())) {
-                    parsed.searchParams.set(key, '***');
-                } else if (key.toLowerCase() === 'url' && val) {
-                    parsed.searchParams.set(key, UrlSecurityPolicy.redactUrlSecrets(val));
-                }
-            });
-            return isRelative ? `${parsed.pathname}${parsed.search}${parsed.hash}` : parsed.toString();
+            parsed.pathname = parsed.pathname.replace(XTREAM_LIVE_CREDENTIALS, '$1***/***');
+            parsed.hash = '';
+            for (const key of new Set(parsed.searchParams.keys())) {
+                const upstream = includeProxyTarget && parsed.pathname === '/proxy' && key.toLowerCase() === 'url'
+                    ? parsed.searchParams.get(key)
+                    : null;
+                parsed.searchParams.set(key, upstream ? UrlSecurityPolicy.redactUrlSecrets(upstream, false) : '***');
+            }
+            return isRelative ? `${parsed.pathname}${parsed.search}` : parsed.toString();
         } catch {
             return '[invalid-url]';
         }

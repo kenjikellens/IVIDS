@@ -5,10 +5,10 @@ import { ErrorHandler } from '../js/error-handler.js';
 import { SpatialNav } from '../js/spatial-nav.js';
 import { VodStreamResolver } from '../../logic/vod/vod-stream-resolver.js';
 import { proxyUrl } from '../js/utils/proxy.js';
-import { escapeHtml } from '../js/utils/sanitize.js';
 import { StreamOptionsDrawer } from '../js/utils/stream-options-drawer.js';
 import { HlsLoader } from '../js/hls-loader.js';
 import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
+import { PlaybackDiagnostics } from '../../logic/vod/playback-diagnostics.js';
 
 let activeHudController = null;
 let popstateHandler = null;
@@ -16,13 +16,18 @@ let playerBackHandler = null;
 
 let activeHls = null;
 let activePlaybackMode = 'native'; // 'native' | 'embed' | 'live' | 'trailer'
-let playbackGeneration = 0;
-let activeSubtitleBlobUrls = [];
+let activeRouteController = null;
+let activePlaybackController = null;
+let activeSubtitleController = null;
+let activeSubtitleBlobUrl = null;
 let activeManifestBlobUrl = null;
 let cachedStremioSubtitles = [];
 let activeExternalSubId = 'off';
 let activeAudioTrackId = null;
 let activeHlsQualityLevel = -1;
+
+const MAX_PLAYLIST_BYTES = 2 * 1024 * 1024;
+const MAX_SUBTITLE_BYTES = 2 * 1024 * 1024;
 
 /**
  * Formats seconds as MM:SS or HH:MM:SS for the bottom timeline display.
@@ -71,10 +76,13 @@ function syncPlayPauseIcons(isPaused) {
 }
 
 /**
- * Tears down any active Hls.js decoder, native video source, and external subtitle blob URLs.
+ * Cancels startup and releases the active decoder, media element, and Blob URLs.
  */
 function teardownNativeMedia() {
-    playbackGeneration += 1;
+    activePlaybackController?.abort();
+    activePlaybackController = null;
+    disableAllSubtitles();
+    activeHlsQualityLevel = -1;
 
     if (activeHls) {
         try {
@@ -98,17 +106,6 @@ function teardownNativeMedia() {
         videoEl.style.display = 'none';
     }
 
-    if (activeSubtitleBlobUrls.length > 0) {
-        activeSubtitleBlobUrls.forEach(url => {
-            try {
-                URL.revokeObjectURL(url);
-            } catch {
-                // Ignore blob cleanup errors
-            }
-        });
-        activeSubtitleBlobUrls = [];
-    }
-
     if (activeManifestBlobUrl) {
         try {
             URL.revokeObjectURL(activeManifestBlobUrl);
@@ -129,7 +126,7 @@ function teardownNativeMedia() {
 }
 
 /**
- * Attaches progress tracking, play/pause state synchronization, and console logs to `#native-video-player`.
+ * Synchronizes transport controls and updates progress for each attached media source.
  *
  * @param {HTMLVideoElement} videoEl - The native HTML5 video element.
  */
@@ -138,7 +135,6 @@ function bindNativeVideoListeners(videoEl) {
     videoEl.dataset.ividsBound = 'true';
 
     videoEl.addEventListener('play', () => {
-        console.log('[IVIDS Player] Native Video: Playing');
         syncPlayPauseIcons(false);
         if (typeof window.playerResetHudTimer === 'function') {
             window.playerResetHudTimer();
@@ -146,7 +142,6 @@ function bindNativeVideoListeners(videoEl) {
     });
 
     videoEl.addEventListener('pause', () => {
-        console.log('[IVIDS Player] Native Video: Paused');
         syncPlayPauseIcons(true);
         if (typeof window.playerShowHud === 'function') {
             window.playerShowHud(false);
@@ -160,30 +155,39 @@ function bindNativeVideoListeners(videoEl) {
         }
     });
 
+    const fill = document.getElementById('player-progress-fill');
+    const progressBar = document.getElementById('player-progress-bar');
+    const curTime = document.getElementById('player-current-time');
+    const durTime = document.getElementById('player-duration');
     let lastFormattedSec = -1;
+    let lastDuration = -1;
     let lastPct = -1;
+    /** Render changed values only, including a new duration at the same playback position. */
     const syncProgress = () => {
-        const fill = document.getElementById('player-progress-fill');
-        const curTime = document.getElementById('player-current-time');
-        const durTime = document.getElementById('player-duration');
         const curSec = Math.floor(videoEl.currentTime || 0);
-        if (videoEl.duration && Number.isFinite(videoEl.duration) && fill) {
+        if (videoEl.duration > 0 && Number.isFinite(videoEl.duration) && fill) {
             const pct = Math.round(Math.max(0, Math.min(100, (videoEl.currentTime / videoEl.duration) * 100)) * 10) / 10;
             if (pct !== lastPct) {
                 lastPct = pct;
                 fill.style.width = `${pct}%`;
-                const progressBar = document.getElementById('player-progress-bar');
                 if (progressBar) progressBar.setAttribute('aria-valuenow', String(Math.round(pct)));
             }
         }
         if (curSec !== lastFormattedSec) {
             lastFormattedSec = curSec;
             if (curTime) curTime.textContent = formatTime(videoEl.currentTime);
+        }
+        if (videoEl.duration !== lastDuration) {
+            lastDuration = videoEl.duration;
             if (durTime) durTime.textContent = formatTime(videoEl.duration);
         }
     };
 
-    videoEl.addEventListener('loadedmetadata', syncProgress);
+    videoEl.addEventListener('loadedmetadata', () => {
+        lastFormattedSec = lastDuration = lastPct = -1;
+        syncProgress();
+    });
+    videoEl.addEventListener('durationchange', syncProgress);
     videoEl.addEventListener('timeupdate', syncProgress);
     videoEl.addEventListener('seeked', syncProgress);
 }
@@ -198,12 +202,6 @@ function exitPlayer(params) {
         window.playerCleanups();
     } catch (e) {
         console.error('Error during player cleanups:', e);
-    }
-    try {
-        const oldIframe = document.getElementById('player-iframe');
-        if (oldIframe) oldIframe.remove();
-    } catch (e) {
-        console.error('Error removing player iframe:', e);
     }
     try {
         const app = document.getElementById('app');
@@ -237,6 +235,9 @@ export function destroy() {
  * Releases all event listeners, decoders, subtitle blobs, and global player window hooks.
  */
 window.playerCleanups = function() {
+    activeRouteController?.abort();
+    activeRouteController = null;
+    document.getElementById('player-iframe')?.remove();
     if (activeHudController) {
         activeHudController.destroy();
         activeHudController = null;
@@ -267,6 +268,7 @@ window.playerCleanups = function() {
     delete window.playerTogglePlayPause;
     delete window.playerSeek;
     delete window.playerSettingsBack;
+    delete window.playerRefreshOptions;
 };
 
 /**
@@ -303,11 +305,72 @@ function seekBy(deltaSeconds) {
 }
 
 /**
+ * Parses HTTP media targets without accepting embedded credentials or arbitrary relative URLs.
+ * The player may also reuse its own proxy URL for a validated HTTP target.
+ */
+function parseMediaUrl(rawUrl, allowProxy = false) {
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+    try {
+        const value = rawUrl.trim();
+        const url = allowProxy && value.startsWith('/proxy?url=')
+            ? new URL(value, window.location.href)
+            : new URL(value);
+        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+        if (url.pathname === '/proxy' && (url.origin === window.location.origin || url.hostname === 'localhost' || url.hostname === '127.0.0.1')) {
+            if (!allowProxy || !parseMediaUrl(url.searchParams.get('url'))) return null;
+        }
+        return url;
+    } catch {
+        return null;
+    }
+}
+
+/** Reads a small text response with a byte limit, including any chunk already read during probing. */
+async function readMediaText(response, maxBytes, reader = response.body?.getReader(), first = null) {
+    const length = Number(response.headers.get('Content-Length'));
+    if (length > maxBytes) throw new RangeError('Media response exceeded its byte limit');
+    if (!reader) {
+        if (!(length > 0)) throw new RangeError('Media response length is unavailable');
+        const blob = await response.blob();
+        if (blob.size > maxBytes) throw new RangeError('Media response exceeded its byte limit');
+        return blob.text();
+    }
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    let result = '';
+    let chunk = first || await reader.read();
+    while (!chunk.done) {
+        bytes += chunk.value.byteLength;
+        if (bytes > maxBytes) throw new RangeError('Media response exceeded its byte limit');
+        result += decoder.decode(chunk.value, { stream: true });
+        chunk = await reader.read();
+    }
+    return result + decoder.decode();
+}
+
+/** Downloads bounded text under both the caller's lifetime and a request deadline. */
+async function fetchMediaText(url, maxBytes, signal) {
+    if (signal.aborted) return null;
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    const timer = setTimeout(cancel, 10000);
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+        const response = await fetch(url, { signal: controller.signal });
+        return response.ok ? await readMediaText(response, maxBytes) : null;
+    } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', cancel);
+        controller.abort();
+    }
+}
+
+/**
  * Fetches community subtitles from Stremio OpenSubtitles v3 in the background.
  *
  * @param {Object} mediaMeta - Media metadata with `imdbId`, `type`, `season`, `episode`.
  */
-async function loadStremioSubtitles(mediaMeta) {
+async function loadStremioSubtitles(mediaMeta, signal) {
     if (!mediaMeta?.imdbId) return;
     const stremioType = mediaMeta.type === 'tv' ? 'series' : 'movie';
     const idTuple = stremioType === 'series'
@@ -316,13 +379,13 @@ async function loadStremioSubtitles(mediaMeta) {
     const url = `https://opensubtitles-v3.strem.io/subtitles/${encodeURIComponent(stremioType)}/${encodeURIComponent(idTuple)}.json`;
 
     try {
-        const res = await fetch(proxyUrl(url));
-        if (!res.ok) return;
-        const data = await res.json();
+        const text = await fetchMediaText(proxyUrl(url), MAX_SUBTITLE_BYTES, signal);
+        if (!text || signal.aborted) return;
+        const data = JSON.parse(text);
         const raw = Array.isArray(data?.subtitles) ? data.subtitles : [];
         const preferredOrder = ['nld', 'dut', 'nl', 'eng', 'en', 'fra', 'deu', 'spa', 'por', 'ita', 'tur', 'ara'];
         const normalized = raw
-            .filter(s => s && s.url)
+            .filter(s => parseMediaUrl(s?.url) && (typeof s.lang === 'string' || s.lang == null))
             .sort((a, b) => {
                 const aLang = String(a.lang || '').toLowerCase();
                 const bLang = String(b.lang || '').toLowerCase();
@@ -334,14 +397,14 @@ async function loadStremioSubtitles(mediaMeta) {
                 return aLang.localeCompare(bLang);
             });
 
-        const langCounts = {};
+        const langCounts = Object.create(null);
         cachedStremioSubtitles = normalized.filter(item => {
             const code = String(item.lang || 'und').toLowerCase();
             langCounts[code] = (langCounts[code] || 0) + 1;
             return langCounts[code] <= 3;
         }).slice(0, 24);
-    } catch (err) {
-        console.warn('[IVIDS Player] Background subtitle lookup failed:', err);
+    } catch {
+        if (!signal.aborted) console.warn('[IVIDS Player] Background subtitle lookup failed');
     }
 }
 
@@ -365,17 +428,19 @@ function convertSrtToVtt(rawText) {
  */
 async function activateStremioSubtitle(sub) {
     const videoEl = document.getElementById('native-video-player');
-    if (!videoEl || !sub?.url) return;
+    const subtitleUrl = parseMediaUrl(sub?.url);
+    if (!videoEl || !subtitleUrl) return;
+    activeSubtitleController?.abort();
+    const controller = new AbortController();
+    activeSubtitleController = controller;
 
     try {
-        const res = await fetch(proxyUrl(sub.url));
-        if (!res.ok) return;
-        const vtt = convertSrtToVtt(await res.text());
-        const blobUrl = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
-        activeSubtitleBlobUrls.push(blobUrl);
-
-        videoEl.querySelectorAll('track[data-stremio-sub="true"]').forEach(el => el.remove());
-        Array.from(videoEl.textTracks || []).forEach(track => { track.mode = 'disabled'; });
+        const text = await fetchMediaText(proxyUrl(subtitleUrl.href), MAX_SUBTITLE_BYTES, controller.signal);
+        if (!text || controller.signal.aborted) return;
+        const blobUrl = URL.createObjectURL(new Blob([convertSrtToVtt(text)], { type: 'text/vtt' }));
+        activeSubtitleController = null;
+        disableAllSubtitles();
+        activeSubtitleBlobUrl = blobUrl;
 
         const trackEl = document.createElement('track');
         trackEl.kind = 'subtitles';
@@ -386,27 +451,30 @@ async function activateStremioSubtitle(sub) {
         trackEl.dataset.stremioSub = 'true';
         videoEl.appendChild(trackEl);
 
-        requestAnimationFrame(() => {
-            Array.from(videoEl.textTracks || []).forEach(tObj => {
-                tObj.mode = (tObj.label === trackEl.label) ? 'showing' : 'disabled';
-            });
-        });
+        trackEl.track.mode = 'showing';
 
         activeExternalSubId = `stremio:${sub.id || sub.url}`;
-    } catch (err) {
-        console.warn('[IVIDS Player] Failed to load external subtitle:', err);
+    } catch {
+        if (!controller.signal.aborted) console.warn('[IVIDS Player] Failed to load external subtitle');
+    } finally {
+        if (activeSubtitleController === controller) activeSubtitleController = null;
     }
 }
 
 /**
- * Disables all HLS, native `<track>`, and Stremio subtitles.
+ * Cancels pending subtitle work, switches tracks off, and releases the previous external subtitle.
  */
 function disableAllSubtitles() {
+    activeSubtitleController?.abort();
+    activeSubtitleController = null;
     const videoEl = document.getElementById('native-video-player');
     if (activeHls) activeHls.subtitleTrack = -1;
     if (videoEl) {
         Array.from(videoEl.textTracks || []).forEach(track => { track.mode = 'disabled'; });
+        videoEl.querySelectorAll('track[data-stremio-sub="true"]').forEach(track => track.remove());
     }
+    if (activeSubtitleBlobUrl) URL.revokeObjectURL(activeSubtitleBlobUrl);
+    activeSubtitleBlobUrl = null;
     activeExternalSubId = 'off';
 }
 
@@ -449,72 +517,71 @@ function createManifestBlobUrl(m3u8Text) {
 }
 
 /**
- * Fetches an extensionless or `/redirect` stream URL ONCE, combining format probing, error
- * rejection, redirect resolution, and HLS manifest preloading into a single network step.
- * Aborts immediately after the first chunk when the stream is a direct video binary (MP4/MKV).
+ * Probes an extensionless media URL and optionally retains a bounded manifest from the app proxy.
+ * Cancels reads of non-HLS bodies and stops pending work when the source changes.
  *
  * @param {string} url - Stream URL to probe and prepare.
- * @returns {Promise<{ok: boolean, isHls: boolean, sourceUrl: string, status?: number}>} Prepared playback target.
+ * @param {AbortSignal} signal - Lifetime of the active source.
+ * @returns {Promise<{ok: boolean, isHls?: boolean, manifest?: string, status?: number}>} Prepared playback information.
  */
-async function probeStreamFormat(url) {
-    if (/\.m3u8(\?|$)/i.test(url)) return { ok: true, isHls: true, sourceUrl: url };
-    if (/\.(mp4|m4v|mkv|webm|avi|mov)(\?|$)/i.test(url)) return { ok: true, isHls: false, sourceUrl: url };
+async function probeStreamFormat(url, signal) {
+    if (signal.aborted) return { ok: false };
+    if (/\.m3u8$/i.test(url.pathname)) return { ok: true, isHls: true };
+    if (/\.(mp4|m4v|mkv|webm|avi|mov)$/i.test(url.pathname)) return { ok: true, isHls: false };
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
+    const cancel = () => controller.abort();
+    const timer = setTimeout(cancel, 7000);
+    signal.addEventListener('abort', cancel, { once: true });
     try {
-        const res = await fetch(url, { method: 'GET', signal: controller.signal });
-        clearTimeout(timer);
-        if (!res.ok) {
-            try { controller.abort(); } catch {}
-            return { ok: false, isHls: false, sourceUrl: url, status: res.status };
-        }
+        const res = await fetch(url.href, { signal: controller.signal });
+        if (!res.ok) return { ok: false, status: res.status, retryAfter: res.headers.get('Retry-After') };
         const finalUrl = res.headers.get('X-Final-Url') || res.url || '';
-        if (/hostingersite\.com|\/premium\.mp4/i.test(finalUrl)) {
-            try { controller.abort(); } catch {}
-            return { ok: false, isHls: false, sourceUrl: url, status: 402 };
-        }
+        if (/hostingersite\.com|\/premium\.mp4/i.test(finalUrl)) return { ok: false, status: 402 };
 
         const ct = (res.headers.get('Content-Type') || '').toLowerCase();
-        const headerIsHls = ct.includes('mpegurl') || ct.includes('m3u') || /\.m3u8(\?|$)/i.test(finalUrl);
+        const headerIsHls = ct.includes('mpegurl') || ct.includes('m3u') || /\.m3u8(?:[?#]|$)/i.test(finalUrl);
+        if (ct.startsWith('text/html') && !headerIsHls) return { ok: false };
+        const isProxy = url.pathname === '/proxy' && url.searchParams.has('url') && Boolean(res.headers.get('X-Final-Url'));
+        const reader = res.body?.getReader();
+        const first = headerIsHls ? null : await reader?.read();
+        const prefix = first?.value ? new TextDecoder().decode(first.value.subarray(0, 256)).trimStart() : '';
+        const isHls = headerIsHls || prefix.startsWith('#EXTM3U');
+        if (!isHls || !isProxy) return { ok: true, isHls };
 
-        if (headerIsHls) {
-            const manifestText = await res.text();
-            if (manifestText.trimStart().startsWith('#EXTM3U')) {
-                return { ok: true, isHls: true, sourceUrl: createManifestBlobUrl(manifestText) };
-            }
-            return { ok: true, isHls: true, sourceUrl: url };
-        }
-
-        if (res.body && typeof res.body.getReader === 'function') {
-            const reader = res.body.getReader();
-            const first = await reader.read();
-            const decoder = new TextDecoder();
-            const firstText = first.value ? decoder.decode(first.value, { stream: true }) : '';
-            if (firstText.trimStart().startsWith('#EXTM3U')) {
-                let fullText = firstText;
-                let totalBytes = first.value ? first.value.byteLength : 0;
-                while (!first.done && totalBytes < 2 * 1024 * 1024) {
-                    const next = await reader.read();
-                    if (next.value) {
-                        totalBytes += next.value.byteLength;
-                        fullText += decoder.decode(next.value, { stream: true });
-                    }
-                    if (next.done) break;
-                }
-                return { ok: true, isHls: true, sourceUrl: createManifestBlobUrl(fullText) };
-            }
-            await reader.cancel().catch(() => {});
-            controller.abort();
-            return { ok: true, isHls: false, sourceUrl: url };
-        }
-
-        controller.abort();
-        return { ok: true, isHls: false, sourceUrl: url };
+        const manifest = await readMediaText(res, MAX_PLAYLIST_BYTES, reader, first);
+        if (!manifest.trimStart().startsWith('#EXTM3U')) return { ok: false };
+        return { ok: true, isHls: true, manifest };
     } catch {
+        return { ok: false };
+    } finally {
         clearTimeout(timer);
-        return { ok: false, isHls: false, sourceUrl: url };
+        signal.removeEventListener('abort', cancel);
+        controller.abort();
     }
+}
+
+/** Hides loading feedback and shows the existing Back and Settings recovery actions. */
+function showPlaybackStatus(message = '') {
+    const loadingOverlay = document.getElementById('player-loading-overlay');
+    if (loadingOverlay) loadingOverlay.style.display = 'none';
+    const statusPanel = document.getElementById('player-status-panel');
+    if (!statusPanel) return;
+    const statusTitle = document.getElementById('player-status-title');
+    const statusMessage = document.getElementById('player-status-message');
+    if (statusTitle) statusTitle.textContent = t('error.title', 'Error');
+    if (statusMessage) statusMessage.textContent = message || t('player.statusMessage', 'The player provider did not respond.');
+    statusPanel.classList.remove('hidden');
+    statusPanel.style.display = 'flex';
+    const back = document.getElementById('player-status-back');
+    if (back) SpatialNav.setFocus(back);
+}
+
+/** Localized loading failure for an upstream request limit. */
+function showRateLimitStatus(seconds) {
+    const status = t('error.serverError', 'Server error ({status}): Failed to load content.').replace('{status}', '429');
+    const message = t('login.errorRateLimit', 'Too many attempts. Try again in {seconds}s.');
+    showPlaybackStatus(`${status} ${message.replace('{seconds}', String(Math.max(1, seconds)))}`);
 }
 
 /**
@@ -524,9 +591,10 @@ async function probeStreamFormat(url) {
  * @param {Function} [onPlaybackFailed] - Failure fallback callback.
  */
 async function startNativePlayback(streamUrl, onPlaybackFailed = null) {
-    const gen = playbackGeneration + 1;
     teardownNativeMedia();
-    playbackGeneration = gen;
+    const controller = new AbortController();
+    const { signal } = controller;
+    activePlaybackController = controller;
     setOverlayPlaybackMode('native');
 
     const loadingOverlay = document.getElementById('player-loading-overlay');
@@ -537,115 +605,103 @@ async function startNativePlayback(streamUrl, onPlaybackFailed = null) {
     }
     if (loadingOverlay) loadingOverlay.style.display = 'flex';
 
-    const iframe = document.getElementById('player-iframe');
-    if (iframe) {
-        iframe.style.display = 'none';
-        iframe.src = 'about:blank';
-    }
+    document.getElementById('player-iframe')?.remove();
 
+    const playbackUrl = parseMediaUrl(streamUrl, true);
     const videoEl = document.getElementById('native-video-player');
-    if (!videoEl) {
-        if (onPlaybackFailed) onPlaybackFailed();
+    /** Stop the failed decoder before requesting another provider or offering recovery actions. */
+    const handleFatalFailure = (reason, status = null, retryAfter = null) => {
+        if (signal.aborted) return;
+        teardownNativeMedia();
+        const remaining = status === 429
+            ? PlaybackDiagnostics.recordRateLimit(playbackUrl, retryAfter)
+            : 0;
+        if (!remaining) PlaybackDiagnostics.reportFailure(playbackUrl, reason, status);
+        if (onPlaybackFailed) {
+            void onPlaybackFailed(status);
+        } else if (remaining) {
+            showRateLimitStatus(remaining);
+        } else {
+            showPlaybackStatus();
+        }
+    };
+    if (!videoEl || !playbackUrl) {
+        handleFatalFailure('Missing video element or invalid media URL');
         return;
     }
+    const cooldown = PlaybackDiagnostics.getCooldown(playbackUrl);
+    if (cooldown) {
+        teardownNativeMedia();
+        if (onPlaybackFailed) void onPlaybackFailed(429);
+        else showRateLimitStatus(cooldown);
+        return;
+    }
+    const loadTimer = setTimeout(() => handleFatalFailure('Startup timeout'), 12000);
+    signal.addEventListener('abort', () => clearTimeout(loadTimer), { once: true });
 
     bindNativeVideoListeners(videoEl);
     videoEl.classList.remove('hidden');
     videoEl.style.display = 'block';
     syncPlayPauseIcons(true);
 
-    console.log(`[IVIDS Player] Starting native stream: ${streamUrl}`);
-    let failedTriggered = false;
-    let loadTimer = setTimeout(() => {
-        if (!failedTriggered && playbackGeneration === gen && (!videoEl.readyState || videoEl.readyState < 1)) {
-            handleFatalFailure('Native stream metadata timeout (12s)');
-        }
-    }, 12000);
-
-    const clearLoadTimer = () => {
-        if (loadTimer) {
-            clearTimeout(loadTimer);
-            loadTimer = null;
-        }
-    };
-
-    const handleFatalFailure = (reason) => {
-        clearLoadTimer();
-        if (failedTriggered || playbackGeneration !== gen) return;
-        failedTriggered = true;
-        console.warn('[IVIDS Player] Native stream failed:', reason);
-        if (onPlaybackFailed) {
-            onPlaybackFailed();
-        } else {
-            if (loadingOverlay) loadingOverlay.style.display = 'none';
-            if (statusPanel) {
-                statusPanel.classList.remove('hidden');
-                statusPanel.style.display = 'flex';
-            }
-        }
-    };
-
-    const probe = await probeStreamFormat(streamUrl);
-    if (playbackGeneration !== gen) {
-        clearLoadTimer();
-        return;
-    }
-    if (!probe.ok) {
-        handleFatalFailure(`HTTP ${probe.status || 'probe error'}`);
-        return;
-    }
-
-    const isHls = probe.isHls;
-    const playbackUrl = probe.sourceUrl || streamUrl;
-    if (isHls) {
-        await HlsLoader.ensureLoaded();
-        if (playbackGeneration !== gen) {
-            clearLoadTimer();
+    try {
+        const probe = await probeStreamFormat(playbackUrl, signal);
+        if (signal.aborted) return;
+        if (!probe.ok) {
+            handleFatalFailure('Stream probe failed', probe.status ?? null, probe.retryAfter);
             return;
         }
-    }
-    if (isHls && typeof window.Hls !== 'undefined' && window.Hls.isSupported()) {
-        activeHls = new window.Hls({
-            enableWorker: true,
-            backBufferLength: 30,
-            maxBufferLength: 20,
-            maxMaxBufferLength: 30,
-            maxBufferSize: 30 * 1000 * 1000,
-            capLevelToPlayerSize: true
-        });
-        activeHls.loadSource(playbackUrl);
-        activeHls.attachMedia(videoEl);
-        activeHls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-            clearLoadTimer();
-            if (playbackGeneration !== gen) return;
-            if (loadingOverlay) loadingOverlay.style.display = 'none';
-            videoEl.play().catch(err => console.warn('[IVIDS Player] Autoplay prevented:', err));
-        });
-        activeHls.on(window.Hls.Events.ERROR, (_event, data) => {
-            if (playbackGeneration !== gen) return;
-            if (data && data.fatal) {
-                handleFatalFailure(data.details || data.type || 'HLS fatal error');
-            }
-        });
-    } else {
-        const onReady = () => {
-            clearLoadTimer();
-            if (playbackGeneration !== gen) return;
-            if (videoEl.readyState >= 1 && videoEl.videoWidth === 0) {
-                handleFatalFailure('Video codec unsupported (videoWidth=0)');
+        const Hls = probe.isHls ? await HlsLoader.ensureLoaded() : null;
+        if (signal.aborted) return;
+        const useHls = typeof Hls?.isSupported === 'function' && Hls.isSupported();
+        if (probe.isHls && !useHls && !videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+            handleFatalFailure('HLS decoder unavailable');
+            return;
+        }
+
+        videoEl.onloadedmetadata = () => {
+            if (signal.aborted || videoEl.readyState < 1) return;
+            window.playerRefreshOptions?.();
+            videoEl.play()?.catch(error => {
+                if (error?.name !== 'NotAllowedError' && error?.name !== 'AbortError') handleFatalFailure('Media playback could not start');
+            });
+        };
+        videoEl.oncanplay = () => {
+            if (signal.aborted || videoEl.readyState < 3) return;
+            if (videoEl.videoWidth === 0) {
+                handleFatalFailure('Unsupported or missing video track');
                 return;
             }
+            clearTimeout(loadTimer);
+            videoEl.oncanplay = null;
             if (loadingOverlay) loadingOverlay.style.display = 'none';
-            videoEl.play().catch(err => console.warn('[IVIDS Player] Autoplay prevented:', err));
+            window.playerRefreshOptions?.();
         };
-        videoEl.onloadedmetadata = onReady;
-        videoEl.oncanplay = onReady;
         videoEl.onerror = () => handleFatalFailure(videoEl.error ? `MEDIA_ERR_${videoEl.error.code}` : 'Video error');
-        videoEl.src = streamUrl;
-    }
-
-    if (typeof window.playerShowHud === 'function') {
-        window.playerShowHud(false);
+        if (useHls) {
+            activeHls = new Hls({
+                enableWorker: true,
+                backBufferLength: 30,
+                maxBufferLength: 20,
+                maxMaxBufferLength: 30,
+                maxBufferSize: 30 * 1000 * 1000,
+                capLevelToPlayerSize: true
+            });
+            activeHls.on(Hls.Events.ERROR, (_event, data) => {
+                const status = Number(data?.response?.code) || null;
+                if (status === 429 || data?.fatal) handleFatalFailure('HLS request failed', status);
+            });
+            for (const event of [Hls.Events.MANIFEST_PARSED, Hls.Events.AUDIO_TRACKS_UPDATED, Hls.Events.SUBTITLE_TRACKS_UPDATED].filter(Boolean)) {
+                activeHls.on(event, () => { if (!signal.aborted) window.playerRefreshOptions?.(); });
+            }
+            activeHls.loadSource(probe.manifest ? createManifestBlobUrl(probe.manifest) : playbackUrl.href);
+            activeHls.attachMedia(videoEl);
+        } else {
+            videoEl.src = playbackUrl.href;
+        }
+        window.playerShowHud?.(false);
+    } catch {
+        handleFatalFailure('Decoder initialization failed');
     }
 }
 
@@ -658,6 +714,7 @@ async function startNativePlayback(streamUrl, onPlaybackFailed = null) {
  */
 function startEmbedPlayback(url) {
     teardownNativeMedia();
+    document.getElementById('player-iframe')?.remove();
     setOverlayPlaybackMode('embed');
 
     const loadingOverlay = document.getElementById('player-loading-overlay');
@@ -667,42 +724,54 @@ function startEmbedPlayback(url) {
         statusPanel.style.display = 'none';
     }
     if (!UrlSecurityPolicy.isSafeEmbedUrl(url)) {
-        console.warn('[IVIDS Player] Blocked unsafe embed URL:', UrlSecurityPolicy.redactUrlSecrets(url));
-        if (loadingOverlay) loadingOverlay.style.display = 'none';
+        console.warn('[IVIDS Player] Blocked invalid embed URL');
+        showPlaybackStatus();
+        return null;
+    }
+    const cooldown = PlaybackDiagnostics.getCooldown(url);
+    if (cooldown) {
+        showRateLimitStatus(cooldown);
+        return null;
+    }
+
+    const container = document.getElementById('video-container');
+    if (!container) {
+        showPlaybackStatus();
         return null;
     }
     if (loadingOverlay) loadingOverlay.style.display = 'flex';
 
-    const container = document.getElementById('video-container');
-    let iframe = document.getElementById('player-iframe');
-    if (!iframe && container) {
-        iframe = document.createElement('iframe');
-        iframe.id = 'player-iframe';
-        iframe.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
-        iframe.referrerPolicy = 'no-referrer';
-        iframe.className = 'focusable';
-        iframe.tabIndex = 0;
-        iframe.style.position = 'absolute';
-        iframe.style.top = '0';
-        iframe.style.left = '0';
-        iframe.style.width = '100vw';
-        iframe.style.height = '100vh';
-        iframe.style.border = 'none';
-        iframe.style.background = '#000';
-        iframe.style.zIndex = '1';
-        container.appendChild(iframe);
-    }
-
-    if (iframe) {
-        iframe.referrerPolicy = 'no-referrer';
-        iframe.style.display = 'block';
-        iframe.onload = () => {
-            console.log(`[IVIDS Player] Embed loaded (${UrlSecurityPolicy.redactUrlSecrets(iframe.src)})`);
-            if (loadingOverlay) loadingOverlay.style.display = 'none';
-        };
-        iframe.src = url;
-    }
-
+    const controller = new AbortController();
+    const { signal } = controller;
+    activePlaybackController = controller;
+    const iframe = document.createElement('iframe');
+    iframe.id = 'player-iframe';
+    iframe.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+    iframe.referrerPolicy = 'no-referrer';
+    iframe.className = 'focusable';
+    iframe.tabIndex = 0;
+    iframe.style.position = 'absolute';
+    iframe.style.top = '0';
+    iframe.style.left = '0';
+    iframe.style.width = '100vw';
+    iframe.style.height = '100vh';
+    iframe.style.border = 'none';
+    iframe.style.background = '#000';
+    iframe.style.zIndex = '1';
+    iframe.style.display = 'block';
+    const timer = setTimeout(() => {
+        iframe.remove();
+        controller.abort();
+        showPlaybackStatus();
+    }, 12000);
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+    iframe.onload = () => {
+        if (signal.aborted) return;
+        clearTimeout(timer);
+        if (loadingOverlay) loadingOverlay.style.display = 'none';
+    };
+    iframe.src = url;
+    container.appendChild(iframe);
     return iframe;
 }
 
@@ -762,7 +831,7 @@ class PlayerHudController {
             const playPause = document.getElementById('play-pause-btn');
             const focusTarget = (playPause && !document.getElementById('vod-overlay-bottom')?.classList.contains('hidden'))
                 ? playPause
-                : this.settingsBtn;
+                : this.settingsBtn?.hidden ? document.getElementById('player-back') : this.settingsBtn;
             if (focusTarget) SpatialNav.setFocus(focusTarget);
         }
         this.resetTimer();
@@ -860,8 +929,8 @@ class PlayerHudController {
  * @param {Object} params - Route parameters containing `id`, `type`, `season`, `episode`, `title`.
  */
 export async function init(params) {
+    let routeSignal;
     try {
-        console.log('[IVIDS Player] Initializing Player with params:', params);
         if (!params || (!params.id && params.type !== 'live')) {
             Router.loadPage('home');
             return;
@@ -872,6 +941,9 @@ export async function init(params) {
         } catch (e) {
             console.error('Error in initial cleanup:', e);
         }
+        activeRouteController = new AbortController();
+        routeSignal = activeRouteController.signal;
+        activePlaybackMode = params.type === 'trailer' ? 'trailer' : 'native';
 
         const app = document.getElementById('app');
         if (app) app.classList.add('fullscreen-layout');
@@ -901,6 +973,7 @@ export async function init(params) {
         const overlay = document.getElementById('player-hud');
         const backBtn = document.getElementById('player-back');
         const settingsBtn = document.getElementById('player-settings');
+        if (settingsBtn) settingsBtn.hidden = params.type === 'trailer';
         const settingsPanel = document.getElementById('player-settings-panel');
         const settingsBackBtn = document.getElementById('player-settings-back');
         const settingsTitleEl = document.getElementById('player-settings-title');
@@ -910,6 +983,17 @@ export async function init(params) {
         let nextEpisodeTarget = null;
         let vodState = null;
         let settingsDrawer = null;
+        let sourceRequest = 0;
+
+        /** Reject work from an old route or a source choice superseded by the user. */
+        const isCurrentSource = (request) => !routeSignal.aborted && request === sourceRequest;
+
+        /** Stop the previous media and count this user action as the newest source request. */
+        const beginSourceChange = () => {
+            teardownNativeMedia();
+            document.getElementById('player-iframe')?.remove();
+            return ++sourceRequest;
+        };
 
         /** Checks whether the Stream Options popup modal is open. */
         const isSettingsOpen = () => Boolean(settingsDrawer && settingsDrawer.isOpen());
@@ -941,6 +1025,7 @@ export async function init(params) {
         /** Collects dynamic categories for Quality, Subtitles, Audio, Server Settings, and Next Episode. */
         const getSidebarCategories = () => {
             const categories = [];
+            const nativeControlsAvailable = activePlaybackMode === 'native' || activePlaybackMode === 'live';
 
             // 1. Quality selector (strictly video resolutions, never raw server names)
             const qualityOpts = [];
@@ -1005,7 +1090,7 @@ export async function init(params) {
                     });
                 }
             }
-            if (qualityOpts.length > 0) {
+            if (nativeControlsAvailable && qualityOpts.length > 0) {
                 const activeQ = qualityOpts.find(o => o.isActive) || qualityOpts[0];
                 categories.push({
                     key: 'quality',
@@ -1041,7 +1126,7 @@ export async function init(params) {
             }
             if (videoEl && videoEl.textTracks) {
                 Array.from(videoEl.textTracks).forEach((tr, idx) => {
-                    if (tr.kind !== 'subtitles' && tr.kind !== 'captions') return;
+                    if ((tr.kind !== 'subtitles' && tr.kind !== 'captions') || tr === videoEl.querySelector('track[data-stremio-sub="true"]')?.track) return;
                     const val = `native-sub-${idx}`;
                     subOpts.push({
                         value: val,
@@ -1065,12 +1150,14 @@ export async function init(params) {
                 });
             });
             const activeSub = subOpts.find(s => s.isActive) || subOpts[0];
-            categories.push({
-                key: 'subtitle',
-                label: t('livetv.subtitles', 'Subtitles'),
-                currentValue: activeSub.label,
-                options: subOpts
-            });
+            if (nativeControlsAvailable) {
+                categories.push({
+                    key: 'subtitle',
+                    label: t('livetv.subtitles', 'Subtitles'),
+                    currentValue: activeSub.label,
+                    options: subOpts
+                });
+            }
 
             // 3. Audio tracks selector (when multi-audio available)
             const audioOpts = [];
@@ -1099,7 +1186,7 @@ export async function init(params) {
                     });
                 });
             }
-            if (audioOpts.length > 0) {
+            if (nativeControlsAvailable && audioOpts.length > 0) {
                 const activeAud = audioOpts.find(a => a.isActive) || audioOpts[0];
                 categories.push({
                     key: 'audio',
@@ -1130,18 +1217,30 @@ export async function init(params) {
                             });
                         });
                     } else {
-                        const isCur = vodState.activeTierId === tierId;
+                        const streams = vodState.tierResults[tierId]?.streams;
+                        const tierLabel = tierLabels[tierId] || tierId;
+                        if (Array.isArray(streams) && streams.length > 0) {
+                            streams.forEach((stream, idx) => {
+                                serverOpts.push({
+                                    value: `tier:${tierId}:${idx}`,
+                                    label: `${tierLabel} #${idx + 1}`,
+                                    isActive: vodState.activeTierId === tierId && vodState.activeStreamIndex === idx,
+                                    onPick: () => vodState.handlers.onSelectDebridCandidate(tierId, idx)
+                                });
+                            });
+                            return;
+                        }
                         serverOpts.push({
                             value: `tier:${tierId}`,
-                            label: tierLabels[tierId] || tierId,
-                            isActive: isCur,
+                            label: tierLabel,
+                            isActive: vodState.activeTierId === tierId,
                             onPick: () => vodState.handlers.onTriggerDebridTier(tierId)
                         });
                     }
                 });
 
                 const activeSrv = serverOpts.find(s => s.isActive) || serverOpts[0];
-                categories.push({
+                categories.unshift({
                     key: 'server',
                     label: t('player.selectServer', 'Server Settings'),
                     currentValue: activeSrv ? activeSrv.label : '',
@@ -1173,15 +1272,22 @@ export async function init(params) {
             getRootTitle: () => t('livetv.streamOptions', 'Stream Options'),
             useModalClass: true,
             itemBaseClass: 'setting-item',
+            waitForPick: true,
             onOpen: () => {
                 activeHudController.clearTimer();
                 if (overlay) overlay.classList.add('show');
             },
-            onClose: () => resetOverlayTimer()
+            onClose: () => resetOverlayTimer(),
+            onRender: (activeCategory) => {
+                if (!settingsBackBtn) return;
+                const label = activeCategory ? t('details.back', 'Back') : t('livetv.close', 'Close');
+                settingsBackBtn.setAttribute('aria-label', label);
+                settingsBackBtn.setAttribute('title', label);
+            }
         });
 
         /** Re-renders Stream Options drawer when dynamic tracks or servers update. */
-        const renderSettingsPanel = () => settingsDrawer.render();
+        const renderSettingsPanel = () => settingsDrawer.refresh();
 
         /** Toggles the Stream Options popup modal open/closed. */
         const toggleSettingsPanel = () => settingsDrawer.toggle();
@@ -1231,15 +1337,20 @@ export async function init(params) {
         window.playerTogglePlayPause = togglePlayPause;
         window.playerSeek = seekBy;
         window.playerSettingsBack = navigateSettingsBack;
+        window.playerRefreshOptions = renderSettingsPanel;
 
-        // Populate top title
+        // Share the title request across the HUD, watch history, and source resolution.
+        const metadataType = params.type === 'trailer' ? params.mediaType : params.type;
+        const metadata = params.id && (metadataType === 'movie' || metadataType === 'tv')
+            ? Api.getDetails(params.id, metadataType)
+            : Promise.resolve(null);
         const titleEl = document.getElementById('player-title');
         if (titleEl) {
             if (params.title) {
                 titleEl.textContent = params.title;
-            } else if (params.id) {
-                Api.getDetails(params.id, params.type || 'movie').then(details => {
-                    if (details && titleEl) {
+            } else {
+                metadata.then(details => {
+                    if (details && !routeSignal.aborted) {
                         const name = details.title || details.name || 'IVIDS Player';
                         const epInfo = (params.season && params.episode) ? ` - S${params.season} E${params.episode}` : '';
                         titleEl.textContent = `${name}${epInfo}`;
@@ -1269,14 +1380,18 @@ export async function init(params) {
         container.style.background = '#000';
 
         if (params.type === 'trailer') {
+            if (typeof params.ytKey !== 'string' || !/^[\w-]{11}$/.test(params.ytKey)) {
+                showPlaybackStatus(t('error.contentLoadFailed', 'Failed to load content.'));
+                return;
+            }
             startEmbedPlayback(`https://www.youtube.com/embed/${params.ytKey}?autoplay=1&enablejsapi=1`);
             activePlaybackMode = 'trailer';
             return;
         }
 
         // Background recently-watched + next episode check
-        Api.getDetails(params.id, params.type).then(details => {
-            if (details) {
+        metadata.then(details => {
+            if (details && !routeSignal.aborted) {
                 try {
                     addToRecentlyWatched({
                         ...details,
@@ -1289,8 +1404,12 @@ export async function init(params) {
         }).catch(() => {});
 
         if (params.type === 'tv' && params.season && params.episode) {
-            checkForNextEpisode(params.id, parseInt(params.season, 10), parseInt(params.episode, 10))
-                .then(next => { nextEpisodeTarget = next; });
+            checkForNextEpisode(params.id, parseInt(params.season, 10), parseInt(params.episode, 10), metadata, routeSignal)
+                .then(next => {
+                    if (routeSignal.aborted) return;
+                    nextEpisodeTarget = next;
+                    renderSettingsPanel();
+                });
         }
 
         const cleanLabel = (name) => String(name || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
@@ -1321,13 +1440,17 @@ export async function init(params) {
         if (loadingOverlay) loadingOverlay.style.display = 'flex';
 
         const resolver = new VodStreamResolver();
-        const plan = await resolver.resolveInitialPlayback(params, (tierId) => {
-            setLoadingSource(tierDisplayName(tierId));
+        const plan = await resolver.resolveInitialPlayback(params, {
+            details: metadata,
+            signal: routeSignal,
+            onTierAttempt: tierId => setLoadingSource(tierDisplayName(tierId))
         });
-        console.log('[IVIDS Player] Resolved plan:', plan.active.tierId, plan.active.kind, plan.mediaMeta?.imdbId || 'no-imdb', resolver.lastError || '');
+        if (!plan || routeSignal.aborted) return;
 
         if (plan.mediaMeta?.imdbId) {
-            loadStremioSubtitles(plan.mediaMeta);
+            void loadStremioSubtitles(plan.mediaMeta, routeSignal).then(() => {
+                if (!routeSignal.aborted) renderSettingsPanel();
+            });
         }
 
         vodState = {
@@ -1341,117 +1464,134 @@ export async function init(params) {
             handlers: null
         };
 
-        const advanceFallbackPlayback = async (fromTierId, failedIndex) => {
-            const tierRes = vodState.tierResults[fromTierId];
-            if (tierRes && tierRes.kind === 'native' && Array.isArray(tierRes.streams)) {
-                const maxTries = Math.min(tierRes.streams.length, 6);
-                for (let nextIdx = failedIndex + 1; nextIdx < maxTries; nextIdx++) {
-                    setLoadingSource(`${tierDisplayName(fromTierId)} #${nextIdx + 1}`);
-                    const resolvedUrl = await resolver.resolveCandidateUrl(tierRes.streams[nextIdx], fromTierId);
-                    if (resolvedUrl) {
-                        vodState.activeTierId = fromTierId;
-                        vodState.activeStreamIndex = nextIdx;
-                        vodState.activeServerId = null;
-                        if (isSettingsOpen()) renderSettingsPanel();
-                        startNativePlayback(resolvedUrl, () => advanceFallbackPlayback(fromTierId, nextIdx));
-                        return;
-                    }
-                }
-            }
-
-            const startTierPos = Math.max(0, vodState.order.indexOf(fromTierId) + 1);
-            for (let tIdx = startTierPos; tIdx < vodState.order.length; tIdx++) {
-                const nextTierId = vodState.order[tIdx];
-                setLoadingSource(tierDisplayName(nextTierId));
-                const resolvedTier = vodState.tierResults[nextTierId] || await resolver.resolveTier(nextTierId, vodState.mediaMeta);
-                if (!resolvedTier) continue;
-                vodState.tierResults[nextTierId] = resolvedTier;
-                if (resolvedTier.kind === 'native' && resolvedTier.url) {
-                    vodState.activeTierId = nextTierId;
-                    vodState.activeStreamIndex = resolvedTier.selectedStreamIndex || 0;
-                    vodState.activeServerId = null;
-                    if (isSettingsOpen()) renderSettingsPanel();
-                    startNativePlayback(resolvedTier.url, () => advanceFallbackPlayback(nextTierId, vodState.activeStreamIndex));
-                    return;
-                }
-                if (resolvedTier.kind === 'embed') {
-                    activateEmbedServer(configuredEmbedServer?.id || 'vidlink');
-                    return;
-                }
-            }
-
-            activateEmbedServer(configuredEmbedServer?.id || 'vidlink');
-        };
-
+        /** Switch to an embed source and supersede any older native candidate lookup. */
         const activateEmbedServer = (serverId) => {
+            if (routeSignal.aborted) return;
+            sourceRequest++;
             const srvObj = Api.SERVERS.find(s => s.id === serverId);
             setLoadingSource(srvObj?.name || serverId);
             vodState.activeTierId = 'embed_servers';
             vodState.activeStreamIndex = -1;
             vodState.activeServerId = serverId;
-            if (isSettingsOpen()) renderSettingsPanel();
             startEmbedPlayback(Api.getVideoUrl(params.id, params.type, params.season, params.episode, serverId));
+            renderSettingsPanel();
+        };
+
+        /** Apply a native selection and capture its candidate index for a possible fallback. */
+        const activateNativeSource = (tierId, idx, url, request) => {
+            vodState.activeTierId = tierId;
+            vodState.activeStreamIndex = idx;
+            vodState.activeServerId = null;
+            void startNativePlayback(url, status => advanceFallbackPlayback(tierId, idx, request, status));
+            renderSettingsPanel();
+        };
+
+        /** Try the remaining candidates in order while the original source choice is current. */
+        const advanceFallbackPlayback = async (fromTierId, failedIndex, request, previousStatus = null) => {
+            if (!isCurrentSource(request)) return;
+            if (loadingOverlay) loadingOverlay.style.display = 'flex';
+            try {
+                const tierRes = vodState.tierResults[fromTierId];
+                const maxTries = Math.min(tierRes?.streams?.length || 0, 6);
+                for (let idx = failedIndex + 1; idx < maxTries; idx++) {
+                    const candidate = tierRes.streams[idx];
+                    if (PlaybackDiagnostics.getCooldown(candidate.url) || (previousStatus === 429 && !candidate.url)) continue;
+                    setLoadingSource(`${tierDisplayName(fromTierId)} #${idx + 1}`);
+                    const url = await resolver.resolveCandidateUrl(candidate, fromTierId, routeSignal);
+                    if (!isCurrentSource(request)) return;
+                    if (url && !PlaybackDiagnostics.getCooldown(url)) {
+                        activateNativeSource(fromTierId, idx, url, request);
+                        return;
+                    }
+                }
+
+                const startTierPos = Math.max(0, vodState.order.indexOf(fromTierId) + 1);
+                for (const tierId of vodState.order.slice(startTierPos)) {
+                    setLoadingSource(tierDisplayName(tierId));
+                    const tier = vodState.tierResults[tierId] || await resolver.resolveTier(tierId, vodState.mediaMeta, routeSignal);
+                    if (!isCurrentSource(request)) return;
+                    if (!tier) continue;
+                    vodState.tierResults[tierId] = tier;
+                    if (tier.kind === 'native' && tier.url && !PlaybackDiagnostics.getCooldown(tier.url)) {
+                        activateNativeSource(tierId, tier.selectedStreamIndex || 0, tier.url, request);
+                        return;
+                    }
+                    if (tier.kind === 'embed') break;
+                }
+                activateEmbedServer(configuredEmbedServer?.id || 'vidlink');
+            } catch {
+                if (isCurrentSource(request)) showPlaybackStatus();
+            }
         };
 
         vodState.handlers = {
+            /** Resolve a manual candidate and let newer source choices take priority. */
             onSelectDebridCandidate: async (tierId, idx) => {
-                const tierRes = vodState.tierResults[tierId];
-                const candidate = tierRes?.streams?.[idx];
-                if (!candidate) return;
+                const candidate = vodState.tierResults[tierId]?.streams?.[idx];
+                if (!candidate || routeSignal.aborted) return;
+                const request = beginSourceChange();
                 setLoadingSource(tierDisplayName(tierId));
                 if (loadingOverlay) loadingOverlay.style.display = 'flex';
-                const resolvedUrl = await resolver.resolveCandidateUrl(candidate, tierId);
-                if (resolvedUrl) {
-                    vodState.activeTierId = tierId;
-                    vodState.activeStreamIndex = idx;
-                    vodState.activeServerId = null;
-                    if (isSettingsOpen()) renderSettingsPanel();
-                    startNativePlayback(resolvedUrl, () => advanceFallbackPlayback(tierId, idx));
-                } else {
-                    advanceFallbackPlayback(tierId, idx);
+                try {
+                    const cooldown = PlaybackDiagnostics.getCooldown(candidate.url);
+                    if (cooldown) {
+                        showRateLimitStatus(cooldown);
+                        return;
+                    }
+                    const url = await resolver.resolveCandidateUrl(candidate, tierId, routeSignal);
+                    if (!isCurrentSource(request)) return;
+                    if (url) {
+                        const remaining = PlaybackDiagnostics.getCooldown(url);
+                        if (remaining) {
+                            showRateLimitStatus(remaining);
+                            return;
+                        }
+                        activateNativeSource(tierId, idx, url, request);
+                    } else {
+                        await advanceFallbackPlayback(tierId, idx, request);
+                    }
+                } catch {
+                    if (isCurrentSource(request)) showPlaybackStatus();
                 }
             },
+            /** Reuse a resolved tier or request a new one for the user's most recent choice. */
             onTriggerDebridTier: async (tierId) => {
+                if (routeSignal.aborted) return;
+                const request = beginSourceChange();
                 setLoadingSource(tierDisplayName(tierId));
                 if (loadingOverlay) loadingOverlay.style.display = 'flex';
-                const resolvedTier = vodState.tierResults[tierId]?.url
-                    ? vodState.tierResults[tierId]
-                    : await resolver.resolveTier(tierId, vodState.mediaMeta);
-                if (resolvedTier && resolvedTier.url) {
-                    vodState.tierResults[tierId] = resolvedTier;
-                    vodState.activeTierId = tierId;
-                    vodState.activeStreamIndex = resolvedTier.selectedStreamIndex || 0;
-                    vodState.activeServerId = null;
-                    if (isSettingsOpen()) renderSettingsPanel();
-                    startNativePlayback(resolvedTier.url, () => advanceFallbackPlayback(tierId, vodState.activeStreamIndex));
-                } else {
-                    if (loadingOverlay) loadingOverlay.style.display = 'none';
-                    const reason = resolver.lastError || 'No playable direct stream found for this title.';
-                    console.warn(`[IVIDS Player] Manual source switch failed (${tierId}):`, reason);
-                    const statusPanel = document.getElementById('player-status-panel');
-                    const statusTitle = document.getElementById('player-status-title');
-                    const statusMsg = document.getElementById('player-status-message');
-                    if (statusTitle) statusTitle.textContent = t(`settings.${tierId === 'direct_http' ? 'tierDirectHttp' : 'tierDebridPrimary'}`, tierId);
-                    if (statusMsg) statusMsg.textContent = reason;
-                    if (statusPanel) {
-                        statusPanel.classList.remove('hidden');
-                        statusPanel.style.display = 'flex';
-                        const backEl = document.getElementById('player-status-back');
-                        if (backEl) SpatialNav.setFocus(backEl);
+                try {
+                    const tier = vodState.tierResults[tierId]?.url
+                        ? vodState.tierResults[tierId]
+                        : await resolver.resolveTier(tierId, vodState.mediaMeta, routeSignal);
+                    if (!isCurrentSource(request)) return;
+                    if (tier?.url) {
+                        const cooldown = PlaybackDiagnostics.getCooldown(tier.url);
+                        if (cooldown) {
+                            showRateLimitStatus(cooldown);
+                            return;
+                        }
+                        vodState.tierResults[tierId] = tier;
+                        activateNativeSource(tierId, tier.selectedStreamIndex || 0, tier.url, request);
+                        return;
                     }
+                } catch {
+                    if (!isCurrentSource(request)) return;
                 }
+                showPlaybackStatus(t('error.contentLoadFailed', 'Failed to load content.'));
             },
             onSelectEmbedServer: (serverId) => activateEmbedServer(serverId)
         };
 
         if (plan.active.kind === 'native' && plan.active.url) {
-            startNativePlayback(plan.active.url, () => advanceFallbackPlayback(plan.active.tierId, vodState.activeStreamIndex));
+            activateNativeSource(plan.active.tierId, plan.active.selectedStreamIndex || 0, plan.active.url, sourceRequest);
         } else {
             activateEmbedServer(configuredEmbedServer?.id || 'vidlink');
         }
-    } catch (error) {
-        console.error('Critical error in player.init:', error);
-        ErrorHandler.show('An error occurred while loading the player.');
+    } catch {
+        if (routeSignal?.aborted) return;
+        console.error('[IVIDS Player] Player initialization failed');
+        showPlaybackStatus(t('error.contentLoadFailed', 'Failed to load content.'));
     }
 }
 
@@ -1461,15 +1601,18 @@ export async function init(params) {
  * @param {string} seriesId - TMDB series ID.
  * @param {number} currentSeason - Current season number.
  * @param {number} currentEpisode - Current episode number.
+ * @param {Promise<Object|null>} metadata - Already requested series metadata.
+ * @param {AbortSignal} signal - Lifetime of the active player route.
  * @returns {Promise<Object|null>} Route params object for the next episode, or null.
  */
-async function checkForNextEpisode(seriesId, currentSeason, currentEpisode) {
+async function checkForNextEpisode(seriesId, currentSeason, currentEpisode, metadata, signal) {
     try {
         const seasonDetails = await Api.getSeasonDetails(seriesId, currentSeason);
+        if (signal.aborted) return null;
         if (seasonDetails?.episodes?.some(e => e.episode_number === currentEpisode + 1)) {
             return { id: seriesId, type: 'tv', season: currentSeason, episode: currentEpisode + 1 };
         }
-        const seriesDetails = await Api.getDetails(seriesId, 'tv');
+        const seriesDetails = await metadata;
         if (seriesDetails?.seasons?.some(s => s.season_number === currentSeason + 1)) {
             return { id: seriesId, type: 'tv', season: currentSeason + 1, episode: 1 };
         }

@@ -4,6 +4,7 @@
  * the channel currently being viewed.
  */
 import { proxyUrl } from '../../gui/js/utils/proxy.js';
+import { fetchLiveResponse, readLiveText } from './fetch-response.js';
 
 export class EpgManager {
     static GUIDES_URL = 'https://iptv-org.github.io/api/guides.json';
@@ -17,6 +18,9 @@ export class EpgManager {
     static channelProgramCache = new Map();
     static initPromise = null;
     static initialized = false;
+    static metadataRetryAfter = 0;
+    static METADATA_RETRY_MS = 30 * 1000;
+    static MAX_METADATA_BYTES = 16 * 1024 * 1024;
     static FETCH_TIMEOUT_MS = 12000;
     static EPG_BASE_URL = 'https://iptv-org.github.io/epg/guides';
 
@@ -25,6 +29,7 @@ export class EpgManager {
     static MAX_CHANNEL_PROGRAM_CACHE = 150;
     static MAX_DECOMPRESSED_BYTES_PC = 80 * 1024 * 1024;
     static MAX_DECOMPRESSED_BYTES_LOW_RAM = 8 * 1024 * 1024;
+    static guideController = null;
 
     /**
      * Detects Android TV, Android WebView, or low-memory devices where EPG XML memory must be tightly capped.
@@ -63,11 +68,20 @@ export class EpgManager {
     }
 
     /**
-     * Releases heavy cached XMLTV guide strings when leaving Live TV while keeping lightweight parsed programs.
+     * Cancels active XMLTV downloads and releases heavy guide text when leaving Live TV.
      */
     static clearGuideCache() {
+        this.guideController?.abort();
+        this.guideController = null;
         this.guideCache.clear();
         this.guideFetchPromises.clear();
+        this.channelProgramPromises.clear();
+    }
+
+    /** Reuse one guide cancellation signal until the Live TV page releases it. */
+    static getGuideSignal() {
+        this.guideController ??= new AbortController();
+        return this.guideController.signal;
     }
 
     /**
@@ -96,24 +110,26 @@ export class EpgManager {
      * @returns {Promise<void>}
      */
     static async init() {
-        if (this.initialized) return;
+        if (this.initialized || Date.now() < this.metadataRetryAfter) return;
         if (this.initPromise) return this.initPromise;
 
-        this.initPromise = this.fetchWithTimeout(proxyUrl(this.GUIDES_URL))
-            .then(response => {
-                if (!response.ok) throw new Error(`Failed to load guides: ${response.status}`);
-                return response.json();
-            })
+        this.initPromise = fetchLiveResponse(
+            proxyUrl(this.GUIDES_URL),
+            async response => JSON.parse(await readLiveText(response, this.MAX_METADATA_BYTES)),
+            this.FETCH_TIMEOUT_MS
+        )
             .then(guides => {
+                if (!Array.isArray(guides)) throw new TypeError('Invalid EPG guide metadata');
                 this.guideLookup.clear();
-                if (Array.isArray(guides)) {
-                    guides.forEach(guide => this.registerGuide(guide));
-                }
+                guides.forEach(guide => this.registerGuide(guide));
                 this.initialized = true;
             })
             .catch(error => {
-                console.warn('EPG guide metadata unavailable:', error);
-                this.initialized = true;
+                console.warn('EPG guide metadata unavailable:', error?.name);
+                this.metadataRetryAfter = Date.now() + this.METADATA_RETRY_MS;
+            })
+            .finally(() => {
+                this.initPromise = null;
             });
 
         return this.initPromise;
@@ -126,11 +142,12 @@ export class EpgManager {
      * @param {object} guide - Guide descriptor from iptv-org API.
      */
     static registerGuide(guide) {
-        if (!guide.channel) return;
+        if (typeof guide?.channel !== 'string' || !guide.channel.trim()) return;
 
         let urls = [];
         const lowerChannel = guide.channel.toLowerCase();
-        const lowerLang = (guide.lang || '').toLowerCase();
+        const lowerLang = typeof guide.lang === 'string' ? guide.lang.toLowerCase() : '';
+        const feed = typeof guide.feed === 'string' ? guide.feed : '';
 
         if (lowerChannel.endsWith('.us') || lowerChannel.endsWith('.ca') || (lowerLang === 'eng' && (lowerChannel.includes('.us') || lowerChannel.includes('.ca')))) {
             urls = ['https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/US_guide.xml.gz'];
@@ -154,13 +171,13 @@ export class EpgManager {
 
         const entry = {
             channelId: guide.channel,
-            feed: guide.feed || '',
+            feed,
             urls
         };
 
         this.addGuideKey(guide.channel, entry);
-        if (guide.feed) {
-            this.addGuideKey(`${guide.channel}@${guide.feed}`, entry);
+        if (feed) {
+            this.addGuideKey(`${guide.channel}@${feed}`, entry);
         }
     }
 
@@ -171,7 +188,7 @@ export class EpgManager {
      * @returns {string|null} Country feed code (e.g. 'BE2', 'NL1', 'FR1', 'TR1').
      */
     static getEpgshareCountryCode(guide) {
-        const lang = (guide.lang || '').toLowerCase();
+        const lang = typeof guide.lang === 'string' ? guide.lang.toLowerCase() : '';
         const channel = (guide.channel || '').toLowerCase();
 
         if (channel.endsWith('.nl')) return 'NL1';
@@ -317,8 +334,6 @@ export class EpgManager {
      * @returns {Promise<Array>}
      */
     static async getProgramsForChannel(tvgId) {
-        await this.init();
-
         const normalizedTvgId = this.normalizeTvgId(tvgId);
         if (!normalizedTvgId) return [];
 
@@ -331,12 +346,15 @@ export class EpgManager {
             return this.channelProgramPromises.get(normalizedTvgId);
         }
 
+        const signal = this.getGuideSignal();
         const pending = (async () => {
+            await this.init();
+            if (signal.aborted) return [];
             const guide = this.resolveGuide(normalizedTvgId);
             if (!guide) return [];
 
-            const xml = await this.fetchGuideXml(guide.urls);
-            if (!xml) return [];
+            const xml = await this.fetchGuideXml(guide.urls, signal);
+            if (!xml || signal.aborted) return [];
 
             const candidateIds = this.getCandidateChannelIds(normalizedTvgId, guide);
             const programs = this.parsePrograms(xml, candidateIds);
@@ -344,7 +362,9 @@ export class EpgManager {
             this._setBoundedCache(this.channelProgramCache, normalizedTvgId, { programs, timestamp: Date.now() }, this.MAX_CHANNEL_PROGRAM_CACHE);
             return programs;
         })().finally(() => {
-            this.channelProgramPromises.delete(normalizedTvgId);
+            if (this.channelProgramPromises.get(normalizedTvgId) === pending) {
+                this.channelProgramPromises.delete(normalizedTvgId);
+            }
         });
 
         this.channelProgramPromises.set(normalizedTvgId, pending);
@@ -370,12 +390,14 @@ export class EpgManager {
      * Fetches and caches an XMLTV document.
      *
      * @param {string|Array<string>} urlOrUrls - XMLTV guide URL or fallback URL list.
+     * @param {AbortSignal} signal - Active Live TV guide session.
      * @returns {Promise<string>}
      */
-    static async fetchGuideXml(urlOrUrls) {
+    static async fetchGuideXml(urlOrUrls, signal = this.getGuideSignal()) {
         const urls = Array.isArray(urlOrUrls) ? urlOrUrls : [urlOrUrls];
         for (const url of urls.filter(Boolean)) {
-            const xml = await this.fetchSingleGuideXml(url);
+            if (signal.aborted) return '';
+            const xml = await this.fetchSingleGuideXml(url, signal);
             if (xml) return xml;
         }
         return '';
@@ -387,9 +409,11 @@ export class EpgManager {
      * Integrates CORS proxy wrapper when running on localhost.
      *
      * @param {string} url - XMLTV guide URL.
+     * @param {AbortSignal} signal - Active Live TV guide session.
      * @returns {Promise<string>}
      */
-    static async fetchSingleGuideXml(url) {
+    static async fetchSingleGuideXml(url, signal = this.getGuideSignal()) {
+        if (signal.aborted) return '';
         const failedAt = this.failedGuideCache.get(url);
         if (failedAt && Date.now() - failedAt < this.FAILED_CACHE_TTL_MS) {
             return '';
@@ -402,27 +426,26 @@ export class EpgManager {
             return this.guideFetchPromises.get(url);
         }
 
-        const request = this.fetchWithTimeout(proxyUrl(url))
-            .then(response => {
-                if (!response.ok) throw new Error(`Guide fetch failed: ${response.status}`);
-                return this.readResponseBody(response, url);
-            })
+        const request = fetchLiveResponse(proxyUrl(url), response => this.readResponseBody(response, url), this.FETCH_TIMEOUT_MS, signal)
             .then(xml => {
+                if (signal.aborted) return '';
                 if (!xml) {
-                    this.failedGuideCache.set(url, Date.now());
+                    this._setBoundedCache(this.failedGuideCache, url, Date.now(), this.MAX_CHANNEL_PROGRAM_CACHE);
                     return '';
                 }
                 this._setBoundedCache(this.guideCache, url, { xml, timestamp: Date.now() }, this.getMaxGuideCache());
                 return xml;
             })
             .catch(error => {
-                this.failedGuideCache.set(url, Date.now());
-                console.warn('EPG XML unavailable:', url, error);
+                if (!signal.aborted) {
+                    this._setBoundedCache(this.failedGuideCache, url, Date.now(), this.MAX_CHANNEL_PROGRAM_CACHE);
+                    console.warn('EPG XML unavailable:', error?.name);
+                }
                 return '';
+            })
+            .finally(() => {
+                if (this.guideFetchPromises.get(url) === request) this.guideFetchPromises.delete(url);
             });
-
-        const cleanUp = () => this.guideFetchPromises.delete(url);
-        request.then(cleanUp, cleanUp);
 
         this.guideFetchPromises.set(url, request);
         return request;
@@ -439,13 +462,20 @@ export class EpgManager {
     static async readResponseBody(response, url) {
         const maxBytes = this.getMaxDecompressedBytes();
         const isGzipUrl = url.toLowerCase().endsWith('.gz');
+        if (!isGzipUrl) return readLiveText(response, maxBytes);
+
         const chunks = [];
         let totalBytes = 0;
 
-        if (!response.body || typeof response.body.getReader !== 'function') {
+        if (typeof response.body?.getReader !== 'function') {
+            const size = Number(response.headers.get('content-length'));
+            const encoding = response.headers.get('content-encoding');
+            if (!Number.isSafeInteger(size) || size <= 0 || size > maxBytes || (encoding && encoding !== 'identity')) return '';
             const buffer = await response.arrayBuffer();
             const bytes = new Uint8Array(buffer);
-            if (isGzipUrl && bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b && typeof DecompressionStream !== 'undefined') {
+            if (bytes.byteLength > maxBytes) return '';
+            if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+                if (typeof DecompressionStream === 'undefined') return '';
                 try {
                     const reader = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
                     const decoder = new TextDecoder('utf-8');
@@ -465,7 +495,6 @@ export class EpgManager {
                     return '';
                 }
             }
-            if (bytes.byteLength > maxBytes) return '';
             return new TextDecoder('utf-8').decode(bytes);
         }
 
@@ -475,14 +504,26 @@ export class EpgManager {
             const firstRead = await reader.read();
             if (firstRead.done || !firstRead.value) return '';
             firstChunk = firstRead.value;
+            while (firstChunk.byteLength < 2) {
+                const next = await reader.read();
+                if (next.done) break;
+                const combined = new Uint8Array(firstChunk.byteLength + next.value.byteLength);
+                combined.set(firstChunk);
+                combined.set(next.value, firstChunk.byteLength);
+                firstChunk = combined;
+            }
         } catch (_) {
             return '';
         }
 
-        const hasGzipMagic = isGzipUrl && firstChunk.length >= 2 && firstChunk[0] === 0x1f && firstChunk[1] === 0x8b;
+        const hasGzipMagic = firstChunk.length >= 2 && firstChunk[0] === 0x1f && firstChunk[1] === 0x8b;
         let streamToRead = null;
 
-        if (hasGzipMagic && typeof DecompressionStream !== 'undefined') {
+        if (hasGzipMagic) {
+            if (typeof DecompressionStream === 'undefined') {
+                await reader.cancel().catch(() => {});
+                return '';
+            }
             let pumpedFirst = false;
             const rawStream = new ReadableStream({
                 async pull(controller) {
@@ -692,24 +733,6 @@ export class EpgManager {
     }
 
     /**
-     * Fetches a URL with a bounded timeout so Live TV never hangs on EPG network calls.
-     *
-     * @param {string} url - URL to fetch.
-     * @returns {Promise<Response>}
-     */
-    static fetchWithTimeout(url) {
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), this.FETCH_TIMEOUT_MS);
-
-        const promise = fetch(url, { signal: controller.signal });
-        const cleanUp = () => clearTimeout(timeout);
-        return promise.then(
-            val => { cleanUp(); return val; },
-            err => { cleanUp(); throw err; }
-        );
-    }
-
-    /**
      * Builds matching IDs because iptv-org guides may reference channel or channel@feed ids.
      *
      * @param {string} tvgId - Normalized requested tvg-id.
@@ -755,7 +778,7 @@ export class EpgManager {
      * @returns {string}
      */
     static normalizeTvgId(tvgId) {
-        return (tvgId || '').trim().toLowerCase();
+        return typeof tvgId === 'string' ? tvgId.trim().toLowerCase() : '';
     }
 
     /**

@@ -992,18 +992,14 @@ class SettingsManager {
             let count = 0;
             releasesList.forEach((rel) => {
                 const targetExt = isWindows ? '.exe' : '.apk';
-                const targetAsset = rel.assets && rel.assets.find(asset => asset.name && asset.name.toLowerCase().endsWith(targetExt));
-                const fallbackAsset = !targetAsset && rel.assets
-                    ? rel.assets.find(asset => asset.name && (asset.name.toLowerCase().endsWith('.apk') || asset.name.toLowerCase().endsWith('.exe')))
-                    : null;
-                const downloadUrl = targetAsset
-                    ? targetAsset.browser_download_url
-                    : (fallbackAsset ? fallbackAsset.browser_download_url : (rel.html_url || null));
-                if (!downloadUrl && !rel.tag_name) return;
+                const targetAsset = Array.isArray(rel?.assets) && rel.assets.find(asset =>
+                    asset?.name?.toLowerCase().endsWith(targetExt) && UrlSecurityPolicy.isAllowedReleaseUrl(asset.browser_download_url));
+                if (!targetAsset || !rel.tag_name) return;
+                const downloadUrl = targetAsset.browser_download_url;
 
                 count++;
                 const date = rel.published_at ? new Date(rel.published_at).toLocaleDateString() : '';
-                const isInstalled = currentVersion && currentVersion.includes(rel.tag_name);
+                const isInstalled = currentVersion && currentVersion.replace(/^v/i, '') === rel.tag_name.replace(/^v/i, '');
 
                 const relCard = document.createElement('button');
                 relCard.type = 'button';
@@ -1060,7 +1056,7 @@ class SettingsManager {
             return count;
         };
 
-        // Check if we have cached releases in localStorage or default fallback list
+        // Show only previously fetched GitHub releases while the live request is pending.
         let cachedReleases = null;
         try {
             const rawCached = localStorage.getItem('ivids_cached_github_releases');
@@ -1069,17 +1065,6 @@ class SettingsManager {
             }
         } catch (e) {
             console.warn('Settings: Failed to read cached releases', e);
-        }
-
-        // Provide fallback releases if cache is empty so list is never blank even offline or rate-limited
-        if (!cachedReleases || !cachedReleases.length) {
-            cachedReleases = [
-                { tag_name: 'v1.0.4', name: 'v1.0.4 Release', published_at: '2026-10-31T20:00:00Z', assets: [{ name: 'IVIDS.apk', browser_download_url: 'https://github.com/kenjikellens/IVIDS/releases/download/v1.0.4/IVIDS.apk' }] },
-                { tag_name: 'v1.0.3', name: 'v1.0.3 Release', published_at: '2026-10-30T18:00:00Z', assets: [{ name: 'IVIDS.apk', browser_download_url: 'https://github.com/kenjikellens/IVIDS/releases/download/v1.0.3/IVIDS.apk' }] },
-                { tag_name: 'v1.0.2', name: 'v1.0.2 Release', published_at: '2026-10-29T14:00:00Z', assets: [{ name: 'IVIDS.apk', browser_download_url: 'https://github.com/kenjikellens/IVIDS/releases/download/v1.0.2/IVIDS.apk' }] },
-                { tag_name: 'v1.0.1', name: 'v1.0.1 Release', published_at: '2026-10-28T12:00:00Z', assets: [{ name: 'IVIDS.apk', browser_download_url: 'https://github.com/kenjikellens/IVIDS/releases/download/v1.0.1/IVIDS.apk' }] },
-                { tag_name: 'v1.0.0', name: 'v1.0.0 Initial Release', published_at: '2026-10-25T10:00:00Z', assets: [{ name: 'IVIDS.apk', browser_download_url: 'https://github.com/kenjikellens/IVIDS/releases/download/v1.0.0/IVIDS.apk' }] }
-            ];
         }
 
         // Get current installed version
@@ -1091,7 +1076,7 @@ class SettingsManager {
         }
 
         // Render cached releases immediately
-        if (cachedReleases && cachedReleases.length > 0) {
+        if (Array.isArray(cachedReleases) && cachedReleases.length > 0) {
             renderReleases(cachedReleases, currentInstalledVersion);
         }
 
@@ -1118,7 +1103,11 @@ class SettingsManager {
                 } catch (e) {
                     console.warn('Settings: Could not cache releases', e);
                 }
-                renderReleases(releases, currentInstalledVersion);
+                if (!renderReleases(releases, currentInstalledVersion)) {
+                    throw new Error('No compatible release assets');
+                }
+            } else {
+                throw new Error('No releases available');
             }
         } catch (err) {
             console.error('Settings: Failed to load fresh releases from GitHub', err);

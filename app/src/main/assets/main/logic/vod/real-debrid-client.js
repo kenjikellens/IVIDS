@@ -4,7 +4,8 @@
  * Handles Real-Debrid credential detection (Settings token or PC local .env backup)
  * and resolves direct links or cached torrent hashes into playable HTTPS media URLs.
  */
-import { isLocalhost as isLocalhostEnv, proxyUrl } from '../../gui/js/utils/proxy.js';
+import { isLocalhost as isLocalhostEnv } from '../../gui/js/utils/proxy.js';
+import { fetchVodJson } from './vod-request.js';
 
 export class RealDebridClient {
     /**
@@ -23,14 +24,13 @@ export class RealDebridClient {
      *
      * @returns {Promise<{envConfigured: boolean, hasPremium: boolean}>} Debrid credential status.
      */
-    async getStatus() {
+    async getStatus(signal) {
         if (this._envStatusCache !== null) return this._envStatusCache;
         if (isLocalhostEnv()) {
             try {
                 const headers = this.userApiKey ? { 'X-RD-Token': this.userApiKey } : {};
-                const res = await fetch('/api/debrid/status', { headers });
-                if (res.ok) {
-                    const data = await res.json();
+                const data = await fetchVodJson('/api/debrid/status', { headers }, signal);
+                if (data) {
                     this._envStatusCache = {
                         envConfigured: Boolean(data?.envConfigured),
                         hasPremium: Boolean(data?.hasPremium)
@@ -40,8 +40,7 @@ export class RealDebridClient {
             } catch {
                 // Fall through to unconfigured status
             }
-            this._envStatusCache = { envConfigured: false, hasPremium: false };
-            return this._envStatusCache;
+            return { envConfigured: false, hasPremium: false };
         }
 
         if (!this.userApiKey) {
@@ -50,11 +49,10 @@ export class RealDebridClient {
         }
 
         try {
-            const res = await fetch('https://api.real-debrid.com/rest/1.0/user', {
+            const data = await fetchVodJson('https://api.real-debrid.com/rest/1.0/user', {
                 headers: { Authorization: `Bearer ${this.userApiKey}` }
-            });
-            if (res.ok) {
-                const data = await res.json();
+            }, signal);
+            if (data) {
                 const isPrem = Boolean(data?.type === 'premium' || Number(data?.premium || 0) > 0);
                 this._envStatusCache = { envConfigured: false, hasPremium: isPrem };
                 return this._envStatusCache;
@@ -62,8 +60,7 @@ export class RealDebridClient {
         } catch {
             // Network/API check failed cleanly
         }
-        this._envStatusCache = { envConfigured: false, hasPremium: false };
-        return this._envStatusCache;
+        return { envConfigured: false, hasPremium: false };
     }
 
     /**
@@ -71,8 +68,8 @@ export class RealDebridClient {
      *
      * @returns {Promise<boolean>} True if /api/debrid/status confirms a local backup token exists.
      */
-    async isEnvBackupAvailable() {
-        const status = await this.getStatus();
+    async isEnvBackupAvailable(signal) {
+        const status = await this.getStatus(signal);
         return status.envConfigured;
     }
 
@@ -81,8 +78,8 @@ export class RealDebridClient {
      *
      * @returns {Promise<boolean>} True when the token has active Premium days remaining.
      */
-    async isPremiumActive() {
-        const status = await this.getStatus();
+    async isPremiumActive(signal) {
+        const status = await this.getStatus(signal);
         return status.hasPremium;
     }
 
@@ -91,9 +88,9 @@ export class RealDebridClient {
      *
      * @returns {Promise<boolean>} True when Debrid API requests can be authenticated.
      */
-    async hasCredentials() {
+    async hasCredentials(signal) {
         if (this.userApiKey) return true;
-        return this.isEnvBackupAvailable();
+        return this.isEnvBackupAvailable(signal);
     }
 
     /**
@@ -103,21 +100,21 @@ export class RealDebridClient {
      * @param {Object} stream - Normalized Stremio stream descriptor.
      * @returns {Promise<string|null>} Direct or proxied HTTPS stream URL, or null on failure.
      */
-    async resolveStreamUrl(stream) {
-        if (!stream) return null;
+    async resolveStreamUrl(stream, signal) {
+        if (!stream || signal?.aborted) return null;
 
         if (stream.url && /^https?:\/\//i.test(stream.url)) {
             return stream.url;
         }
 
         if (!stream.infoHash) return null;
-        if (!(await this.hasCredentials())) return null;
+        if (!(await this.hasCredentials(signal)) || signal?.aborted) return null;
 
         if (isLocalhostEnv()) {
-            return this._resolveMagnetViaLocalServer(stream.infoHash, stream.fileIdx);
+            return this._resolveMagnetViaLocalServer(stream.infoHash, stream.fileIdx, signal);
         }
 
-        return this._resolveMagnetDirectly(stream.infoHash, stream.fileIdx);
+        return this._resolveMagnetDirectly(stream.infoHash, stream.fileIdx, signal);
     }
 
     /**
@@ -127,9 +124,9 @@ export class RealDebridClient {
      * @param {number|undefined} fileIdx - Preferred file index within torrent.
      * @returns {Promise<string|null>} Resolved direct stream URL or null.
      */
-    async _resolveMagnetViaLocalServer(infoHash, fileIdx) {
+    async _resolveMagnetViaLocalServer(infoHash, fileIdx, signal) {
         try {
-            const res = await fetch('/api/debrid/resolve', {
+            const data = await fetchVodJson('/api/debrid/resolve', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -138,12 +135,9 @@ export class RealDebridClient {
                     fileIdx,
                     token: this.userApiKey
                 })
-            });
-            if (!res.ok) return null;
-            const data = await res.json();
+            }, signal);
             return (data && data.status === 'success' && data.url) ? data.url : null;
-        } catch (err) {
-            console.warn('[RealDebridClient] Local bridge magnet resolution failed:', err);
+        } catch {
             return null;
         }
     }
@@ -155,21 +149,18 @@ export class RealDebridClient {
      * @param {number|undefined} fileIdx - Preferred file index within torrent.
      * @returns {Promise<string|null>} Resolved direct HTTPS media URL or null.
      */
-    async _resolveMagnetDirectly(infoHash, fileIdx) {
+    async _resolveMagnetDirectly(infoHash, fileIdx, signal) {
         if (!this.userApiKey) return null;
         const base = 'https://api.real-debrid.com/rest/1.0';
         const authHeaders = { Authorization: `Bearer ${this.userApiKey}` };
 
         try {
             const addBody = new URLSearchParams({ magnet: `magnet:?xt=urn:btih:${infoHash}` });
-            const addRes = await fetch(`${base}/torrents/addMagnet`, { method: 'POST', headers: authHeaders, body: addBody });
-            if (!addRes.ok) return null;
-            const added = await addRes.json();
+            const added = await fetchVodJson(`${base}/torrents/addMagnet`, { method: 'POST', headers: authHeaders, body: addBody }, signal);
             if (!added?.id) return null;
 
-            const infoRes = await fetch(`${base}/torrents/info/${added.id}`, { headers: authHeaders });
-            if (!infoRes.ok) return null;
-            const info = await infoRes.json();
+            const info = await fetchVodJson(`${base}/torrents/info/${added.id}`, { headers: authHeaders }, signal);
+            if (!info) return null;
             const files = Array.isArray(info?.files) ? info.files : [];
 
             let selectedId = null;
@@ -184,28 +175,24 @@ export class RealDebridClient {
             }
             if (!selectedId) return null;
 
-            await fetch(`${base}/torrents/selectFiles/${added.id}`, {
+            const selected = await fetchVodJson(`${base}/torrents/selectFiles/${added.id}`, {
                 method: 'POST',
                 headers: authHeaders,
                 body: new URLSearchParams({ files: String(selectedId) })
-            });
+            }, signal);
+            if (!selected) return null;
 
-            const afterRes = await fetch(`${base}/torrents/info/${added.id}`, { headers: authHeaders });
-            if (!afterRes.ok) return null;
-            const afterInfo = await afterRes.json();
+            const afterInfo = await fetchVodJson(`${base}/torrents/info/${added.id}`, { headers: authHeaders }, signal);
             const firstLink = Array.isArray(afterInfo?.links) ? afterInfo.links[0] : null;
             if (!firstLink) return null;
 
-            const unrestrictRes = await fetch(`${base}/unrestrict/link`, {
+            const unrestricted = await fetchVodJson(`${base}/unrestrict/link`, {
                 method: 'POST',
                 headers: authHeaders,
                 body: new URLSearchParams({ link: firstLink })
-            });
-            if (!unrestrictRes.ok) return null;
-            const unrestricted = await unrestrictRes.json();
+            }, signal);
             return unrestricted?.download || null;
-        } catch (err) {
-            console.warn('[RealDebridClient] Direct API magnet resolution failed:', err);
+        } catch {
             return null;
         }
     }

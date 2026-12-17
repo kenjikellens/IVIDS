@@ -313,11 +313,7 @@
 /* Let vertical drags scroll through the catalog while horizontal swipes change the title. */
 .app-shell .hero { --feature-height: clamp(232px, calc(36vh / var(--ui-scale)), 344px); --hero-inset: 20px; touch-action: pan-y pinch-zoom; }
 /* Mobile navigation uses swipes. Keep the title, year, score and Play action. */
-.app-shell .hero-desc, .app-shell .btn-group--carousel, .app-shell .hero .text-meta [data-type] { display: none; }
-/* Remove the leading separator even when the year is missing. */
-.app-shell .hero .text-meta [data-type] + span::before { content: none; }
-/* A title without a year or rating needs no metadata gap. */
-.app-shell .hero .text-meta:not(:has(> span + span)) { display: none; }
+.app-shell .hero-desc, .app-shell .btn-group--carousel { display: none; }
 /* Size mobile headlines independently of TV typography. */
 .app-shell .title-hero { font-size: clamp(22px, 5.8vw, 28px); line-height: 1.15; margin: 0 auto 12px; max-width: 96%; text-align: center; }
 
@@ -356,8 +352,6 @@
 
 /* Preserve the shared row height calculation with compact handset padding. */
 .app-shell .media-rail, .app-shell .row-posters { align-items: flex-start; gap: 10px; padding: 6px var(--app-content-padding-x) 16px; }
-/* Show the start of the next history item on a narrow phone. */
-.app-shell .row--compact { --poster-width: min(66vw, 244px, 100%); --poster-height: 64px; }
 
 /* Search page container padding below sticky MobileTopHeader. */
 .app-shell .search-main { box-sizing: border-box; height: 100%; padding: 12px 4% 0; }
@@ -1237,8 +1231,6 @@
 
 /* Borderless 14px GlassSurface portrait poster cards without desktop rings or TV elevation shadows. */
 .app-shell .card--poster, .app-shell .poster-wrapper { aspect-ratio: 2 / 3; background: var(--mobile-surface-card); border: 0; border-radius: var(--mobile-radius-lg); box-shadow: none; height: auto; overflow: hidden; transition: transform 120ms ease, opacity 120ms ease; }
-/* History cards have a fixed-height thumbnail and adjacent text instead of one large poster. */
-.app-shell .card--inline { --art-width: calc(var(--poster-height) * 2 / 3); aspect-ratio: auto; height: var(--poster-height); }
 /* Disables TV hover and focus scale zoom on touch-first mobile poster cards. */
 .app-shell .card--poster:hover, .app-shell .card--poster:focus, .app-shell .card--poster.focused,
 .app-shell .poster-wrapper:hover, .app-shell .poster-wrapper:focus, .app-shell .poster-wrapper.focused { transform: none; }
@@ -1480,6 +1472,14 @@ html, body, .app-shell { background-color: var(--mobile-surface); }
 .app-shell .settings-container .current-value-display,
 .modal .settings-container .current-value-display,
 .modal.modal--grouped-list .current-value-display { align-items: center; background: transparent; border: 0; color: var(--mobile-muted); display: inline-flex; font-size: var(--text-ui); font-weight: 400; height: 24px; line-height: 1; margin-right: 4px; padding: 0; }
+/* Preserve the touch list's divider style and fit longer current values into the available space. */
+.modal.modal--option-list .setting-item.is-active { background: rgba(var(--primary-rgb), 0.08); outline: none; }
+/* Selected text matches the trailing tick on touch option rows. */
+.modal.modal--option-list .setting-item.is-active .setting-label { color: var(--primary-color); font-weight: 600; }
+/* Show native keyboard focus independently of the selected state. */
+.modal.modal--option-list .setting-item:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+/* Keep a single-line summary without cropping the category label. */
+.modal.modal--option-list .setting-control .current-value-display { display: block; height: auto; line-height: 1.3; }
 /* Compact 16px color swatch circle inside Settings theme row value display. */
 .app-shell .settings-container .color-preview-circle { border-radius: 50%; display: inline-block; height: 16px; margin-right: 4px; width: 16px; }
 /* Borderless narrow disclosure chevron holder on mobile settings rows. */

@@ -10,6 +10,7 @@ import { Api, DEFAULT_PLAYBACK_SOURCE_ORDER } from '../api.js';
 import { RealDebridClient } from './real-debrid-client.js';
 import { StremioDebridProvider } from './stremio-debrid-provider.js';
 import { HttpStreamProvider } from './http-stream-provider.js';
+import { PlaybackDiagnostics } from './playback-diagnostics.js';
 
 export class VodStreamResolver {
     /**
@@ -37,14 +38,15 @@ export class VodStreamResolver {
      * Resolves IMDb ID metadata for a TMDb movie or TV episode.
      *
      * @param {Object} params - Route parameters ({ id, type, season, episode, imdbId }).
+     * @param {Promise<Object|null>} [details] - Metadata request already started by the player.
      * @returns {Promise<Object>} Media descriptor with tmdbId, imdbId, type, season, episode.
      */
-    async resolveMediaMetadata(params) {
+    async resolveMediaMetadata(params, details = null) {
         let imdbId = params.imdbId || '';
         if (!imdbId && params.id && (params.type === 'movie' || params.type === 'tv')) {
             try {
-                const details = await Api.getDetails(params.id, params.type);
-                imdbId = details?.imdb_id || details?.external_ids?.imdb_id || '';
+                const item = await (details || Api.getDetails(params.id, params.type));
+                imdbId = item?.imdb_id || item?.external_ids?.imdb_id || '';
             } catch {
                 imdbId = '';
             }
@@ -73,9 +75,11 @@ export class VodStreamResolver {
      *
      * @param {string} tierId - Source tier identifier.
      * @param {Object} mediaMeta - Media metadata with IMDb ID.
+     * @param {AbortSignal} [signal] - Cancels further work once the player is closed.
      * @returns {Promise<Object|null>} Resolved tier object, or null when unavailable.
      */
-    async resolveTier(tierId, mediaMeta) {
+    async resolveTier(tierId, mediaMeta, signal) {
+        if (signal?.aborted) return null;
         if (tierId === 'embed_servers') {
             const servers = Api.SERVERS;
             if (!Array.isArray(servers) || servers.length === 0) return null;
@@ -87,8 +91,10 @@ export class VodStreamResolver {
                 this.lastError = 'Missing HTTP addon URL or IMDb ID';
                 return null;
             }
-            const streams = await this.httpProvider.fetchStreams(mediaMeta);
-            if (!streams || streams.length === 0) {
+            const streams = await this.httpProvider.fetchStreams(mediaMeta, signal);
+            if (signal?.aborted) return null;
+            const selectedStreamIndex = streams?.findIndex(stream => !PlaybackDiagnostics.getCooldown(stream.url)) ?? -1;
+            if (selectedStreamIndex < 0) {
                 this.lastError = this.httpProvider.lastError || 'No free HTTP streams found';
                 return null;
             }
@@ -96,8 +102,8 @@ export class VodStreamResolver {
             return {
                 tierId: 'direct_http',
                 kind: 'native',
-                url: streams[0].url,
-                selectedStreamIndex: 0,
+                url: streams[selectedStreamIndex].url,
+                selectedStreamIndex,
                 streams
             };
         }
@@ -107,24 +113,31 @@ export class VodStreamResolver {
                 this.lastError = 'Missing IMDb ID or Real-Debrid addon config';
                 return null;
             }
-            if (!(await this.rdClient.hasCredentials())) {
+            const hasCredentials = await this.rdClient.hasCredentials(signal);
+            if (signal?.aborted) return null;
+            if (!hasCredentials) {
                 this.lastError = 'No Real-Debrid API key configured';
                 return null;
             }
-            if (!(await this.rdClient.isPremiumActive())) {
+            const isPremium = await this.rdClient.isPremiumActive(signal);
+            if (signal?.aborted) return null;
+            if (!isPremium) {
                 this.lastError = 'Real-Debrid: No active Premium subscription (free account)';
                 return null;
             }
 
-            const streams = await this.primaryProvider.fetchStreams(mediaMeta);
+            const streams = await this.primaryProvider.fetchStreams(mediaMeta, signal);
+            if (signal?.aborted) return null;
             if (!streams || streams.length === 0) {
                 this.lastError = this.primaryProvider.lastError || 'No playable Real-Debrid streams found';
                 return null;
             }
 
             for (let i = 0; i < Math.min(streams.length, 4); i++) {
-                const directUrl = await this.rdClient.resolveStreamUrl(streams[i]);
-                if (directUrl) {
+                if (PlaybackDiagnostics.getCooldown(streams[i].url)) continue;
+                const directUrl = await this.rdClient.resolveStreamUrl(streams[i], signal);
+                if (signal?.aborted) return null;
+                if (directUrl && !PlaybackDiagnostics.getCooldown(directUrl)) {
                     this.lastError = '';
                     return {
                         tierId: 'debrid_primary',
@@ -149,30 +162,38 @@ export class VodStreamResolver {
      * @param {string} [tierId] - Tier identifier ('debrid_primary' | 'direct_http').
      * @returns {Promise<string|null>} Resolved stream URL or null.
      */
-    async resolveCandidateUrl(stream, tierId = '') {
-        if (!stream) return null;
+    async resolveCandidateUrl(stream, tierId = '', signal) {
+        if (!stream || signal?.aborted) return null;
         if (tierId === 'direct_http' || stream.providerId === 'direct_http') {
             return stream.url || null;
         }
-        return this.rdClient.resolveStreamUrl(stream);
+        return this.rdClient.resolveStreamUrl(stream, signal);
     }
 
     /**
      * Evaluates all tiers in user-configured priority order until a playable source succeeds.
      *
      * @param {Object} params - Route parameters from player.js.
-     * @param {Function} [onTierAttempt] - Optional callback notified with each tierId before resolution.
-     * @returns {Promise<Object>} Resolved playback plan.
+     * @param {Object} [options] - Shared metadata request, route lifetime, and source progress callback.
+     * @returns {Promise<Object|null>} Resolved playback plan, or null when the player was closed.
      */
-    async resolveInitialPlayback(params, onTierAttempt = null) {
-        const mediaMeta = await this.resolveMediaMetadata(params);
+    async resolveInitialPlayback(params, { details, signal, onTierAttempt } = {}) {
+        if (signal?.aborted) return null;
+        const mediaMeta = await this.resolveMediaMetadata(params, details);
+        if (signal?.aborted) return null;
         const order = this.getSourceOrder();
 
         for (const tierId of order) {
             if (typeof onTierAttempt === 'function') {
                 onTierAttempt(tierId);
             }
-            const result = await this.resolveTier(tierId, mediaMeta);
+            let result;
+            try {
+                result = await this.resolveTier(tierId, mediaMeta, signal);
+            } catch {
+                this.lastError = 'Playback source lookup failed';
+            }
+            if (signal?.aborted) return null;
             if (result) {
                 return { mediaMeta, order, active: result };
             }

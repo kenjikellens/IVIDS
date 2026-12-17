@@ -6,6 +6,7 @@
  */
 
 import { Channel } from '../core/channel.js';
+import { fetchLiveResponse } from '../fetch-response.js';
 
 export class BaseStreamProvider {
     /**
@@ -51,25 +52,13 @@ export class BaseStreamProvider {
     }
 
     /**
-     * Performs a fetch request guarded by an AbortController timeout.
+     * Fetches provider data within one deadline for the request and its response body.
      * 
      * @param {string} url - Target URL.
-     * @param {Object} [fetchOptions] - Fetch configuration.
-     * @returns {Promise<Response>} Network response.
+     * @param {Function} read - Consumes the successful response body.
+     * @returns {Promise<*>} Parsed response body.
      */
-    async fetchWithTimeout(url, fetchOptions = {}) {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => {
-            controller.abort(new Error(`Request timed out after ${this.timeoutMs}ms`));
-        }, this.timeoutMs);
-        try {
-            const response = await fetch(url, {
-                ...fetchOptions,
-                signal: controller.signal
-            });
-            return response;
-        } finally {
-            clearTimeout(timeoutId);
-        }
+    fetchWithTimeout(url, read) {
+        return fetchLiveResponse(url, read, this.timeoutMs);
     }
 }

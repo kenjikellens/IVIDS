@@ -6,6 +6,7 @@
  * player can stream movies and series without requiring a Real-Debrid subscription.
  */
 import { isLocalhost, proxyUrl } from '../../gui/js/utils/proxy.js';
+import { fetchVodJson } from './vod-request.js';
 
 export class HttpStreamProvider {
     /**
@@ -27,9 +28,10 @@ export class HttpStreamProvider {
      * Fetches candidate direct HTTP streams for a movie or episode without any Debrid key.
      *
      * @param {Object} mediaMeta - Media metadata ({ imdbId, type, season, episode }).
+     * @param {AbortSignal} [signal] - Lifetime of the requesting playback route.
      * @returns {Promise<Array<Object>>} Ranked stream descriptors.
      */
-    async fetchStreams(mediaMeta) {
+    async fetchStreams(mediaMeta, signal) {
         this.lastError = '';
         if (!this.addonBaseUrl || !mediaMeta?.imdbId) {
             this.lastError = 'Missing HTTP addon URL or IMDb ID';
@@ -45,24 +47,21 @@ export class HttpStreamProvider {
         try {
             if (isLocalhost()) {
                 const apiUrl = `/api/debrid/streams?addonBase=${encodeURIComponent(this.addonBaseUrl)}&type=${encodeURIComponent(stremioType)}&id=${encodeURIComponent(streamId)}&noToken=1`;
-                const res = await fetch(apiUrl);
-                if (res.ok) {
-                    const data = await res.json();
+                const data = await fetchVodJson(apiUrl, {}, signal);
+                if (data) {
                     if (data?.error) this.lastError = data.error;
                     rawStreams = Array.isArray(data?.streams) ? data.streams : [];
                 }
             } else {
                 const cleanBase = this.addonBaseUrl.replace(/\/manifest\.json$/i, '').replace(/\/+$/, '');
                 const endpoint = `${cleanBase}/stream/${encodeURIComponent(stremioType)}/${encodeURIComponent(streamId)}.json`;
-                const res = await fetch(proxyUrl(endpoint));
-                if (res.ok) {
-                    const data = await res.json();
+                const data = await fetchVodJson(proxyUrl(endpoint), {}, signal);
+                if (data) {
                     rawStreams = Array.isArray(data?.streams) ? data.streams : [];
                 }
             }
-        } catch (err) {
-            this.lastError = err?.message || 'HTTP stream lookup failed';
-            console.warn('[HttpStreamProvider] Failed to fetch HTTP streams:', err);
+        } catch {
+            this.lastError = 'HTTP stream lookup failed';
             return [];
         }
 

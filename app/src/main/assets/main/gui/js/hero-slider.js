@@ -239,14 +239,10 @@ export class HeroSlider {
         if (this.interval) this.startAutoPlay();
     }
 
-    /** Show localized type, valid year and score directly from the catalog response. */
-    updateMetadata(item, type) {
+    /** Show the year and localized score when available in the catalog response. */
+    updateMetadata(item) {
         if (!this.metaEl) return;
-        const kind = document.createElement('span');
-        kind.dataset.type = type;
-        kind.dataset.i18n = type === 'tv' ? 'nav.series' : 'nav.movies';
-        kind.textContent = window.i18n.t(kind.dataset.i18n);
-        this.metaEl.replaceChildren(kind);
+        this.metaEl.replaceChildren();
 
         const year = (item.release_date || item.first_air_date || '').slice(0, 4);
         if (/^\d{4}$/.test(year)) {
@@ -316,7 +312,7 @@ export class HeroSlider {
             this._fadeTimer = null;
             if (this.isDestroyed) return;
             const type = item.media_type || (item.name ? 'tv' : 'movie');
-            this.updateMetadata(item, type);
+            this.updateMetadata(item);
             if (this.titleEl) this.titleEl.textContent = item.title || item.name || window.i18n.t('details.unknownTitle');
             if (this.descEl) {
                 const description = (item.overview || '').trim();

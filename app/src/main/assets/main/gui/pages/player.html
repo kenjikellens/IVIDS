@@ -11,7 +11,7 @@
                     <img src="images/back.svg" alt="" class="btn__icon">
                 </button>
                 <div class="vod-title" id="player-title"></div>
-                <button class="btn btn--secondary btn--circle-md focusable tv-settings-btn universal-onclick" id="player-settings" type="button" aria-label="Settings">
+                <button class="btn btn--secondary btn--circle-md focusable tv-settings-btn universal-onclick" id="player-settings" type="button" aria-label="Settings" aria-haspopup="dialog" aria-controls="player-settings-panel" aria-expanded="false">
                     <img src="images/settings.svg" alt="" class="btn__icon">
                 </button>
             </div>
@@ -49,12 +49,12 @@
         </div>
 
         <!-- Stream Options Popup Modal matching Settings styling on Desktop & Mobile -->
-        <div id="player-settings-panel" class="modal">
+        <div id="player-settings-panel" class="modal modal--option-list">
             <div class="modal__dialog modal__dialog--md">
                 <button id="player-settings-back" type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
                     <img src="images/back.svg" class="btn__icon" alt="Back">
                 </button>
-                <h2 id="player-settings-title" class="modal__title" data-i18n="livetv.streamOptions">Stream Options</h2>
+                <h2 id="player-settings-title" class="modal__title modal__title--truncate" data-i18n="livetv.streamOptions">Stream Options</h2>
                 <div class="modal__body modal__body--scroll">
                     <div id="player-settings-options" class="settings-container"></div>
                 </div>

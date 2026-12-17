@@ -4,6 +4,7 @@ import http.server
 import io
 import ipaddress
 import json
+import math
 import mimetypes
 import os
 import re
@@ -17,6 +18,7 @@ import urllib.parse
 import urllib.request
 import webbrowser
 import zlib
+from email.utils import parsedate_to_datetime
 from http.server import ThreadingHTTPServer
 
 # Unverified SSL context used strictly for third-party IPTV video stream CDNs with broken certs
@@ -340,7 +342,7 @@ class BrokenChannelsStore:
                 broken_list.append(url)
                 with open(self._file_path, 'w', encoding='utf-8') as f:
                     json.dump(broken_list, f, indent=2)
-                sys.stderr.write(f"[IVIDS] Added broken channel: {url[:80]}...\n")
+                sys.stderr.write('[IVIDS] Added broken channel to the local catalogue\n')
             return len(broken_list), False
 
 
@@ -428,16 +430,17 @@ DEBRID_SERVICE = DebridService(ENV_CACHE, URL_GUARD)
 
 class StreamProxyService:
     """
-    Reverse stream proxy helper managing dead-host TTL caching and upstream header profile fallback.
-    Guarded by a threading.Lock so concurrent video threads safely share dead-host state.
+    Tracks unreachable and rate-limited upstream hosts across concurrent proxy requests.
     """
 
     CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
     VLC_UA = 'VLC/3.0.20 LibVLC/3.0.20'
+    DEFAULT_RETRY_SECONDS = 60
 
     def __init__(self, url_guard):
         self._url_guard = url_guard
         self._dead_hosts = {}
+        self._rate_limited_hosts = {}
         self._lock = threading.Lock()
 
     def is_dead_host(self, host):
@@ -462,6 +465,40 @@ class StreamProxyService:
             if len(self._dead_hosts) > 512:
                 self._dead_hosts.clear()
             self._dead_hosts[host] = time.time()
+
+    @classmethod
+    def retry_seconds(cls, retry_after):
+        """Interpret Retry-After seconds or an HTTP date, with a default when unavailable."""
+        if not isinstance(retry_after, str) or not retry_after.strip():
+            return cls.DEFAULT_RETRY_SECONDS
+        value = retry_after.strip()
+        try:
+            if re.fullmatch(r'\d{1,10}', value):
+                seconds = int(value)
+            else:
+                seconds = math.ceil(parsedate_to_datetime(value).timestamp() - time.time())
+            return max(1, seconds) if seconds >= 0 else cls.DEFAULT_RETRY_SECONDS
+        except (ValueError, TypeError, OverflowError):
+            return cls.DEFAULT_RETRY_SECONDS
+
+    def remaining_retry_seconds(self, host):
+        """Return the active cooldown and remove expired entries."""
+        now = time.monotonic()
+        with self._lock:
+            expired = [key for key, until in self._rate_limited_hosts.items() if until <= now]
+            for key in expired:
+                del self._rate_limited_hosts[key]
+            return max(0, math.ceil(self._rate_limited_hosts.get(host, now) - now))
+
+    def mark_rate_limited(self, host, retry_after):
+        """Pause requests to a limited host without shortening an existing restriction."""
+        seconds = self.retry_seconds(retry_after)
+        now = time.monotonic()
+        with self._lock:
+            until = max(self._rate_limited_hosts.get(host, now), now + seconds)
+            if host:
+                self._rate_limited_hosts[host] = until
+            return math.ceil(until - now)
 
 
 STREAM_PROXY = StreamProxyService(URL_GUARD)
@@ -692,7 +729,7 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                             extracted_stream = json_matches[0]
                             break
                 except Exception as ex:
-                    sys.stderr.write(f"[IVIDS] Resolver warning for {target_url}: {str(ex)}\n")
+                    sys.stderr.write(f'[IVIDS] Resolver request failed upstream_host={urllib.parse.urlsplit(target_url).hostname!r} error={type(ex).__name__}\n')
                     continue
 
             if extracted_stream:
@@ -748,7 +785,7 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 return
             self._send_json_response(json.dumps({'streams': streams}).encode('utf-8'), 200)
         except Exception as e:
-            sys.stderr.write(f"[IVIDS] Debrid stream lookup error: {str(e)}\n")
+            sys.stderr.write(f'[IVIDS] Debrid stream lookup failed error={type(e).__name__}\n')
             self._send_json_response(json.dumps({'streams': [], 'error': 'Addon stream lookup failed'}).encode('utf-8'), 200)
 
     def _handle_debrid_resolve(self):
@@ -828,7 +865,7 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
             self._send_json_response(json.dumps({'status': 'error', 'message': 'Unsupported action'}).encode('utf-8'), 400)
         except Exception as e:
-            sys.stderr.write(f"[IVIDS] Debrid resolve error: {str(e)}\n")
+            sys.stderr.write(f'[IVIDS] Debrid resolution failed error={type(e).__name__}\n')
             self._send_json_response(json.dumps({'status': 'error', 'message': 'Debrid resolution failed'}).encode('utf-8'), 200)
 
     def _send_json_response(self, body, status_code=200):
@@ -984,6 +1021,11 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             return
         if url_status != 'ok':
             self.send_error(403, 'Forbidden target URL')
+            return
+
+        retry_seconds = STREAM_PROXY.remaining_retry_seconds(target_host)
+        if retry_seconds:
+            self._send_proxy_rate_limited(retry_seconds)
             return
 
         try:
@@ -1183,29 +1225,50 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
         except urllib.error.HTTPError as e:
             try:
-                self.send_error(e.code, f'Upstream error: {e.reason}')
-            except Exception as se:
+                if e.code == 429:
+                    retry_after = e.headers.get('Retry-After') if e.headers else None
+                    retry_seconds = STREAM_PROXY.mark_rate_limited(target_host, retry_after)
+                    self._send_proxy_rate_limited(retry_seconds)
+                else:
+                    self.send_error(e.code, 'Upstream HTTP error')
+            except OSError:
                 pass
         except (TimeoutError, urllib.error.URLError) as e:
             reason_str = str(getattr(e, 'reason', e)).lower()
             if target_host and ('getaddrinfo' in reason_str or '11001' in reason_str):
                 STREAM_PROXY.mark_dead_host(target_host)
             try:
-                self.send_error(504 if 'timed out' in reason_str else 502, f'Proxy connection failed: {reason_str}')
+                timed_out = 'timed out' in reason_str or isinstance(e, TimeoutError)
+                self.send_error(504 if timed_out else 502, 'Upstream timed out' if timed_out else 'Upstream connection failed')
             except Exception:
                 pass
-        except (ConnectionError, OSError) as e:
+        except (ConnectionError, OSError):
             # Client connection aborted, reset, or closed gracefully
             if not getattr(self, '_proxy_headers_sent', False):
                 try:
-                    self.send_error(502, f'Upstream connection failed: {str(e)}')
+                    self.send_error(502, 'Upstream connection failed')
                 except Exception:
                     pass
-        except Exception as e:
+        except Exception:
             try:
-                self.send_error(500, f'Proxy error: {str(e)}')
-            except Exception as se:
-                sys.stderr.write(f"[IVIDS] Failed to send error response to client: {str(se)}\n")
+                self.send_error(500, 'Proxy processing failed')
+            except Exception:
+                sys.stderr.write('[IVIDS] Failed to send proxy error response\n')
+
+    def _send_proxy_rate_limited(self, retry_seconds):
+        """Return a no-store 429 response with the upstream cooldown available to the player."""
+        self._proxy_retry_after = retry_seconds
+        try:
+            self.send_response(429)
+        finally:
+            self._proxy_retry_after = None
+        body = b'Upstream source rate limit. Retry later.'
+        self.send_header('Content-Type', 'text/plain; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Retry-After', str(retry_seconds))
+        self._send_proxy_cors_and_cache_headers(True, '', 'Retry-After')
+        self.end_headers()
+        self.wfile.write(body)
 
     def end_headers(self):
         """
@@ -1221,15 +1284,21 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def log_message(self, format, *args):
-        """
-        Suppresses verbose successful HTTP request logs to keep the terminal clean.
-        Only logs requests that result in error status codes (>= 400) to assist in debugging.
-        """
+        """Log failed requests by route, upstream host and status without URL tokens or credentials."""
         try:
             status_code = int(args[1])
-            if status_code >= 400:
-                sys.stderr.write(f"[IVIDS] {format % args}\n")
-        except (IndexError, ValueError):
+            if status_code < 400:
+                return
+            parsed = urllib.parse.urlsplit(self.path)
+            route = parsed.path[:160]
+            host = ''
+            if route == '/proxy':
+                target = urllib.parse.parse_qs(parsed.query).get('url', [''])[0]
+                host = urllib.parse.urlsplit(target).hostname or ''
+            retry_after = getattr(self, '_proxy_retry_after', None)
+            retry = f' retry_after_seconds={retry_after}' if retry_after is not None else ''
+            sys.stderr.write(f'[IVIDS] Request failed method={self.command!r} route={route!r} upstream_host={host!r} status={status_code}{retry}\n')
+        except (AttributeError, IndexError, TypeError, ValueError):
             pass
 
 

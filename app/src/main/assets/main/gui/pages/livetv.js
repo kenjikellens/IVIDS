@@ -218,8 +218,9 @@ function findNextLiveTvFocus(current, direction) {
  */
 function triggerDeferredLoad() {
     if (!sourceManager.hasDeferredProviders()) return;
+    const loadToken = activeSourceLoadId;
     sourceManager.loadDeferredProviders((updatedChannels) => {
-        if (!isPageActive) return;
+        if (!isPageActive || loadToken !== activeSourceLoadId) return;
         allChannels = updatedChannels;
         renderCategoriesList();
         const prevCount = filteredChannels.length;
@@ -328,7 +329,7 @@ export async function init(params) {
         renderCategoriesList();
         filterAndRenderChannels(true);
         SpatialNav.focusFirst();
-        if (sourceManager.isCacheComplete) {
+        if (sourceManager.hasFreshCache()) {
             return;
         }
     } else {
@@ -611,8 +612,9 @@ async function loadAllSources(loadToken = activeSourceLoadId) {
             }
         };
         activeProgressCallback = onProgressUpdate;
+        let loadedChannels;
         try {
-            allChannels = await sourceManager.loadAllChannels(null, false, onProgressUpdate);
+            loadedChannels = await sourceManager.loadAllChannels(null, false, onProgressUpdate);
         } finally {
             sourceManager.unsubscribeProgress(onProgressUpdate);
             if (activeProgressCallback === onProgressUpdate) {
@@ -620,16 +622,12 @@ async function loadAllSources(loadToken = activeSourceLoadId) {
             }
         }
         if (!isPageActive || loadToken !== activeSourceLoadId) return;
+        allChannels = loadedChannels;
 
         if (progressiveRenderTimer) {
             clearTimeout(progressiveRenderTimer);
             progressiveRenderTimer = null;
         }
-        if (detailUiDebounceTimer) {
-            clearTimeout(detailUiDebounceTimer);
-            detailUiDebounceTimer = null;
-        }
-
         console.log(`[LiveTV] Source load complete: ${allChannels.length} total channels, ${sourceManager.categoryIndex.size} categories.`);
         renderCategoriesList();
         const currentFocused = document.querySelector('.focused');

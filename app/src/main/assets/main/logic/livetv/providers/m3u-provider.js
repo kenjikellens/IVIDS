@@ -8,7 +8,11 @@
 import { BaseStreamProvider } from './base-provider.js';
 import { M3UParser } from '../../m3u-parser.js';
 import { proxyUrl } from '../../../gui/js/utils/proxy.js';
+import { isSafeMediaUrl } from '../../../gui/js/utils/sanitize.js';
 import { StreamOptimizer } from '../core/stream-optimizer.js';
+import { readLiveText } from '../fetch-response.js';
+
+const MAX_PLAYLIST_BYTES = 16 * 1024 * 1024;
 
 export class M3uProvider extends BaseStreamProvider {
     /**
@@ -54,33 +58,31 @@ export class M3uProvider extends BaseStreamProvider {
 
         try {
             const optimizedPlaylistUrl = StreamOptimizer.optimizePlaylistUrl(this.url);
-            let response = null;
+            if (!/^https?:\/\//i.test(optimizedPlaylistUrl) || !isSafeMediaUrl(optimizedPlaylistUrl)) return [];
+            let rawText;
+            /** Bound the decoded playlist before parsing individual channels. */
+            const readPlaylist = response => readLiveText(response, MAX_PLAYLIST_BYTES);
 
             // Public GitHub/iptv-org playlists support direct CORS and fetch 10x faster directly
             const isCorsSafePublic = /^https:\/\/(raw\.githubusercontent\.com|iptv-org\.github\.io)\//i.test(optimizedPlaylistUrl);
             if (isCorsSafePublic) {
                 try {
-                    response = await this.fetchWithTimeout(optimizedPlaylistUrl);
+                    rawText = await this.fetchWithTimeout(optimizedPlaylistUrl, readPlaylist);
                 } catch (directErr) {
-                    console.warn(`[M3uProvider] Direct CORS fetch failed for ${this.name}; retrying via proxy:`, directErr?.message || directErr);
-                    response = null;
+                    if (directErr instanceof RangeError) throw directErr;
+                    console.warn(`[M3uProvider] Direct fetch failed for ${this.name}:`, directErr?.name);
                 }
             }
 
-            if (!response || !response.ok) {
+            if (rawText === undefined) {
                 const proxiedUrl = proxyUrl(optimizedPlaylistUrl);
                 const rawTargetUrl = proxiedUrl.includes('/proxy?') && !proxiedUrl.includes('&raw=')
                     ? `${proxiedUrl}&raw=1`
                     : proxiedUrl;
-                response = await this.fetchWithTimeout(rawTargetUrl);
+                if (isCorsSafePublic && rawTargetUrl === optimizedPlaylistUrl) return [];
+                rawText = await this.fetchWithTimeout(rawTargetUrl, readPlaylist);
             }
 
-            if (!response.ok) {
-                console.warn(`[M3uProvider] HTTP error ${response.status} for ${this.name} (${this.url})`);
-                return [];
-            }
-
-            const rawText = await response.text();
             const parsedItems = M3UParser.parse(rawText);
 
             const normalizedChannels = parsedItems
@@ -88,7 +90,7 @@ export class M3uProvider extends BaseStreamProvider {
                 .filter(item => {
                     const rawName = (item.name || '').toLowerCase();
                     const rawUrl = (item.url || '').toLowerCase();
-                    if (!rawUrl.startsWith('http://') && !rawUrl.startsWith('https://')) return false;
+                    if (!isSafeMediaUrl(item.url) || !/^https?:\/\//.test(rawUrl)) return false;
                     // Skip only explicitly DRM-encrypted streams
                     if (/\[drm\]/i.test(rawName)) {
                         return false;
@@ -118,7 +120,7 @@ export class M3uProvider extends BaseStreamProvider {
             }
             return normalizedChannels;
         } catch (error) {
-            console.warn(`[M3uProvider] Failed to load ${this.name} (${this.url}):`, error?.name || '', error?.message || error);
+            console.warn(`[M3uProvider] Failed to load ${this.name}:`, error?.name || 'Unknown error');
             return [];
         }
     }

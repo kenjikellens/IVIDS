@@ -429,6 +429,7 @@ export class SourceManager {
             }
             const optimizedUrl = StreamOptimizer.optimizeStreamUrl(channel.url);
             if (optimizedUrl && optimizedUrl !== channel.url) {
+                if (!channel.fallbackUrls.includes(channel.url)) channel.fallbackUrls.push(channel.url);
                 channel.url = optimizedUrl;
                 channel.normalizedUrl = Channel.normalizeUrl(optimizedUrl);
             }
@@ -499,6 +500,11 @@ export class SourceManager {
         await Promise.all(Array.from({ length: workerCount }, () => worker()));
     }
 
+    /** Reports whether the current channel list can be used without a background refresh. */
+    hasFreshCache() {
+        return this.isCacheComplete && this.cachedChannels.length > 0 && Date.now() - this.lastFetchTimestamp < this.cacheTtlMs;
+    }
+
     /**
      * Executes providers through a bounded concurrency pool (4 TV / 8 PC), hydrates instant IndexedDB snapshots
      * when available, progressively notifies subscribers, and builds the O(1) category index.
@@ -509,8 +515,7 @@ export class SourceManager {
      * @returns {Promise<Array<Channel>>} Sorted and deduplicated channels.
      */
     async loadAllChannels(_deprecatedBrokenSet = null, forceRefresh = false, onProgress = null) {
-        const now = Date.now();
-        if (!forceRefresh && this.isCacheComplete && this.cachedChannels.length > 0 && (now - this.lastFetchTimestamp < this.cacheTtlMs)) {
+        if (!forceRefresh && this.hasFreshCache()) {
             if (typeof onProgress === 'function') {
                 onProgress(this.cachedChannels);
             }

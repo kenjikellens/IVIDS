@@ -142,19 +142,19 @@ export class StreamOptimizer {
      * Converts a stream URL into a proxied URL with anti-blocking headers encoded
      * into query parameters when running in a localhost or Android APK WebView environment.
      *
-     * @param {string} url - Raw or optimized stream URL.
+     * @param {string} url - Exact stream candidate, including any original fallback URL.
      * @param {Object} [customHeaders] - Optional custom headers to merge.
-     * @returns {string} Proxied stream URL or optimized direct URL.
+     * @returns {string} Proxied stream URL or unchanged direct URL.
      */
     static getProxiedStreamUrl(url, customHeaders = {}) {
         if (!url) return '';
-        const optimized = StreamOptimizer.optimizeStreamUrl(url);
+        const candidate = url.trim();
 
-        if (!StreamOptimizer.canUseProxy() || (!optimized.startsWith('http://') && !optimized.startsWith('https://'))) {
-            return optimized;
+        if (!StreamOptimizer.canUseProxy() || !/^https?:\/\//i.test(candidate)) {
+            return candidate;
         }
 
-        const requiredHeaders = StreamOptimizer.getRequiredHeaders(optimized);
+        const requiredHeaders = StreamOptimizer.getRequiredHeaders(candidate);
         const mergedHeaders = { ...requiredHeaders, ...customHeaders };
 
         const isAppAssetsHost = typeof window !== 'undefined' && window.location && window.location.hostname === 'appassets.androidplatform.net';
@@ -167,7 +167,7 @@ export class StreamOptimizer {
             ? 'http://localhost/proxy?url='
             : '/proxy?url=';
 
-        let proxyPath = `${basePrefix}${encodeURIComponent(optimized)}`;
+        let proxyPath = `${basePrefix}${encodeURIComponent(candidate)}`;
 
         const referer = mergedHeaders['Referer'] || mergedHeaders['referer'];
         if (referer) {
