@@ -45,10 +45,12 @@ export function setupRow(elementId, items, defaultType = null) {
         // Get existing skeleton or poster buttons
         const existingButtons = Array.from(rowPosters.querySelectorAll('.card--poster, .poster-wrapper'));
 
-        if (!items || items.length === 0) {
-            console.log(`No items for row ${elementId}`);
-            // Remove all existing buttons if no items
-            existingButtons.forEach(btn => btn.remove());
+        // Compact the list before reusing skeletons so absent posters never leave empty slots.
+        const posters = Array.isArray(items) ? items.filter(item => item?.poster_path) : [];
+        const row = rowPosters.closest('.row');
+        if (row) row.hidden = !posters.length;
+        if (posters.length === 0) {
+            rowPosters.replaceChildren();
             return;
         }
 
@@ -70,13 +72,12 @@ export function setupRow(elementId, items, defaultType = null) {
 
         PosterGridController.bindContainer(rowPosters);
 
+        const options = { delegated: true, inline: row?.classList.contains('row--compact') };
         const fragment = document.createDocumentFragment();
-        items.forEach((item, index) => {
+        posters.forEach((item, index) => {
             try {
-                if (!item.poster_path) return;
-
                 const existingBtn = existingButtons[index] || null;
-                const btn = createPosterElement(item, defaultType, 0, false, existingBtn, { delegated: true });
+                const btn = createPosterElement(item, defaultType, 0, false, existingBtn, options);
                 if (btn && !existingBtn) {
                     fragment.appendChild(btn);
                 }
@@ -89,7 +90,7 @@ export function setupRow(elementId, items, defaultType = null) {
         }
 
         // Remove any remaining skeletons if data count is smaller
-        for (let i = items.length; i < existingButtons.length; i++) {
+        for (let i = posters.length; i < existingButtons.length; i++) {
             existingButtons[i].remove();
         }
 
@@ -251,7 +252,7 @@ export function manageModal(modal, focusTarget = null, onClose = null) {
  * @param {number} [sizeContainerWidth] - Width for recommended size calculation.
  * @param {boolean} [isWatched] - Whether to render a watched pill indicator.
  * @param {HTMLElement} [existingBtn] - Optional existing button element to recycle.
- * @param {Object} [options] - Rendering options (`delegated`: omit per-item onclick closure when true).
+ * @param {Object} [options] - Delegate clicks to the rail or show a compact title alongside the poster.
  * @returns {HTMLElement} The created or recycled button element.
  */
 export function createPosterElement(item, defaultType = null, sizeContainerWidth = 0, isWatched = false, existingBtn = null, options = {}) {
@@ -277,9 +278,18 @@ export function createPosterElement(item, defaultType = null, sizeContainerWidth
         img.classList.add('is-loaded');
         triggerBootImageLoaded();
     };
+    /** A failed poster still provides a readable, actionable title instead of broken-image chrome. */
     img.onerror = () => {
+        if (img.parentNode !== btn) return;
         btn.classList.remove('is-loading');
-        img.classList.add('is-loaded');
+        if (options.inline) {
+            img.remove();
+        } else {
+            const fallback = document.createElement('span');
+            fallback.className = 'card__title card__title--fallback';
+            fallback.textContent = img.alt;
+            img.replaceWith(fallback);
+        }
         triggerBootImageLoaded();
     };
 
@@ -294,7 +304,7 @@ export function createPosterElement(item, defaultType = null, sizeContainerWidth
         img.dataset.src = imageUrl;
         btn.classList.add('is-loading');
     }
-    img.alt = item.title || item.name || 'Unknown';
+    img.alt = item.title || item.name || window.i18n.t('details.unknownTitle');
 
     btn.appendChild(img);
 
@@ -314,6 +324,23 @@ export function createPosterElement(item, defaultType = null, sizeContainerWidth
 
     btn.dataset.id = item.id;
     btn.dataset.type = type;
+
+    if (options.inline) {
+        btn.classList.add('card--inline');
+        const body = document.createElement('span');
+        body.className = 'card__body';
+        const title = document.createElement('span');
+        title.className = 'card__title';
+        title.textContent = img.alt;
+        img.alt = '';
+        const caption = document.createElement('span');
+        caption.className = 'card__desc';
+        caption.textContent = type === 'tv' && item.season != null && item.episode != null
+            ? `${window.i18n.t('details.season')} ${item.season} · ${window.i18n.t('details.episode')} ${item.episode}`
+            : window.i18n.t(type === 'tv' ? 'nav.series' : 'nav.movies');
+        body.append(title, caption);
+        btn.appendChild(body);
+    }
 
     if (!options?.delegated) {
         btn.onclick = () => {

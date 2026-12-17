@@ -579,16 +579,36 @@ export const SpatialNav = {
 
         const isCarouselPage = this.currentPageLogic?.isCarouselPage === true;
 
+        // Keep the entire banner visible when returning from the catalog. At high zoom,
+        // center only if the focused action would sit below the usable viewport.
+        if (el.closest('.hero')) {
+            this._activeCenteredRow = null;
+            const view = this.getMainView();
+            if (view?.contains(el)) {
+                const bounds = view.getBoundingClientRect();
+                const scale = bounds.height / view.clientHeight || 1;
+                const action = el.getBoundingClientRect();
+                const bottom = (action.bottom - bounds.top) / scale + view.scrollTop;
+                const inset = parseFloat(getComputedStyle(view).paddingBottom) || 0;
+                const top = bottom <= view.clientHeight - inset ? 0
+                    : bottom - (view.clientHeight + action.height / scale) / 2;
+                view.scrollTo({ top, behavior });
+                return;
+            }
+        }
+
         if (rowPosters && isCarouselPage) {
             // Calculate and apply custom horizontal carousel scrolling (Netflix-style Column 2 lock)
-            // Cache paddingLeft on rowPosters element to eliminate getComputedStyle reflows on each keypress
-            if (rowPosters._cachedPaddingLeft === undefined) {
+            // Recompute the gutter and gap after a resize or an adjustment of the UI scale.
+            if (rowPosters._layoutWidth !== rowPosters.clientWidth) {
                 const style = window.getComputedStyle(rowPosters);
                 rowPosters._cachedPaddingLeft = parseFloat(style.paddingLeft) || 0;
+                rowPosters._columnGap = parseFloat(style.columnGap) || 0;
+                rowPosters._layoutWidth = rowPosters.clientWidth;
             }
             const paddingLeft = rowPosters._cachedPaddingLeft;
             const posterWidth = el.offsetWidth || 154;
-            const gap = 14; // Standard gap defined in CSS between poster wrappers
+            const gap = rowPosters._columnGap;
             
             // Align focused item to Column 2 (one poster width + gap offset from the left padding)
             const targetOffset = paddingLeft + posterWidth + gap;
@@ -615,7 +635,8 @@ export const SpatialNav = {
                     // Keep the row centered vertically in the viewport
                     const rowCenter = rowRect.top + rowRect.height / 2;
                     const viewCenter = viewRect.top + viewRect.height / 2;
-                    const verticalDiff = rowCenter - viewCenter;
+                    // Convert device-space bounds to the scroll container's CSS units.
+                    const verticalDiff = (rowCenter - viewCenter) * mainView.clientHeight / viewRect.height;
                     
                     // Scroll vertically only if the row is shifted beyond a minor tolerance threshold (e.g. 5px)
                     if (Math.abs(verticalDiff) > 5) {

@@ -11,8 +11,8 @@ const _transitionCoordinator = new NavigationTransitionCoordinator();
 /** In-memory cache of fetched page HTML templates, keyed by page name. Eliminates re-fetching on back-nav. */
 const _htmlCache = new Map();
 
-/** Cache key for page templates so edited mobile button markup is fetched after an app restart. */
-let PAGE_TEMPLATE_CACHE_VERSION = '20261214T0945';
+/** Keep the page templates in sync with the stylesheet revisions in index.html. */
+const PAGE_TEMPLATE_CACHE_VERSION = '20261217T1900';
 
 /** Flag to track whether the initial boot page has loaded. Used to skip splash signals on subsequent loads. */
 let _initialLoadComplete = false;
@@ -180,7 +180,7 @@ export const Router = {
         this.currentPage = null;
         this.isLoading = false;
         const stamp = Date.now();
-        document.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
+        document.querySelectorAll('link[rel="stylesheet"][href^="css/"]').forEach(link => {
             const baseHref = link.getAttribute('href')?.split('?')[0];
             if (baseHref) link.setAttribute('href', `${baseHref}?v=${stamp}`);
         });
@@ -256,6 +256,15 @@ export const Router = {
         if (this.isLoading) return; // Prevent double loading
         const previousPage = this.currentPage;
 
+        // Re-selecting the active rail item must not tear down the displayed carousel.
+        if (this.currentPage === pageName && JSON.stringify(this.params) === JSON.stringify(params)) {
+            if (window.activeHeroSlider) {
+                document.getElementById('main-view')?.scrollTo(0, 0);
+                this.resetFocus(targetFocus);
+            }
+            return;
+        }
+
         if (window.activeHeroSlider && typeof window.activeHeroSlider.destroy === 'function') {
             try {
                 window.activeHeroSlider.destroy();
@@ -263,12 +272,6 @@ export const Router = {
             } catch (e) {
                 console.error('Error destroying hero slider on page navigation:', e);
             }
-        }
-
-        // Prevent loading the same page again
-        if (this.currentPage === pageName && JSON.stringify(this.params) === JSON.stringify(params)) {
-            console.log(`Already on page: ${pageName}, skipping load.`);
-            return;
         }
 
         // Save current page to history before navigating away

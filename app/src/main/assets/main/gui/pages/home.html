@@ -3,10 +3,11 @@
         <div class="ivids-loader"></div>
     </div>
     <div class="hero-content">
-        <h1 class="title-hero" id="hero-title"></h1>
+        <div class="text-meta"></div>
+        <h1 class="title-hero title-hero--compact" id="hero-title"></h1>
         <p class="hero-desc" id="hero-desc"></p>
         <div class="hero-buttons btn-group">
-            <button class="btn btn--primary focusable universal-onclick" id="play-btn" type="button">
+            <button class="btn btn--primary btn--lg btn--fixed-min focusable universal-onclick" id="play-btn" type="button" aria-describedby="hero-title">
                 <img src="images/play.svg" class="btn__icon btn__icon--mobile" alt="" aria-hidden="true">
                 <span class="btn__label" data-i18n="player.play">Play</span>
             </button>
@@ -15,7 +16,7 @@
 </header>
 
 <!-- Recently watched row (populated dynamically if history exists) -->
-<div class="row hidden" id="recently-watched-container">
+<div class="row row--compact hidden" id="recently-watched-container">
     <h2 class="section-title row-title" data-i18n="nav.recently_watched">Recently Watched</h2>
     <div class="media-rail row-posters" id="recently-watched-row"></div>
 </div>

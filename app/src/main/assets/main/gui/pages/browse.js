@@ -1,10 +1,8 @@
 import { Api } from '../../logic/api.js';
-import { Router } from '../js/router.js';
 import { getRecentlyWatched } from '../../logic/recentlyWatched.js';
 import { HeroSlider } from '../js/hero-slider.js';
 import { ErrorHandler } from '../js/error-handler.js';
 import { setupRow, setupLazyLoadedRows } from '../js/utils/ui-helper.js';
-import { Splash } from '../js/splash.js';
 import { CategoryRenderer } from '../js/category-renderer.js';
 import { CATEGORY_CONFIG } from '../../logic/constants.js';
 import { regionalCategoryService } from '../../logic/regional-categories.js';
@@ -126,10 +124,18 @@ export async function init(params) {
     }
 }
 
+/** Use one shared header, including the retry state, across all three browse routes. */
+function setupHero(items) {
+    new HeroSlider(items, {
+        containerId: 'hero',
+        titleId: 'hero-title',
+        descId: 'hero-desc',
+        playBtnId: 'play-btn'
+    });
+}
+
 /**
- * Loads trending media and recently watched history to initialize the home page.
- * Instantiates the main hero carousel slider, generates shuffled categories, and registers lazy rows.
- * @returns {Promise<void>} Resolves when the home components are loaded.
+ * Loads trending titles and watch history before registering the Home categories.
  */
 async function initHome() {
     // 1. Generate dynamic shuffled category configurations (including 4 regional rows)
@@ -149,22 +155,7 @@ async function initHome() {
     const trending = trendingResult.status === 'fulfilled' ? trendingResult.value : [];
     const recentlyWatched = recentResult.status === 'fulfilled' ? recentResult.value : [];
 
-    // Setup Hero
-    if (trending && trending.length > 0) {
-        new HeroSlider(trending, {
-            containerId: 'hero',
-            titleId: 'hero-title',
-            descId: 'hero-desc',
-            playBtnId: 'play-btn'
-        });
-    } else {
-        console.warn('Home: No trending data available for Hero.');
-        try {
-            Splash.signalContentLoaded();
-        } catch (splashErr) {
-            console.error('Home: Failed to signal splash dismissal:', splashErr);
-        }
-    }
+    setupHero(trending);
 
     // Setup Recently Watched (Verder kijken)
     const rwContainer = document.getElementById('recently-watched-container');
@@ -202,20 +193,7 @@ async function initMovies() {
     // Filter for movies
     const movies = popular.filter(m => m.media_type === 'movie' || !m.media_type);
 
-    if (movies && movies.length > 0) {
-        new HeroSlider(movies, {
-            containerId: 'hero',
-            titleId: 'hero-title',
-            descId: 'hero-desc',
-            playBtnId: 'play-btn'
-        });
-    } else {
-        try {
-            Splash.signalContentLoaded();
-        } catch (splashErr) {
-            console.error('Movies: Failed to signal splash dismissal:', splashErr);
-        }
-    }
+    setupHero(movies);
 
     // Build categories for lazy loading
     const categories = categoryConfigs.map(cat => ({
@@ -240,20 +218,7 @@ async function initSeries() {
     let popular = [];
     try { popular = await Api.fetchPopularTV(); } catch (e) { console.error(e); }
 
-    if (popular && popular.length > 0) {
-        new HeroSlider(popular, {
-            containerId: 'hero',
-            titleId: 'hero-title',
-            descId: 'hero-desc',
-            playBtnId: 'play-btn'
-        });
-    } else {
-        try {
-            Splash.signalContentLoaded();
-        } catch (splashErr) {
-            console.error('Series: Failed to signal splash dismissal:', splashErr);
-        }
-    }
+    setupHero(popular);
 
     // Build categories for lazy loading
     const categories = categoryConfigs.map(cat => ({

@@ -7,8 +7,7 @@
 /** Hero carousel slider parameters */
 export const HERO_CONFIG = Object.freeze({
     DEFAULT_DURATION: 6000,       // Slide transition cycle duration (ms)
-    FADE_TRANSITION_TIMEOUT: 500, // Slide text content fade transition duration (ms)
-    TRUNCATE_LIMIT: 250           // Maximum character limit for hero description text
+    FADE_TRANSITION_TIMEOUT: 200  // Matches the hero content fade in global.css
 });
 
 /** Network quality monitoring and warning alert parameters */

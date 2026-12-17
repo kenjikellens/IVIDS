@@ -463,6 +463,8 @@ class AppBootstrapper {
      * the navigation sidebar, and MobileShellController synchronization.
      */
     initUI() {
+        // A wide PC window should keep desktop density even at TV resolutions.
+        document.documentElement.toggleAttribute('data-tv', Api.isTV());
         try { RippleEffect.init(); } catch (err) { console.error('App: Failed to initialize RippleEffect:', err); }
         try { ActionDelayManager.init(); } catch (err) { console.error('App: Failed to initialize ActionDelayManager:', err); }
         Splash.init();

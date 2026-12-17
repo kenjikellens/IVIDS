@@ -99,14 +99,15 @@ export const Sidebar = {
         }
     },
 
-    /** Binds navigation destinations without changing their size or color on tap. */
+    /** Focus the content on browse pages so a selected rail item cannot keep the banner covered. */
     attachListeners: () => {
         document.querySelectorAll('#sidebar-container .nav-item').forEach(link => {
             link.addEventListener('click', (e) => {
                 e.preventDefault();
                 const route = e.currentTarget.dataset.route;
                 if (route) {
-                    Router.loadPage(route, {}, false, e.currentTarget);
+                    const browse = ['home', 'movies', 'series'].includes(route);
+                    Router.loadPage(route, {}, false, browse ? null : e.currentTarget);
                     Sidebar.updateActiveLink(route);
                 }
             });

@@ -5,13 +5,13 @@ import { imageCache } from '../../logic/image-cache.js';
 import { HERO_CONFIG } from '../../logic/constants.js';
 
 /**
- * Default configuration parameters for Hero Slider rendering, transitions, and truncation.
+ * Timing configuration shared by the browse headers.
  */
 const CONFIG = HERO_CONFIG;
 
 /**
  * Helper class that sets up and manages the home/movies/series hero slider.
- * Handles background sliding transition tracks, indicator dots, auto-play, and content fades.
+ * Handles backdrop transitions, slide controls, auto-play, and content fades.
  */
 export class HeroSlider {
     /**
@@ -30,15 +30,14 @@ export class HeroSlider {
         }
         window.activeHeroSlider = this;
 
-        // Filter out items without backdrop_path
-        this.items = items.filter(item => item.backdrop_path);
-        this.config = config;
+        this.items = Array.isArray(items) ? items.filter(item => item?.backdrop_path) : [];
 
         this.container = document.getElementById(config.containerId);
         this.titleEl = document.getElementById(config.titleId);
         this.descEl = document.getElementById(config.descId);
         this.playBtn = document.getElementById(config.playBtnId);
-        this.detailsBtn = document.getElementById(config.detailsBtnId);
+        this.metaEl = this.container?.querySelector('.text-meta');
+        this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
         this.currentIndex = 0;
         this.interval = null;
@@ -49,11 +48,30 @@ export class HeroSlider {
         this._prefetchedIndices = new Set();
 
         if (!this.container || this.items.length === 0) {
-            console.warn('HeroSlider: Container not found or no items with backdrops.');
+            if (this.container) this.showUnavailable();
+            Splash.signalContentLoaded();
             return;
         }
 
         this.init();
+    }
+
+    /** Replace a failed banner with one recoverable status, leaving cached rows accessible. */
+    showUnavailable() {
+        const status = document.createElement('div');
+        status.className = 'empty-state empty-state--plain';
+        const message = document.createElement('p');
+        message.className = 'empty-state__text';
+        message.dataset.i18n = navigator.onLine ? 'error.contentLoadFailed' : 'error.networkError';
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'btn btn--secondary focusable universal-onclick';
+        retry.dataset.i18n = 'error.retry';
+        retry.onclick = () => Router.reloadCurrentPage();
+        status.append(message, retry);
+        window.i18n.applyTranslations(status);
+        this.container.replaceChildren(status);
+        this.container.classList.add('is-empty');
     }
 
     /**
@@ -66,54 +84,24 @@ export class HeroSlider {
         const item = this.items[slideIndex];
         if (!item || !item.backdrop_path) return;
 
-        const slides = this.track ? this.track.querySelectorAll('.hero-slide') : [];
-        const slide = slides[slideIndex];
-        if (!slide) return;
+        const slide = this.track?.children[slideIndex];
+        if (!slide || slide.dataset.loaded === 'true') return;
+        const url = slide.dataset.src;
+        if (!applyStyle && this._prefetchedIndices.has(slideIndex)) return;
+        this._prefetchedIndices.add(slideIndex);
 
-        const imageUrl = slide.dataset.src;
-        if (!imageUrl) return;
-
-        if (applyStyle) {
-            if (imageCache.has(imageUrl)) {
-                const cachedUrl = imageCache.get(imageUrl);
-                slide.style.backgroundImage = `linear-gradient(to right, rgba(5,5,5,0.7), rgba(5,5,5,0)), url(${cachedUrl})`;
-                slide.dataset.loaded = 'true';
-                if (slideIndex === 0 && this.container) {
-                    const loader = this.container.querySelector('.loader-center-container');
-                    if (loader) loader.style.display = 'none';
-                }
-            } else {
-                imageCache.getOrFetch(imageUrl).then((blobUrl) => {
-                    const finalUrl = blobUrl || imageUrl;
-                    slide.style.backgroundImage = `linear-gradient(to right, rgba(5,5,5,0.7), rgba(5,5,5,0)), url(${finalUrl})`;
-                    slide.dataset.loaded = 'true';
-                    if (slideIndex === 0 && this.container) {
-                        const loader = this.container.querySelector('.loader-center-container');
-                        if (loader) loader.style.display = 'none';
-                    }
-                }).catch(() => {
-                    slide.style.backgroundImage = `linear-gradient(to right, rgba(5,5,5,0.7), rgba(5,5,5,0)), url(${imageUrl})`;
-                    if (slideIndex === 0 && this.container) {
-                        const loader = this.container.querySelector('.loader-center-container');
-                        if (loader) loader.style.display = 'none';
-                    }
-                });
+        // A prefetch warms the shared cache. Only a slide actually shown needs a texture.
+        imageCache.getOrFetch(url).then(cachedUrl => {
+            if (this.isDestroyed || !applyStyle || slideIndex !== this.currentIndex) return;
+            slide.style.backgroundImage = `url("${cachedUrl || url}")`;
+            slide.dataset.loaded = 'true';
+        }).catch(() => {
+            if (!this.isDestroyed && applyStyle && slideIndex === this.currentIndex) {
+                slide.style.backgroundImage = `url("${url}")`;
             }
-        }
-
-        if (!this._prefetchedIndices.has(slideIndex)) {
-            this._prefetchedIndices.add(slideIndex);
-            if (!imageCache.has(imageUrl)) {
-                imageCache.getOrFetch(imageUrl).then(() => {
-                    if (applyStyle && slide) {
-                        const cachedUrl = imageCache.get(imageUrl);
-                        if (cachedUrl) {
-                            slide.style.backgroundImage = `linear-gradient(to right, rgba(5,5,5,0.7), rgba(5,5,5,0)), url(${cachedUrl})`;
-                        }
-                    }
-                }).catch(err => console.warn('Hero backdrop prefetch failed:', err));
-            }
-        }
+        }).finally(() => {
+            if (!this.isDestroyed && applyStyle) this.container.querySelector('.hero-loader')?.classList.add('hidden');
+        });
     }
 
     /**
@@ -133,19 +121,19 @@ export class HeroSlider {
 
     /**
      * Initializes the slider layout, constructs the background track/slide elements,
-     * builds indicator dots, sets up event listeners, and starts auto-play.
+     * builds the slide controls, sets up event listeners, and starts auto-play.
      */
     init() {
-        // 1. Create slides track
+        // Create the artwork track behind the content.
         this.track = document.createElement('div');
         this.track.className = 'hero-slides-track';
 
-        // 2. Add slide backdrop elements (without eager bulk download of all items)
-        const backdropSize = Api.getRecommendedBackdropSize();
+        // Choose a sharp source for the banner, capped at 1280px and respecting Data Saver.
+        const backdropSize = Api.getRecommendedSizeForContainer(this.container.clientWidth, true);
         this.items.forEach((item, idx) => {
             const slide = document.createElement('div');
             slide.className = idx === 0 ? 'hero-slide active' : 'hero-slide';
-            const imageUrl = Api.getImageUrl(item.backdrop_path, backdropSize);
+            const imageUrl = Api.getImageUrl(item.backdrop_path, backdropSize === 'original' ? Api.BACKDROP_SIZE : backdropSize);
             slide.dataset.src = imageUrl;
             slide.dataset.loaded = 'false';
             this.track.appendChild(slide);
@@ -154,18 +142,11 @@ export class HeroSlider {
         // Prepend track behind overlay and content
         this.container.insertBefore(this.track, this.container.firstChild);
 
-        // Load slide 0 immediately and prefetch next 2 slides (lookahead window)
-        this.loadSlideBackdrop(0, true);
-        this.preloadLookahead(0);
-
-        // Hide initial loader if present
-        const loader = this.container.querySelector('.loader-center-container');
-        if (loader && imageCache.has(this.items[0] ? Api.getImageUrl(this.items[0].backdrop_path, backdropSize) : '')) loader.style.display = 'none';
-
-        // 4. Initial render to set text content
+        // Use the same render path for boot and subsequent artwork loads.
+        if (this.items.length > 1) this.createControls();
         this.render(this.currentIndex, true);
 
-        // 5. Setup visibility observer to pause auto-play when hero is scrolled offscreen
+        // Pause auto-play when the hero is scrolled offscreen.
         this.isPausedOffscreen = false;
         if ('IntersectionObserver' in window && this.container) {
             this.visibilityObserver = new IntersectionObserver((entries) => {
@@ -176,39 +157,112 @@ export class HeroSlider {
             this.visibilityObserver.observe(this.container);
         }
 
-        // 6. Start auto-play (every 6 seconds)
-        this.startAutoPlay();
+        // Respect reduced motion without taking away manual browsing.
+        if (!this.reducedMotion) this.startAutoPlay();
+        this.updateControls();
 
-        // 7. Add swipe handlers for mobile devices
-        this.touchStartX = 0;
-        this.touchEndX = 0;
-        this.onTouchStart = (e) => {
-            this.touchStartX = e.touches[0].clientX;
+        /** Record both coordinates so a vertical page scroll cannot change the movie. */
+        this.onTouchStart = event => {
+            this.touchStart = event.touches.length === 1 ? event.touches[0] : null;
         };
-        this.onTouchMove = (e) => {
-            this.touchEndX = e.touches[0].clientX;
-        };
-        this.onTouchEnd = () => {
-            if (!this.touchStartX || !this.touchEndX) return;
-            const diffX = this.touchStartX - this.touchEndX;
-            const minSwipeDistance = 50; // Minimum px to count as swipe
-
-            if (Math.abs(diffX) > minSwipeDistance) {
-                if (diffX > 0) {
-                    this.next(); // Swiped left -> Next slide
-                } else {
-                    this.prev(); // Swiped right -> Previous slide
-                }
+        /** Require a deliberate horizontal swipe and give the new selection a full viewing interval. */
+        this.onTouchEnd = event => {
+            const start = this.touchStart;
+            this.touchStart = null;
+            if (!start || event.touches.length || !event.changedTouches.length) return;
+            const end = event.changedTouches[0];
+            const dx = start.clientX - end.clientX;
+            const dy = start.clientY - end.clientY;
+            if (Math.abs(dx) > Math.max(50, Math.abs(dy) * 1.3)) {
+                this.step(dx > 0 ? 1 : -1);
             }
-
-            // Reset touch coordinates
-            this.touchStartX = 0;
-            this.touchEndX = 0;
         };
-
         this.container.addEventListener('touchstart', this.onTouchStart, { passive: true });
-        this.container.addEventListener('touchmove', this.onTouchMove, { passive: true });
-        this.container.addEventListener('touchend', this.onTouchEnd);
+        this.container.addEventListener('touchend', this.onTouchEnd, { passive: true });
+    }
+
+    /** Mount shared, remote-friendly slide controls outside the fading text. */
+    createControls() {
+        this.controls = document.createElement('div');
+        this.controls.className = 'btn-group btn-group--carousel';
+        this.controls.innerHTML = `
+            <span aria-hidden="true"><b></b><progress></progress>${String(this.items.length).padStart(2, '0')}</span>
+            <button type="button" class="btn btn--secondary btn--circle-md focusable universal-onclick" data-step="-1">
+                <img class="btn__icon" alt="" src="images/arrow.svg">
+            </button>
+            <button type="button" class="btn btn--secondary btn--circle-md focusable universal-onclick" data-step="0">
+                <img class="btn__icon" alt="" src="images/pause.svg">
+            </button>
+            <button type="button" class="btn btn--secondary btn--circle-md focusable universal-onclick" data-step="1">
+                <img class="btn__icon" alt="" src="images/arrow.svg">
+            </button>`;
+        this.controls.querySelector('progress').max = this.items.length;
+        this.controls.addEventListener('click', event => {
+            const button = event.target.closest('button');
+            if (!button) return;
+            const step = Number(button.dataset.step);
+            if (step) {
+                this.step(step);
+            } else {
+                if (this.interval) this.stopAutoPlay();
+                else this.startAutoPlay();
+                this.updateControls();
+            }
+        });
+        this.container.appendChild(this.controls);
+    }
+
+    /** Describe the previous and next choices by title, even when several share a name. */
+    updateControls() {
+        if (!this.controls) return;
+        const total = this.items.length;
+        this.controls.querySelector('b').textContent = String(this.currentIndex + 1).padStart(2, '0');
+        this.controls.querySelector('progress').value = this.currentIndex + 1;
+        this.controls.querySelectorAll('button').forEach(button => {
+            const delta = Number(button.dataset.step);
+            const index = (this.currentIndex + delta + total) % total;
+            const item = this.items[index];
+            if (delta) {
+                button.title = `${index + 1} / ${total} · ${item.title || item.name || window.i18n.t('details.unknownTitle')}`;
+            } else {
+                button.title = window.i18n.t(this.interval ? 'player.pause' : 'player.play');
+                button.querySelector('img').src = this.interval ? 'images/pause.svg' : 'images/play.svg';
+            }
+            button.setAttribute('aria-label', button.title);
+        });
+    }
+
+    /** Step from an explicit click or swipe without changing the viewer's pause preference. */
+    step(delta) {
+        if (this.items.length < 2 || this.isDestroyed) return;
+        this.goTo((this.currentIndex + delta + this.items.length) % this.items.length);
+        if (this.interval) this.startAutoPlay();
+    }
+
+    /** Show localized type, valid year and score directly from the catalog response. */
+    updateMetadata(item, type) {
+        if (!this.metaEl) return;
+        const kind = document.createElement('span');
+        kind.dataset.type = type;
+        kind.dataset.i18n = type === 'tv' ? 'nav.series' : 'nav.movies';
+        kind.textContent = window.i18n.t(kind.dataset.i18n);
+        this.metaEl.replaceChildren(kind);
+
+        const year = (item.release_date || item.first_air_date || '').slice(0, 4);
+        if (/^\d{4}$/.test(year)) {
+            const date = document.createElement('span');
+            date.textContent = year;
+            this.metaEl.appendChild(date);
+        }
+        const rating = Number(item.vote_average);
+        if (rating > 0 && rating <= 10) {
+            const score = document.createElement('span');
+            const star = document.createElement('img');
+            star.alt = '';
+            star.src = 'images/star-filled.svg';
+            score.append(star, rating.toLocaleString(window.i18n.currentLanguage, { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+            this.metaEl.appendChild(score);
+        }
     }
 
     /**
@@ -253,66 +307,31 @@ export class HeroSlider {
             });
         }
 
-        // Highlight matching circular dot indicator
-        if (this.indicatorsContainer) {
-            const dots = this.indicatorsContainer.querySelectorAll('.hero-indicator-dot');
-            dots.forEach((dot, idx) => {
-                if (idx === index) {
-                    dot.classList.add('active');
-                } else {
-                    dot.classList.remove('active');
-                }
-            });
-        }
+        this.updateControls();
+        const content = this.container.querySelector('.hero-content');
+        if (this._fadeTimer) clearTimeout(this._fadeTimer);
 
-        // Get content box text parent
-        const content = this.container ? this.container.querySelector('.hero-content') : null;
-
-        if (isInitial) {
-            // Initial render - set text content instantly without fade out
-            if (this.titleEl) this.titleEl.textContent = item.title || item.name;
-            const cleanDesc = (item.overview || '').trim();
+        /** Keep the title, synopsis and navigation destination in sync during slide changes. */
+        const showContent = () => {
+            this._fadeTimer = null;
+            if (this.isDestroyed) return;
+            const type = item.media_type || (item.name ? 'tv' : 'movie');
+            this.updateMetadata(item, type);
+            if (this.titleEl) this.titleEl.textContent = item.title || item.name || window.i18n.t('details.unknownTitle');
             if (this.descEl) {
-                this.descEl.textContent = cleanDesc ? this.truncate(cleanDesc, CONFIG.TRUNCATE_LIMIT) : '';
-                this.descEl.classList.toggle('hidden', !cleanDesc);
+                const description = (item.overview || '').trim();
+                this.descEl.textContent = description;
+                this.descEl.classList.toggle('hidden', !description);
             }
-            this.updateButtonHandlers(item);
+            if (this.playBtn) this.playBtn.onclick = () => Router.loadPage('details', { id: item.id, type });
+            content?.classList.remove('transitioning');
+        };
+
+        if (isInitial || this.reducedMotion) {
+            showContent();
         } else {
-            // Subsequent transitions - fade out content, change text, fade in
-            if (content) content.classList.add('transitioning');
-            if (this._fadeTimer) {
-                clearTimeout(this._fadeTimer);
-                this._fadeTimer = null;
-            }
-
-            this._fadeTimer = setTimeout(() => {
-                this._fadeTimer = null;
-                if (this.isDestroyed) return;
-
-                if (this.titleEl) this.titleEl.textContent = item.title || item.name;
-                const cleanDesc = (item.overview || '').trim();
-            if (this.descEl) {
-                this.descEl.textContent = cleanDesc ? this.truncate(cleanDesc, CONFIG.TRUNCATE_LIMIT) : '';
-                this.descEl.classList.toggle('hidden', !cleanDesc);
-            }
-                this.updateButtonHandlers(item);
-
-                if (content) content.classList.remove('transitioning');
-            }, CONFIG.FADE_TRANSITION_TIMEOUT);
-        }
-    }
-
-    /**
-     * Updates click event handlers for play and details buttons for the current item.
-     * @param {Object} item - Current slide movie or series details object.
-     */
-    updateButtonHandlers(item) {
-        const type = item.media_type || (item.name ? 'tv' : 'movie');
-        if (this.playBtn) {
-            this.playBtn.onclick = () => Router.loadPage('details', { id: item.id, type });
-        }
-        if (this.detailsBtn) {
-            this.detailsBtn.onclick = () => Router.loadPage('details', { id: item.id, type });
+            content?.classList.add('transitioning');
+            this._fadeTimer = setTimeout(showContent, CONFIG.FADE_TRANSITION_TIMEOUT);
         }
     }
 
@@ -321,10 +340,9 @@ export class HeroSlider {
      */
     startAutoPlay() {
         this.stopAutoPlay();
-        if (this.isDestroyed) return;
-
+        if (this.isDestroyed || this.items.length < 2) return;
         this.interval = setInterval(() => {
-            this.next();
+            if (!document.hidden && !this.isPausedOffscreen && !document.querySelector('.modal.is-open')) this.next();
         }, this.duration);
     }
 
@@ -362,18 +380,9 @@ export class HeroSlider {
      * @param {number} index - Target slide index.
      */
     goTo(index) {
-        if (this.isDestroyed) return;
+        if (this.isDestroyed || !this.items[index]) return;
         this.currentIndex = index;
-        this.render(this.currentIndex);
-    }
-
-    /**
-     * Truncates long overview descriptions with trailing ellipsis.
-     * @param {string} str - Target string to truncate.
-     * @param {number} n - Character limit.
-     */
-    truncate(str, n) {
-        return (str && str.length > n) ? str.substr(0, n - 1) + '...' : str;
+        this.render(this.currentIndex, true);
     }
 
     /**
@@ -392,18 +401,9 @@ export class HeroSlider {
             this.visibilityObserver = null;
         }
 
-        if (this.container) {
-            if (this.onMouseEnter) this.container.removeEventListener('mouseenter', this.onMouseEnter);
-            if (this.onMouseLeave) this.container.removeEventListener('mouseleave', this.onMouseLeave);
-            if (this.onTouchStart) this.container.removeEventListener('touchstart', this.onTouchStart);
-            if (this.onTouchMove) this.container.removeEventListener('touchmove', this.onTouchMove);
-            if (this.onTouchEnd) this.container.removeEventListener('touchend', this.onTouchEnd);
-        }
-        if (this.track && this.track.parentNode) {
-            this.track.parentNode.removeChild(this.track);
-        }
-        if (this.indicatorsContainer && this.indicatorsContainer.parentNode) {
-            this.indicatorsContainer.parentNode.removeChild(this.indicatorsContainer);
-        }
+        this.container?.removeEventListener('touchstart', this.onTouchStart);
+        this.container?.removeEventListener('touchend', this.onTouchEnd);
+        this.track?.remove();
+        this.controls?.remove();
     }
 }
