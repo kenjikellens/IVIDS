@@ -28,6 +28,8 @@ const DEAD_HOST_TTL_MS = 30 * 1000;
 const MAX_DEAD_HOSTS = 256;
 
 export class LiveStreamEngine {
+    static _sessionCounter = 0;
+    static _successfulCandidates = new Map();
     /**
      * Checks whether a host is temporarily quarantined after a gateway/DNS failure.
      * Purges expired entries automatically so shared CDNs recover cleanly.
@@ -83,6 +85,7 @@ export class LiveStreamEngine {
         this.activeChannel = null;
         this._cancelActiveAttempt = null;
         this._activeAttemptCleanup = null;
+        this._nativeStreamSession = null;
     }
 
     /**
@@ -115,6 +118,9 @@ export class LiveStreamEngine {
      */
     async loadChannel(channelOrUrl, customHeaders = null) {
         const genId = ++this.generationId;
+        const startupDeadline = Date.now() + (this.isPreview ? 6500 : 16000);
+        this.cancelNativeStreamSession();
+        this._nativeStreamSession = `live-${Date.now()}-${++LiveStreamEngine._sessionCounter}`;
         this._cleanupCurrentAttempt();
         this.activeChannel = null;
 
@@ -158,6 +164,11 @@ export class LiveStreamEngine {
         let effectiveCandidates = orderedCandidates.length > 0
             ? orderedCandidates
             : (this.isPreview ? [] : candidateUrls);
+        const channelKey = channel.id || primaryUrl;
+        const previousCandidate = LiveStreamEngine._successfulCandidates.get(channelKey);
+        if (previousCandidate && effectiveCandidates.includes(previousCandidate)) {
+            effectiveCandidates = [previousCandidate, ...effectiveCandidates.filter(url => url !== previousCandidate)];
+        }
 
         // Cap preview to primary + 1 backup mirror so focus opens streams reliably without long fallback chains
         if (this.isPreview && effectiveCandidates.length > 2) {
@@ -165,7 +176,7 @@ export class LiveStreamEngine {
         }
         console.log(`[LiveStreamEngine] Loading "${channel.name || 'stream'}" (${effectiveCandidates.length}/${candidateUrls.length} candidates, preview: ${this.isPreview})`);
 
-        for (let i = 0; i < effectiveCandidates.length; i++) {
+        for (let i = 0; i < effectiveCandidates.length && Date.now() < startupDeadline; i++) {
             if (genId !== this.generationId) return false;
             const candidateUrl = effectiveCandidates[i];
             const headers = {
@@ -175,12 +186,12 @@ export class LiveStreamEngine {
             };
             const routeOrder = this._buildRouteOrder(candidateUrl, headers);
 
-            for (let r = 0; r < routeOrder.length; r++) {
+            for (let r = 0; r < routeOrder.length && Date.now() < startupDeadline; r++) {
                 if (genId !== this.generationId) return false;
                 const endpointUrl = routeOrder[r];
                 let attempt;
                 try {
-                    attempt = await this._attemptSingleEndpoint(endpointUrl, channel, headers, genId);
+                    attempt = await this._attemptSingleEndpoint(endpointUrl, channel, headers, genId, startupDeadline);
                 } catch (error) {
                     if (genId !== this.generationId) return false;
                     this._cleanupCurrentAttempt();
@@ -189,6 +200,9 @@ export class LiveStreamEngine {
                 }
                 if (genId !== this.generationId) return false;
                 if (attempt.ok) {
+                    LiveStreamEngine._successfulCandidates.delete(channelKey);
+                    LiveStreamEngine._successfulCandidates.set(channelKey, candidateUrl);
+                    if (LiveStreamEngine._successfulCandidates.size > 128) LiveStreamEngine._successfulCandidates.delete(LiveStreamEngine._successfulCandidates.keys().next().value);
                     return true;
                 }
                 if (attempt.skipDirectFallback) {
@@ -223,10 +237,11 @@ export class LiveStreamEngine {
             return [rawUrl];
         }
 
-        const proxied = StreamOptimizer.getProxiedStreamUrl(rawUrl, headers);
+        const proxied = StreamOptimizer.getProxiedStreamUrl(rawUrl, headers, this._nativeStreamSession);
         if (proxied === rawUrl) {
             return [rawUrl];
         }
+        if (StreamOptimizer.isAndroidWebView() || (typeof window !== 'undefined' && window.location.protocol === 'ivids:')) return [proxied];
 
         const isPlainHttpOrRawIp = /^http:\/\/|^https?:\/\/\d+\.\d+\.\d+\.\d+|:(?:8008|8080|8880|25461|1935)\/|\/play\/[a-z0-9]+/i.test(rawUrl);
         const hasCustomHeaders = Boolean(
@@ -259,7 +274,7 @@ export class LiveStreamEngine {
      * @param {number} genId - Active generation token.
      * @returns {Promise<{ok: boolean, skipDirectFallback: boolean}>} Attempt status object.
      */
-    _attemptSingleEndpoint(endpointUrl, channel, headers, genId) {
+    _attemptSingleEndpoint(endpointUrl, channel, headers, genId, startupDeadline = Infinity) {
         return new Promise((resolve) => {
             if (genId !== this.generationId || !this.video) {
                 resolve({ ok: false, skipDirectFallback: false });
@@ -271,7 +286,7 @@ export class LiveStreamEngine {
             let settled = false;
             let started = false;
             let mediaRecoveryAttempted = false;
-            const timeoutMs = this.isPreview ? 5000 : 7000;
+            const timeoutMs = Math.max(1, Math.min(this.isPreview ? 5000 : 7000, startupDeadline - Date.now()));
 
             /** Resolve a startup cancelled by stop, navigation, or a new channel. */
             const cancel = () => {
@@ -517,12 +532,21 @@ export class LiveStreamEngine {
      * Stops playback immediately when active and invalidates any in-flight stream load attempts.
      */
     stop() {
+        this.cancelNativeStreamSession();
         if (!this.hls && !this.activeChannel && !this.watchdogTimer) {
             return;
         }
         this.generationId++;
         this._cleanupCurrentAttempt();
         this.activeChannel = null;
+    }
+
+    /** Cancels pending Android upstream connections and segment requests for this engine generation. */
+    cancelNativeStreamSession() {
+        if (this._nativeStreamSession && typeof window !== 'undefined') {
+            window.AndroidSettings?.cancelStreamSession?.(this._nativeStreamSession);
+        }
+        this._nativeStreamSession = null;
     }
 
     /**

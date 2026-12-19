@@ -12,7 +12,7 @@ const _transitionCoordinator = new NavigationTransitionCoordinator();
 const _htmlCache = new Map();
 
 /** Keep the page templates in sync with the stylesheet revisions in index.html. */
-const PAGE_TEMPLATE_CACHE_VERSION = '20261217T1900';
+const PAGE_TEMPLATE_CACHE_VERSION = '20261219T1700';
 
 /** Flag to track whether the initial boot page has loaded. Used to skip splash signals on subsequent loads. */
 let _initialLoadComplete = false;
@@ -29,12 +29,35 @@ let _activePageModule = null;
 /** Session storage key for persisting navigation history across reloads on mobile/browser. */
 const NAV_HISTORY_STORAGE_KEY = 'ivids-nav-history';
 const MAX_NAV_HISTORY = 30;
+const VALID_ROUTES = new Set(['home', 'movies', 'series', 'livetv', 'tv-player', 'player', 'details', 'search', 'playlists', 'playlist-details', 'account', 'login', 'settings']);
+const PRIVATE_ROUTE_FIELDS = new Set(['url', 'headers', 'logo', 'token', 'password', 'apiKey']);
+const privateRouteParams = new Map();
+let routeRefCounter = 0;
+
+/** Keeps stream URLs and credentials out of address bars and persisted route history. */
+function publicRouteParams(params) {
+    return Object.fromEntries(Object.entries(params || {}).filter(([key]) => key !== 'route' && !PRIVATE_ROUTE_FIELDS.has(key)));
+}
+
+/** Captures the current focusable content element and viewport position for Back navigation. */
+function captureRouteFocus() {
+    const view = document.getElementById('main-view');
+    const focused = view?.querySelector('.focused');
+    let selector = null;
+    const escape = value => String(value).replace(/["\\\r\n]/g, character => '\\' + character.codePointAt(0).toString(16) + ' ');
+    if (focused?.id) selector = `[id="${escape(focused.id)}"]`;
+    else if (focused?.dataset.id && focused.dataset.type) selector = `[data-id="${escape(focused.dataset.id)}"][data-type="${escape(focused.dataset.type)}"]`;
+    return { selector, scrollTop: view?.scrollTop || 0 };
+}
 
 export const Router = {
     currentPage: null,
     params: {},
     history: [],
     isLoading: false,
+    _pendingBrowserRoute: null,
+    _browserBackPending: false,
+    _pendingBack: null,
     _shellController: null,
 
     /**
@@ -53,7 +76,7 @@ export const Router = {
     saveHistory() {
         try {
             const trimmed = this.history.slice(-MAX_NAV_HISTORY);
-            sessionStorage.setItem(NAV_HISTORY_STORAGE_KEY, JSON.stringify(trimmed));
+            sessionStorage.setItem(NAV_HISTORY_STORAGE_KEY, JSON.stringify(trimmed.map(entry => ({ ...entry, params: publicRouteParams(entry.params) }))));
         } catch (e) {
             // Ignore storage quota or restricted-context errors
         }
@@ -88,7 +111,7 @@ export const Router = {
         queryParams.set('page', pageName || 'home');
 
         for (const [key, value] of Object.entries(params)) {
-            if (value !== undefined && value !== null && value !== '' && key !== 'route') {
+            if (value !== undefined && value !== null && value !== '' && key !== 'route' && !PRIVATE_ROUTE_FIELDS.has(key)) {
                 queryParams.set(key, String(value));
             }
         }
@@ -105,7 +128,7 @@ export const Router = {
             const queryParams = new URLSearchParams(search);
             const page = queryParams.get('page');
             if (page) {
-                const params = {};
+                const params = Object.create(null);
                 for (const [key, value] of queryParams.entries()) {
                     if (key !== 'page') {
                         params[key] = value;
@@ -134,10 +157,15 @@ export const Router = {
     syncUrl(pageName, params = {}, replace = false) {
         if (window.location.protocol === 'file:' || !window.history || !window.history.pushState) return;
 
-        const cleanParams = { ...params };
-        delete cleanParams.route;
+        const cleanParams = publicRouteParams(params);
         const newUrl = `${window.location.pathname}${this.buildQueryString(pageName, cleanParams)}`;
-        const state = { page: pageName, params: cleanParams };
+        const state = { page: pageName, params: cleanParams, routeHistory: this.history.map(entry => ({ ...entry, params: publicRouteParams(entry.params) })), hasPreviousRoute: !replace || Boolean(window.history.state?.hasPreviousRoute) };
+        if (Object.keys(params).some(key => PRIVATE_ROUTE_FIELDS.has(key))) {
+            const routeRef = ++routeRefCounter;
+            privateRouteParams.set(routeRef, { ...params });
+            if (privateRouteParams.size > MAX_NAV_HISTORY) privateRouteParams.delete(privateRouteParams.keys().next().value);
+            state.routeRef = routeRef;
+        }
 
         try {
             if (replace) {
@@ -252,8 +280,9 @@ export const Router = {
      * @param {HTMLElement|string} targetFocus - Optional element/selector to focus after load.
      * @param {boolean} [isBackTransition=false] - Whether this navigation was triggered via back history.
      */
-    async loadPage(pageName, params = {}, addToHistory = true, targetFocus = null, isBackTransition = false) {
+    async loadPage(pageName, params = {}, addToHistory = true, targetFocus = null, isBackTransition = false, restoreScrollTop = null) {
         if (this.isLoading) return; // Prevent double loading
+        if (!VALID_ROUTES.has(pageName)) pageName = 'home';
         const previousPage = this.currentPage;
 
         // Re-selecting the active rail item must not tear down the displayed carousel.
@@ -278,9 +307,16 @@ export const Router = {
         if (addToHistory && this.currentPage) {
             const cleanPrevParams = { ...this.params };
             delete cleanPrevParams.route;
+            const focus = captureRouteFocus();
+            try {
+                if (location.protocol !== 'file:' && window.history.state?.page === this.currentPage) {
+                    window.history.replaceState({ ...window.history.state, focus }, '', window.location.href);
+                }
+            } catch { /* The internal route stack still retains focus on restricted WebViews. */ }
             this.history.push({
                 page: this.currentPage,
-                params: cleanPrevParams
+                params: cleanPrevParams,
+                focus
             });
             if (this.history.length > MAX_NAV_HISTORY) {
                 this.history.shift();
@@ -315,6 +351,7 @@ export const Router = {
         // Clear orphan back handlers registered by previous page
         if (SpatialNav && typeof SpatialNav.clearBackHandlers === 'function') {
             SpatialNav.clearBackHandlers();
+            SpatialNav.resetFocusTraps();
         }
 
         // Reset lazy loader and DOM recycler observers/state to prevent memory leaks and detached node retention
@@ -496,7 +533,7 @@ export const Router = {
             }
 
             // 5. Reset Navigation Focus
-            this.resetFocus(targetFocus);
+            this.resetFocus(targetFocus, restoreScrollTop);
 
         } catch (error) {
             if (currentGen !== _loadGeneration) return;
@@ -506,7 +543,7 @@ export const Router = {
             mainView.innerHTML = `
                 <div class="error-page-container">
                     <h1 data-i18n="error.pageTitle">Error loading page</h1>
-                    <p>${error.message || 'An unexpected error occurred.'}</p>
+                    <p data-i18n="error.message">An unexpected error occurred.</p>
                     <div class="btn-group">
                         <button id="retry-page-btn" class="btn btn--primary focusable" data-i18n="error.retry">Retry</button>
                         <button id="home-page-btn" class="btn btn--secondary focusable" data-i18n="error.goHome">Go Home</button>
@@ -542,6 +579,16 @@ export const Router = {
         } finally {
             if (currentGen === _loadGeneration) {
                 this.isLoading = false;
+                if (this._pendingBrowserRoute) {
+                    const route = this._pendingBrowserRoute;
+                    this._pendingBrowserRoute = null;
+                    this._pendingBack = null;
+                    this.restoreBrowserRoute(route);
+                } else if (this._pendingBack) {
+                    const back = this._pendingBack;
+                    this._pendingBack = null;
+                    this.goBack(back.page, back.params);
+                }
             }
         }
     },
@@ -559,9 +606,14 @@ export const Router = {
         }
     },
 
-    resetFocus(targetFocus = null) {
+    /** Restores route focus while ignoring callbacks from previous routes or user input. */
+    resetFocus(targetFocus = null, restoreScrollTop = null) {
+        const generation = _loadGeneration;
+        const focusVersion = SpatialNav.focusVersion;
         try {
             setTimeout(() => {
+                if (generation !== _loadGeneration || focusVersion !== SpatialNav.focusVersion) return;
+                if (Number.isFinite(restoreScrollTop)) document.getElementById('main-view')?.scrollTo(0, restoreScrollTop);
                 // If we have a target focus element, use it
                 if (targetFocus) {
                     const el = typeof targetFocus === 'string' ? document.querySelector(targetFocus) : targetFocus;
@@ -588,10 +640,20 @@ export const Router = {
      * @param {Object} [fallbackParams={}] - Parameters for fallback destination.
      */
     goBack(fallbackPage = null, fallbackParams = {}) {
+        if (this._browserBackPending) return;
+        if (this.isLoading) {
+            this._pendingBack = { page: fallbackPage, params: fallbackParams };
+            return;
+        }
         if (this.history.length > 0) {
+            if (location.protocol !== 'file:' && window.history.state?.hasPreviousRoute && window.history.state?.routeHistory?.length === this.history.length) {
+                this._browserBackPending = true;
+                window.history.back();
+                return;
+            }
             const lastPage = this.history.pop();
             this.saveHistory();
-            this.loadPage(lastPage.page, lastPage.params || {}, false, null, true);
+            this.loadPage(lastPage.page, lastPage.params || {}, false, lastPage.focus?.selector, true, lastPage.focus?.scrollTop);
         } else {
             // No history (likely after direct deep-link boot)
             const fallback = fallbackPage
@@ -606,6 +668,21 @@ export const Router = {
                 console.log('Already on home and no history. App will not close.');
             }
         }
+    },
+
+    /** Synchronizes the internal route stack after a browser Back or Forward traversal. */
+    restoreBrowserRoute(route) {
+        this._browserBackPending = false;
+        if (this.isLoading) {
+            this._pendingBrowserRoute = route;
+            return;
+        }
+        if (Array.isArray(route.routeHistory)) this.history = route.routeHistory.slice(-MAX_NAV_HISTORY);
+        else if (this.history.length) this.history.pop();
+        this.saveHistory();
+        const params = privateRouteParams.get(route.routeRef) || route.params || {};
+        const page = route.page === 'tv-player' && !params.url ? 'livetv' : route.page;
+        this.loadPage(page, params, false, route.focus?.selector, true, route.focus?.scrollTop);
     },
 
     /**

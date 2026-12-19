@@ -313,7 +313,7 @@
 /* Let vertical drags scroll through the catalog while horizontal swipes change the title. */
 .app-shell .hero { --feature-height: clamp(232px, calc(36vh / var(--ui-scale)), 344px); --hero-inset: 20px; touch-action: pan-y pinch-zoom; }
 /* Mobile navigation uses swipes. Keep the title, year, score and Play action. */
-.app-shell .hero-desc, .app-shell .btn-group--carousel { display: none; }
+.app-shell .hero-desc { display: none; }
 /* Size mobile headlines independently of TV typography. */
 .app-shell .title-hero { font-size: clamp(22px, 5.8vw, 28px); line-height: 1.15; margin: 0 auto 12px; max-width: 96%; text-align: center; }
 
@@ -599,7 +599,7 @@
 /* Full-width body container on stacked non-episode row cards. */
 .app-shell .card--row:not(.disney-episode-item):not(.disney-extra-item) .card__body { width: 100%; }
 /* Vertical mobile Live TV container stacking categories, preview, and channel list. */
-.app-shell .livetv-two-column-layout { flex-direction: column; gap: 8px; height: 100%; padding: 10px var(--app-content-padding-x) calc(68px + env(safe-area-inset-bottom, 12px)); }
+.app-shell .livetv-two-column-layout { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 10px var(--app-content-padding-x) calc(68px + env(safe-area-inset-bottom, 12px)); }
 /* Horizontally scrollable Live TV category strip container on mobile. */
 .app-shell .livetv-categories-column { flex-shrink: 0; height: auto; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; width: 100%; }
 /* Single horizontal flex strip holding Live TV category pills on mobile. */
@@ -624,6 +624,8 @@
 .app-shell .channel-card:first-child, .app-shell .channel-list-item:first-child { border-top: 1px solid var(--mobile-border); }
 /* Subtle tap fill feedback on mobile Live TV channel rows. */
 .app-shell .channel-card:active, .app-shell .channel-list-item:active { background: var(--surface-overlay-soft); }
+/* Selected mobile channel uses a subtle accent surface without moving its row. */
+.app-shell .channel-list-item.is-selected { background: rgba(var(--primary-rgb), 0.12); }
 /* Compact OLED dark box for current channel EPG program details on mobile. */
 .app-shell .epg-panel, .app-shell .epg-card { background: var(--mobile-panel); border: 1px solid var(--mobile-border); border-radius: var(--mobile-radius-sm); max-height: 92px; padding: 8px 12px; }
 /* Safe-area inset padding for mobile fullscreen Live TV player HUD. */
@@ -1413,18 +1415,26 @@ html, body, .app-shell { background-color: var(--mobile-surface); }
 .setting-item--danger .setting-label { color: var(--mobile-danger-text); }
 
 /* Suppresses TV spatial-nav persistent .focused rings on mobile touchscreens while preserving :focus-visible. */
-.app-shell .btn.focused,
-.app-shell .btn.is-active.focused,
-.app-shell .btn.active.focused,
-.app-shell .settings-container .setting-item.focused,
-.app-shell .ui-scale-control .scale-adjust-btn.focused,
-.app-shell .profile-actions .btn.focused,
-.app-shell .form-toggle.focused,
-.modal .focusable.focused,
-.modal .btn.focused {
+html:not(.is-keyboard-navigation) .app-shell .btn.focused,
+html:not(.is-keyboard-navigation) .app-shell .btn.is-active.focused,
+html:not(.is-keyboard-navigation) .app-shell .btn.active.focused,
+html:not(.is-keyboard-navigation) .app-shell .settings-container .setting-item.focused,
+html:not(.is-keyboard-navigation) .app-shell .ui-scale-control .scale-adjust-btn.focused,
+html:not(.is-keyboard-navigation) .app-shell .profile-actions .btn.focused,
+html:not(.is-keyboard-navigation) .app-shell .form-toggle.focused,
+html:not(.is-keyboard-navigation) .modal .focusable.focused,
+html:not(.is-keyboard-navigation) .modal .btn.focused {
     border-color: transparent;
     box-shadow: none;
     outline: none;
+}
+
+/* Preserve visible keyboard and remote focus on compact touch-first layouts. */
+html.is-keyboard-navigation .app-shell .focusable:is(.focused, :focus-visible),
+html.is-keyboard-navigation .modal .focusable:is(.focused, :focus-visible),
+html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.focused, :focus-visible) {
+    outline: 2px solid var(--color-white);
+    outline-offset: -2px;
 }
 
 /* Shared mobile edge-to-edge compact touch row base across settings categories, modals, providers, and info. */

@@ -7,6 +7,12 @@ const { contextBridge, ipcRenderer } = require('electron');
  * This acts as the secure bridge for calling backend Node.js APIs from UI JavaScript.
  */
 contextBridge.exposeInMainWorld('ElectronAPI', {
+    /** Reads a device-protected application preference. */
+    getStoredPreference: key => ipcRenderer.sendSync('secure-pref:get', key),
+    /** Stores a device-protected application preference. */
+    setStoredPreference: (key, value) => ipcRenderer.sendSync('secure-pref:set', key, value),
+    /** Removes a device-protected application preference. */
+    removeStoredPreference: key => ipcRenderer.sendSync('secure-pref:remove', key),
     /**
      * checkPcUpdate function
      * ----------------------

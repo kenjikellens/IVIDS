@@ -11,7 +11,6 @@ import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
 import { PlaybackDiagnostics } from '../../logic/vod/playback-diagnostics.js';
 
 let activeHudController = null;
-let popstateHandler = null;
 let playerBackHandler = null;
 
 let activeHls = null;
@@ -241,10 +240,6 @@ window.playerCleanups = function() {
     if (activeHudController) {
         activeHudController.destroy();
         activeHudController = null;
-    }
-    if (popstateHandler) {
-        window.removeEventListener('popstate', popstateHandler);
-        popstateHandler = null;
     }
     if (playerBackHandler) {
         SpatialNav.popBackHandler(playerBackHandler);
@@ -747,6 +742,7 @@ function startEmbedPlayback(url) {
     const iframe = document.createElement('iframe');
     iframe.id = 'player-iframe';
     iframe.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+    iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');
     iframe.referrerPolicy = 'no-referrer';
     iframe.className = 'focusable';
     iframe.tabIndex = 0;
@@ -949,17 +945,6 @@ export async function init(params) {
         if (app) app.classList.add('fullscreen-layout');
         const header = document.getElementById('header');
         if (header) header.style.display = 'none';
-
-        popstateHandler = () => {
-            try {
-                window.playerCleanups();
-                if (app) app.classList.remove('fullscreen-layout');
-                if (header) header.style.display = '';
-            } catch (e) {
-                console.error('Error on popstate cleanup:', e);
-            }
-        };
-        window.addEventListener('popstate', popstateHandler);
 
         playerBackHandler = () => {
             if (SpatialNav.currentPageLogic && typeof SpatialNav.currentPageLogic.handleBack === 'function') {

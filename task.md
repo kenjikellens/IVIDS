@@ -61,3 +61,15 @@ sequenceDiagram
 Verified the PC proxy changes with mocked responses. Activation of the updated Python handler requires restarting the development server.
 
 Verified VOD source/probe deadlines, interruption, native autoplay recovery, HLS fallback selection, rate-limit cooldown, and async settings selection with local JavaScript fixtures. The settings panel uses existing option-list styling and refreshes available tracks and selection while retaining focus. Device rendering and third-party media playback remain to be checked by the user.
+
+## Live TV, spatial navigation, styling and security audit
+
+- [x] Review the main IVIDS app, including its shared GUI, route history, player, provider requests, proxies, native bridges and dependency versions.
+- [x] Record findings, priorities, architecture and verification targets in the [IVIDS upgrade plan](https://chatgpt.com/space/page_efdbd038aad881918567e9b18d986943).
+- [x] Confirm the desired preview behavior when rapidly navigating the channel guide: automatically start the final channel preview after a short pause. Cancel pending previews when focus moves or fullscreen playback starts.
+- [x] Remove the hero position counter, previous/next arrows, and pause button from the shared browse banner. Keep the primary Play action, autoplay and touch swipes.
+- [ ] Implement the approved security, channel selection, cancellation, virtualization and Back/focus changes.
+- [ ] Measure input latency, DOM bounds and playback resource cleanup with large synthetic channel lists on desktop and Android TV.
+- [ ] Verify runtime dependencies, trusted provider/update boundaries, responsive layouts and device playback before release.
+
+The audit identifies potential stale stream/EPG callbacks, an unstable channel index during provider refresh, virtual-list growth, unreliable Back and focus restoration, unsafe native trust boundaries and updater validation, and unsupported Electron dependencies. The findings are based on source inspection. Actual device performance and production Firebase permissions have not been verified.

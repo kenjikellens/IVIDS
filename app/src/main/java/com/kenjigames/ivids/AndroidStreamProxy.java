@@ -12,47 +12,150 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PushbackInputStream;
 import java.net.ConnectException;
-import java.net.HttpURLConnection;
 import java.net.InetAddress;
+import java.net.Proxy;
 import java.net.SocketTimeoutException;
 import java.net.URI;
-import java.net.URL;
 import java.net.URLEncoder;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.HashMap;
+import java.util.Collections;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPInputStream;
+import okhttp3.Call;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 
 /**
  * Native Android stream proxy handling /proxy?url=... requests with SSRF protection, caller validation,
- * HTTP Range/206 forwarding for MP4 seeking, bounded DNS/dead-host caching, and same-origin M3U8 rewriting.
+ * HTTP Range/206 forwarding for MP4 seeking, dead-host caching, and same-origin M3U8 rewriting.
  */
 public final class AndroidStreamProxy {
 
     private static final String CHROME_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
     private static final String VLC_UA = "VLC/3.0.20 LibVLC/3.0.20";
-    private static final long DNS_CACHE_TTL_MS = 60_000L;
     private static final long DEAD_HOST_TTL_MS = 300_000L;
     private static final int MAX_HOST_CACHE_ENTRIES = 256;
     private static final int MAX_MANIFEST_BYTES = 16 * 1024 * 1024;
 
-    private static final ConcurrentHashMap<String, CacheEntry> SAFE_DNS_CACHE = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, Long> DEAD_HOST_CACHE = new ConcurrentHashMap<>();
+    private static volatile String sessionCapability;
+    private static final Set<String> ALLOWED_LAN_HOSTS = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+    private static final Map<String, Set<Call>> ACTIVE_SESSIONS = new HashMap<>();
+    private static final LinkedHashMap<String, Boolean> CANCELLED_SESSIONS = new LinkedHashMap<>();
+    private static final OkHttpClient HTTP_CLIENT = new OkHttpClient.Builder()
+            .dns(AndroidStreamProxy::resolveVettedAddresses)
+            .proxy(Proxy.NO_PROXY)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .build();
 
-    private static final class CacheEntry {
-        final boolean safe;
-        final long expiresAt;
+    private AndroidStreamProxy() {}
 
-        CacheEntry(boolean safe, long expiresAt) {
-            this.safe = safe;
-            this.expiresAt = expiresAt;
+    /** Restricts proxy access to the active WebView's local media capability. */
+    public static synchronized void setSessionCapability(String capability) {
+        for (Set<Call> calls : ACTIVE_SESSIONS.values()) for (Call call : calls) call.cancel();
+        ACTIVE_SESSIONS.clear();
+        CANCELLED_SESSIONS.clear();
+        HTTP_CLIENT.connectionPool().evictAll();
+        sessionCapability = capability;
+        ALLOWED_LAN_HOSTS.clear();
+    }
+
+    /** Cancels all outstanding segment, manifest and startup calls belonging to an abandoned stream. */
+    public static synchronized void cancelStreamSession(String streamSession) {
+        if (streamSession == null || !streamSession.matches("[a-zA-Z0-9._-]{1,100}")) return;
+        CANCELLED_SESSIONS.put(streamSession, true);
+        while (CANCELLED_SESSIONS.size() > 128) CANCELLED_SESSIONS.remove(CANCELLED_SESSIONS.keySet().iterator().next());
+        Set<Call> calls = ACTIVE_SESSIONS.remove(streamSession);
+        if (calls != null) for (Call call : calls) call.cancel();
+    }
+
+    /** Rejects a request for a cancelled generation, otherwise tracks it until its body closes. */
+    private static synchronized void trackCall(String streamSession, Call call) throws IOException {
+        if (streamSession == null) return;
+        if (!streamSession.matches("[a-zA-Z0-9._-]{1,100}") || CANCELLED_SESSIONS.containsKey(streamSession)) throw new IOException("Cancelled stream session");
+        Set<Call> calls = ACTIVE_SESSIONS.get(streamSession);
+        if (calls == null) { calls = new java.util.HashSet<>(); ACTIVE_SESSIONS.put(streamSession, calls); }
+        calls.add(call);
+    }
+
+    /** Removes a completed or failed request from its active generation. */
+    private static synchronized void untrackCall(String streamSession, Call call) {
+        Set<Call> calls = ACTIVE_SESSIONS.get(streamSession);
+        if (calls != null) {
+            calls.remove(call);
+            if (calls.isEmpty()) ACTIVE_SESSIONS.remove(streamSession);
         }
     }
 
-    private AndroidStreamProxy() {}
+    /** Keeps one validated HTTP response associated with the stream generation until it closes. */
+    private static final class UpstreamResponse {
+        final Call call;
+        final Response response;
+        final String streamSession;
+
+        UpstreamResponse(Call call, Response response, String streamSession) {
+            this.call = call;
+            this.response = response;
+            this.streamSession = streamSession;
+        }
+
+        int getResponseCode() { return response.code(); }
+        String getHeaderField(String name) { return response.header(name); }
+        String getContentType() { return response.header("Content-Type"); }
+        String getContentEncoding() { return response.header("Content-Encoding"); }
+        InputStream getInputStream() throws IOException {
+            if (response.body() == null) throw new IOException("Missing upstream body");
+            return response.body().byteStream();
+        }
+        void disconnect() {
+            try { response.close(); } finally { untrackCall(streamSession, call); }
+        }
+    }
+
+    /** Starts a tracked HTTP connection using only the verified addresses from the client's DNS resolver. */
+    private static UpstreamResponse openUpstream(Request request, String streamSession, int remaining) throws IOException {
+        OkHttpClient client = HTTP_CLIENT.newBuilder()
+                .connectTimeout(Math.min(3000, remaining), TimeUnit.MILLISECONDS)
+                .readTimeout(Math.min(4500, remaining), TimeUnit.MILLISECONDS)
+                .build();
+        Call call = client.newCall(request);
+        trackCall(streamSession, call);
+        try {
+            return new UpstreamResponse(call, call.execute(), streamSession);
+        } catch (IOException | RuntimeException error) {
+            untrackCall(streamSession, call);
+            throw error;
+        }
+    }
+
+    /** Allows RFC1918 destinations only when their numeric host was explicitly configured as a provider. */
+    public static void setLanProviderHosts(org.json.JSONArray hosts) {
+        ALLOWED_LAN_HOSTS.clear();
+        for (int i = 0; i < hosts.length() && i < 100; i++) {
+            String host = hosts.optString(i, "");
+            if (host.matches("(?:\\d{1,3}\\.){3}\\d{1,3}")) {
+                try {
+                    InetAddress address = InetAddress.getByName(host);
+                    if (address.getAddress().length == 4 && address.isSiteLocalAddress()) ALLOWED_LAN_HOSTS.add(address.getHostAddress());
+                } catch (Exception ignored) {}
+            }
+        }
+        HTTP_CLIENT.connectionPool().evictAll();
+    }
 
     /**
      * Checks whether a WebResourceRequest targets the local /proxy endpoint on localhost, 127.0.0.1, or appassets host.
@@ -71,16 +174,18 @@ public final class AndroidStreamProxy {
     }
 
     /**
-     * Builds permissive CORS and Range-exposed headers for proxy responses.
+     * Builds app-origin-only CORS and Range-exposed headers for proxy responses.
      *
      * @return Mutable response header map.
      */
     public static Map<String, String> createCorsHeaders() {
         Map<String, String> corsHeaders = new HashMap<>();
-        corsHeaders.put("Access-Control-Allow-Origin", "*");
+        corsHeaders.put("Access-Control-Allow-Origin", "https://" + LocalAssetHandler.APP_ASSET_HOST);
         corsHeaders.put("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-        corsHeaders.put("Access-Control-Allow-Headers", "*");
-        corsHeaders.put("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges");
+        corsHeaders.put("Access-Control-Allow-Headers", "Range, Content-Type");
+        corsHeaders.put("X-Content-Type-Options", "nosniff");
+        corsHeaders.put("Content-Security-Policy", "sandbox; default-src 'none'");
+        corsHeaders.put("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Retry-After");
         corsHeaders.put("Cache-Control", "no-store");
         return corsHeaders;
     }
@@ -96,6 +201,9 @@ public final class AndroidStreamProxy {
         if (request.isForMainFrame() || !LocalAssetHandler.isAppAssetUrl(mainFrameUrl)) {
             return false;
         }
+        String supplied = request.getUrl().getQueryParameter("session");
+        String expected = sessionCapability;
+        if (supplied == null || expected == null || !MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), supplied.getBytes(StandardCharsets.UTF_8))) return false;
         Map<String, String> reqHeaders = request.getRequestHeaders();
         if (reqHeaders == null) {
             return true;
@@ -119,6 +227,7 @@ public final class AndroidStreamProxy {
                     return false;
                 }
             }
+            if ("sec-fetch-site".equals(keyLower) && "cross-site".equalsIgnoreCase(val)) return false;
             if ("origin".equals(keyLower)) {
                 if (("https://" + LocalAssetHandler.APP_ASSET_HOST).equalsIgnoreCase(val)) {
                     hasTrustedCallerHeader = true;
@@ -143,6 +252,7 @@ public final class AndroidStreamProxy {
         }
         try {
             URI uri = new URI(rawUrl.trim());
+            if (uri.getUserInfo() != null) return false;
             String scheme = uri.getScheme();
             if (scheme == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
                 return false;
@@ -163,25 +273,24 @@ public final class AndroidStreamProxy {
                 return false;
             }
 
-            Boolean cachedSafe = getCachedDnsSafety(hostLower);
-            if (cachedSafe != null) {
-                return cachedSafe;
-            }
-
-            InetAddress[] addresses = InetAddress.getAllByName(hostLower);
-            if (addresses == null || addresses.length == 0) {
-                return false;
-            }
-            for (InetAddress addr : addresses) {
-                if (!isSafeIpAddress(addr)) {
-                    return false;
-                }
-            }
-            cacheDnsSafety(hostLower, true);
-            return true;
+            return !resolveVettedAddresses(hostLower).isEmpty();
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /** Provides the actual HTTP client's DNS results after checking every resolved address. */
+    private static List<InetAddress> resolveVettedAddresses(String hostname) throws UnknownHostException {
+        String normalized = hostname.toLowerCase(Locale.ROOT);
+        if (normalized.equals("localhost") || normalized.endsWith(".localhost") || normalized.equals("metadata") || normalized.equals("metadata.google.internal")) throw new UnknownHostException("Forbidden proxy hostname");
+        InetAddress[] addresses = InetAddress.getAllByName(normalized);
+        if (addresses.length == 0) throw new UnknownHostException("No upstream addresses");
+        for (InetAddress address : addresses) {
+            if (!isSafeIpAddress(address) || (address.isSiteLocalAddress() && (!normalized.equals(address.getHostAddress()) || !ALLOWED_LAN_HOSTS.contains(normalized)))) {
+                throw new UnknownHostException("Forbidden upstream address");
+            }
+        }
+        return Arrays.asList(addresses);
     }
 
     /**
@@ -233,36 +342,6 @@ public final class AndroidStreamProxy {
      */
     private static boolean isSafeIpv4Bytes(int b0, int b1) {
         return b0 != 127 && b0 != 0 && !(b0 == 169 && b1 == 254) && !(b0 == 100 && b1 >= 64 && b1 <= 127);
-    }
-
-    /**
-     * Stores a bounded 60-second SSRF DNS validation decision so HLS segments skip repeated blocking lookups.
-     *
-     * @param hostLower - Normalized lowercase hostname.
-     * @param safe - Whether resolved addresses passed SSRF validation.
-     */
-    private static void cacheDnsSafety(String hostLower, boolean safe) {
-        if (SAFE_DNS_CACHE.size() >= MAX_HOST_CACHE_ENTRIES) {
-            SAFE_DNS_CACHE.clear();
-        }
-        SAFE_DNS_CACHE.put(hostLower, new CacheEntry(safe, System.currentTimeMillis() + DNS_CACHE_TTL_MS));
-    }
-
-    /**
-     * Checks cached SSRF DNS validation result within the 60-second TTL, pruning expired entries.
-     *
-     * @param hostLower - Normalized lowercase hostname.
-     * @return Boolean cached decision, or null on cache miss/expiration.
-     */
-    @Nullable
-    private static Boolean getCachedDnsSafety(String hostLower) {
-        CacheEntry entry = SAFE_DNS_CACHE.get(hostLower);
-        if (entry == null) return null;
-        if (System.currentTimeMillis() > entry.expiresAt) {
-            SAFE_DNS_CACHE.remove(hostLower, entry);
-            return null;
-        }
-        return entry.safe;
     }
 
     /**
@@ -337,6 +416,7 @@ public final class AndroidStreamProxy {
         String referer = proxyUri.getQueryParameter("referer");
         String origin = proxyUri.getQueryParameter("origin");
         String userAgent = proxyUri.getQueryParameter("user-agent");
+        String streamSession = proxyUri.getQueryParameter("streamSession");
         boolean rawMode = "1".equals(proxyUri.getQueryParameter("raw"));
         String incomingRange = extractIncomingHeader(request, "Range");
 
@@ -354,34 +434,32 @@ public final class AndroidStreamProxy {
             { CHROME_UA, targetOrigin != null ? targetOrigin + "/" : referer, targetOrigin != null ? targetOrigin : origin }
         };
 
-        HttpURLConnection conn = null;
+        UpstreamResponse conn = null;
         String winningUa = firstUa;
         String winningRef = referer;
         String winningOrig = origin;
         int statusCode = 502;
         boolean blockedRedirectSsrf = false;
         boolean sawConnectionFailure = false;
+        long startupDeadline = android.os.SystemClock.elapsedRealtime() + 12000L;
 
         for (String[] prof : profiles) {
             try {
                 String currentUrl = targetUrl;
                 boolean completedNonRedirect = false;
                 for (int hop = 0; hop < 5; hop++) {
+                    int remaining = (int) (startupDeadline - android.os.SystemClock.elapsedRealtime());
+                    if (remaining <= 0) break;
                     if (!isSafeProxyUrl(currentUrl)) {
                         blockedRedirectSsrf = true;
                         break;
                     }
-                    URL u = new URL(currentUrl);
-                    conn = (HttpURLConnection) u.openConnection();
-                    conn.setInstanceFollowRedirects(false);
-                    conn.setConnectTimeout(3000);
-                    conn.setReadTimeout(4500);
-                    conn.setRequestProperty("Connection", "keep-alive");
-                    conn.setRequestProperty("User-Agent", prof[0]);
-                    if (prof[1] != null && !prof[1].isEmpty()) conn.setRequestProperty("Referer", prof[1]);
-                    if (prof[2] != null && !prof[2].isEmpty()) conn.setRequestProperty("Origin", prof[2]);
-                    if (incomingRange != null && !incomingRange.isEmpty()) conn.setRequestProperty("Range", incomingRange);
-                    conn.setRequestProperty("Accept", "*/*");
+                    Request.Builder builder = new Request.Builder().url(currentUrl)
+                            .header("User-Agent", prof[0]).header("Accept", "*/*").header("Accept-Encoding", "identity");
+                    if (prof[1] != null && !prof[1].isEmpty()) builder.header("Referer", prof[1]);
+                    if (prof[2] != null && !prof[2].isEmpty()) builder.header("Origin", prof[2]);
+                    if (incomingRange != null && !incomingRange.isEmpty()) builder.header("Range", incomingRange);
+                    conn = openUpstream(builder.build(), streamSession, remaining);
 
                     statusCode = conn.getResponseCode();
                     if (statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308) {
@@ -434,6 +512,7 @@ public final class AndroidStreamProxy {
             return LocalAssetHandler.buildErrorResponse(403, "Forbidden", corsHeaders);
         }
         if (conn == null || statusCode >= 400) {
+            if (conn != null && statusCode == 429 && conn.getHeaderField("Retry-After") != null) corsHeaders.put("Retry-After", conn.getHeaderField("Retry-After"));
             if (conn != null) conn.disconnect();
             if (conn == null && sawConnectionFailure) {
                 markDeadHost(initialHostLower);
@@ -445,7 +524,7 @@ public final class AndroidStreamProxy {
     }
 
     private static WebResourceResponse buildProxyWebResponse(
-            HttpURLConnection conn,
+            UpstreamResponse conn,
             String targetUrl,
             String lowerUrl,
             int statusCode,
@@ -487,12 +566,14 @@ public final class AndroidStreamProxy {
 
             if (isM3u8 && statusCode != 206) {
                 byte[] bodyBytes = rewriteM3u8Manifest(conn, rawStream, targetUrl, winningRef, winningOrig, winningUa);
+                conn.disconnect();
                 return new WebResourceResponse("application/vnd.apple.mpegurl", "UTF-8", 200, "OK", corsHeaders, new ByteArrayInputStream(bodyBytes));
             }
 
             String cleanMime = isGzipEncoded && lowerUrl.endsWith(".xml.gz")
                     ? "application/xml"
                     : contentType.split(";")[0].trim();
+            if (cleanMime.matches("(?i)text/html|application/xhtml\\+xml|application/javascript|text/javascript|image/svg\\+xml")) cleanMime = "text/plain";
 
             if (!isGzipEncoded) {
                 String contentLength = conn.getHeaderField("Content-Length");
@@ -510,7 +591,7 @@ public final class AndroidStreamProxy {
             }
 
             String reason = statusCode == 206 ? "Partial Content" : "OK";
-            final HttpURLConnection activeConn = conn;
+            final UpstreamResponse activeConn = conn;
             InputStream closingStream = new FilterInputStream(rawStream) {
                 @Override
                 public void close() throws IOException {
@@ -529,7 +610,7 @@ public final class AndroidStreamProxy {
     }
 
     private static byte[] rewriteM3u8Manifest(
-            HttpURLConnection conn,
+            UpstreamResponse conn,
             InputStream rawStream,
             String targetUrl,
             String winningRef,
@@ -538,6 +619,8 @@ public final class AndroidStreamProxy {
         StringBuilder sb = new StringBuilder();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(rawStream, StandardCharsets.UTF_8))) {
             StringBuilder extra = new StringBuilder();
+            if (sessionCapability != null) extra.append("&session=").append(URLEncoder.encode(sessionCapability, "UTF-8"));
+            if (conn.streamSession != null) extra.append("&streamSession=").append(URLEncoder.encode(conn.streamSession, "UTF-8"));
             if (winningRef != null && !winningRef.isEmpty()) extra.append("&referer=").append(URLEncoder.encode(winningRef, "UTF-8"));
             if (winningOrig != null && !winningOrig.isEmpty()) extra.append("&origin=").append(URLEncoder.encode(winningOrig, "UTF-8"));
             if (winningUa != null && !winningUa.isEmpty()) extra.append("&user-agent=").append(URLEncoder.encode(winningUa, "UTF-8"));

@@ -1,6 +1,8 @@
 import base64
 import gzip
 import http.server
+import http.client
+import hmac
 import io
 import ipaddress
 import json
@@ -8,6 +10,8 @@ import math
 import mimetypes
 import os
 import re
+import secrets
+import select
 import socket
 import ssl
 import sys
@@ -20,9 +24,11 @@ import webbrowser
 import zlib
 from email.utils import parsedate_to_datetime
 from http.server import ThreadingHTTPServer
+from http.cookies import SimpleCookie
 
-# Unverified SSL context used strictly for third-party IPTV video stream CDNs with broken certs
-_UNVERIFIED_SSL_CTX = ssl._create_unverified_context()
+# Validate upstream certificates for every provider and keep the development API session local.
+_VERIFIED_SSL_CTX = ssl.create_default_context()
+_LOCAL_SESSION = secrets.token_urlsafe(32)
 
 # Register the SVG MIME type to ensure Windows systems serve vector graphics correctly
 mimetypes.add_type('image/svg+xml', '.svg')
@@ -217,7 +223,7 @@ class UrlSafetyGuard:
             if not isinstance(url, str):
                 return 'forbidden'
             parsed = urllib.parse.urlparse(url)
-            if parsed.scheme.lower() not in ('http', 'https') or not parsed.hostname:
+            if parsed.scheme.lower() not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password:
                 return 'forbidden'
             return self.classify_hostname(parsed.hostname.lower())
         except Exception:
@@ -226,6 +232,20 @@ class UrlSafetyGuard:
     def is_safe_url(self, url):
         """Returns True when a URL uses http/https and resolves strictly to public IP addresses."""
         return self.classify_url(url) == 'ok'
+
+    def connect_public(self, address, timeout, source_address):
+        """Resolve once, reject any forbidden result, then connect to the vetted numeric address."""
+        hostname, port = address
+        addresses = socket.getaddrinfo(hostname, port, type=socket.SOCK_STREAM)
+        if not addresses or any('%' in info[4][0] or not self.is_public_ip(ipaddress.ip_address(info[4][0])) for info in addresses):
+            raise OSError('Forbidden upstream address')
+        last_error = None
+        for info in addresses:
+            try:
+                return socket.create_connection((info[4][0], port), timeout, source_address)
+            except OSError as error:
+                last_error = error
+        raise last_error or OSError('No reachable upstream address')
 
 
 URL_GUARD = UrlSafetyGuard()
@@ -252,20 +272,43 @@ class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
         """Validates the resolved redirect destination before allowing urllib to follow it."""
         if not URL_GUARD.is_safe_url(newurl):
             raise ForbiddenRedirectError(newurl, 403, 'Forbidden redirect target', headers, None)
+        old = urllib.parse.urlsplit(req.full_url)
+        new = urllib.parse.urlsplit(newurl)
+        if req.has_header('Authorization') and (old.scheme, old.netloc) != (new.scheme, new.netloc):
+            raise ForbiddenRedirectError(newurl, 403, 'Forbidden credential redirect', headers, None)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-# Strict TLS opener for Real-Debrid API and Stremio metadata endpoints
-_STRICT_OPENER = urllib.request.build_opener(
-    SafeRedirectHandler(),
-    urllib.request.HTTPSHandler(context=ssl.create_default_context())
-)
+class PinnedHttpConnection(http.client.HTTPConnection):
+    """HTTP connection pinned to an approved numeric IP at connection time."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = URL_GUARD.connect_public
 
-# Permissive TLS opener reserved strictly for third-party IPTV/video stream CDNs
-_PROXY_OPENER = urllib.request.build_opener(
-    SafeRedirectHandler(),
-    urllib.request.HTTPSHandler(context=_UNVERIFIED_SSL_CTX)
-)
+
+class PinnedHttpsConnection(http.client.HTTPSConnection):
+    """HTTPS connection using the original hostname for TLS verification and SNI."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._create_connection = URL_GUARD.connect_public
+
+
+class PinnedHttpHandler(urllib.request.HTTPHandler):
+    """Uses the guarded connection instead of performing a second hostname lookup."""
+    def http_open(self, req):
+        return self.do_open(PinnedHttpConnection, req)
+
+
+class PinnedHttpsHandler(urllib.request.HTTPSHandler):
+    """Uses the guarded TLS connection for HTTPS traffic."""
+    def https_open(self, req):
+        return self.do_open(PinnedHttpsConnection, req, context=_VERIFIED_SSL_CTX)
+
+
+# Both metadata and media use verified TLS and guarded direct connections.
+_STRICT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), SafeRedirectHandler(), PinnedHttpHandler(), PinnedHttpsHandler())
+
+_PROXY_OPENER = _STRICT_OPENER
 
 
 class StaticFileCache:
@@ -403,11 +446,11 @@ class DebridService:
         parsed = urllib.parse.urlparse(cleaned)
         host = (parsed.hostname or '').lower()
         path_only = (parsed.path or '').strip('/')
-        if token and not path_only:
-            if 'torrentio' in host:
+        if token and not path_only and parsed.scheme == 'https' and not parsed.username and not parsed.password:
+            if host == 'torrentio.strem.fun':
                 cfg = f'sort=qualitysize|realdebrid={token}'
                 cleaned = f'{cleaned}/{urllib.parse.quote(cfg, safe="|=,")}'
-            elif 'comet' in host:
+            elif host == 'comet.elfhosted.com':
                 cfg_obj = {'debridService': 'realdebrid', 'debridApiKey': token}
                 b64 = base64.b64encode(json.dumps(cfg_obj, separators=(',', ':')).encode('utf-8')).decode('ascii')
                 cleaned = f'{cleaned}/{b64}'
@@ -543,6 +586,42 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         """
         super().__init__(*args, directory=ASSETS_DIR, **kwargs)
 
+    def _is_local_request(self, require_session=False):
+        """Reject foreign Host/Origin values and require the browser's local session for APIs."""
+        port = self.server.server_address[1]
+        host = (self.headers.get('Host') or '').lower()
+        if host not in (f'localhost:{port}', f'127.0.0.1:{port}'):
+            return False
+        origin = self.headers.get('Origin')
+        if origin and origin != f'http://{host}':
+            return False
+        if not require_session:
+            return True
+        if self.headers.get('Sec-Fetch-Site') in ('cross-site', 'same-site'):
+            return False
+        cookies = SimpleCookie()
+        try:
+            cookies.load(self.headers.get('Cookie', ''))
+            token = cookies.get('ivids_session')
+            return bool(token and hmac.compare_digest(token.value, _LOCAL_SESSION))
+        except Exception:
+            return False
+
+    def _client_disconnected(self):
+        """Tests whether the browser closed its request while the proxy prepared an upstream response."""
+        try:
+            readable, _, _ = select.select([self.connection], [], [], 0)
+            return bool(readable and not self.connection.recv(1, socket.MSG_PEEK))
+        except OSError:
+            return True
+
+    def do_HEAD(self):
+        """Serve static HEAD requests only on the accepted local origin."""
+        if not self._is_local_request():
+            self.send_error(403, 'Forbidden request origin')
+            return
+        super().do_HEAD()
+
     def translate_path(self, path):
         """
         Translates a request path to a local file path inside ASSETS_DIR.
@@ -578,10 +657,10 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         Handles CORS preflight OPTIONS requests by returning permissive access headers.
         Allows the browser to proceed with the actual GET/POST request.
         """
-        self.send_response(200)
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', '*')
+        if not self._is_local_request(True):
+            self.send_error(403, 'Forbidden request origin')
+            return
+        self.send_response(204)
         self.end_headers()
 
     def do_GET(self):
@@ -591,6 +670,10 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         """
         parsed_path = urllib.parse.urlparse(self.path).path
         decoded_path = urllib.parse.unquote(parsed_path)
+        sensitive = parsed_path.startswith(('/api/', '/proxy', '/resolve-stream')) and parsed_path != '/api/version'
+        if not self._is_local_request(sensitive):
+            self.send_error(403, 'Forbidden request origin or session')
+            return
         if parsed_path == '/' or parsed_path == '':
             self.send_response(301)
             self.send_header('Location', '/index.html')
@@ -617,6 +700,9 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         Handles HTTP POST requests. Routes broken channel persistence and Debrid link resolution.
         """
         parsed_path = urllib.parse.urlparse(self.path).path
+        if not self._is_local_request(True):
+            self.send_error(403, 'Forbidden request origin or session')
+            return
         if parsed_path == '/api/broken-channels':
             self._handle_post_broken_channels()
         elif parsed_path == '/api/debrid/resolve':
@@ -873,8 +959,6 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(status_code)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(body)))
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Cache-Control', 'no-store')
         self._cache_control_set = True
         self.end_headers()
@@ -882,9 +966,7 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
 
     def _send_proxy_cors_and_cache_headers(self, is_m3u8, target_path_lower, expose_headers):
         """Appends CORS headers and single-value Cache-Control policy for proxied media responses."""
-        self.send_header('Access-Control-Allow-Origin', '*')
-        self.send_header('Access-Control-Allow-Methods', 'GET, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', '*')
+        self.send_header('Content-Security-Policy', "sandbox; default-src 'none'")
         self.send_header('Access-Control-Expose-Headers', expose_headers)
         if not is_m3u8 and '.m3u' in target_path_lower:
             self.send_header('Cache-Control', 'public, max-age=7200')
@@ -932,7 +1014,6 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', 'application/javascript')
         self.send_header('Content-Length', str(len(body)))
-        self.send_header('Access-Control-Allow-Origin', '*')
         self.end_headers()
         self.wfile.write(body)
 
@@ -1067,7 +1148,13 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
             incoming_range = self.headers.get('Range')
             response = None
             last_http_err = None
+            startup_deadline = time.monotonic() + 12
             for prof_ua, prof_ref, prof_orig in profiles:
+                if self._client_disconnected():
+                    return
+                remaining = startup_deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError('Proxy startup deadline exceeded')
                 req = urllib.request.Request(target_url)
                 req.add_header('User-Agent', prof_ua)
                 if prof_ref:
@@ -1078,7 +1165,7 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     req.add_header('Range', incoming_range)
                 req.add_header('Accept', '*/*')
                 try:
-                    response = _PROXY_OPENER.open(req, timeout=8)
+                    response = _PROXY_OPENER.open(req, timeout=min(5, remaining))
                     user_agent, referer, origin = prof_ua, prof_ref, prof_orig
                     break
                 except ForbiddenRedirectError:
@@ -1086,12 +1173,17 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                 except urllib.error.HTTPError as he:
                     last_http_err = he
                     if he.code in (401, 403, 406):
+                        he.close()
                         continue
                     raise
             if response is None and last_http_err is not None:
                 raise last_http_err
             with response:
+                if self._client_disconnected():
+                    return
                 content_type = response.headers.get('Content-Type', 'application/octet-stream')
+                if content_type.split(';', 1)[0].strip().lower() in ('text/html', 'application/xhtml+xml', 'application/javascript', 'text/javascript', 'image/svg+xml'):
+                    content_type = 'text/plain; charset=utf-8'
                 upstream_status = getattr(response, 'status', 200) or 200
                 final_url = response.geturl() if hasattr(response, 'geturl') else target_url
 
@@ -1135,6 +1227,8 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                     body_parts = [first_chunk] if first_chunk else []
                     total_read = len(first_chunk)
                     while True:
+                        if self._client_disconnected():
+                            return
                         chunk = response.read(65536)
                         if not chunk:
                             break
@@ -1218,6 +1312,8 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
                         self.wfile.write(first_chunk)
                     
                     while True:
+                        if self._client_disconnected():
+                            return
                         chunk = response.read(65536)
                         if not chunk:
                             break
@@ -1275,6 +1371,12 @@ class IVIDSHTTPRequestHandler(http.server.SimpleHTTPRequestHandler):
         Injects no-cache headers for development unless a handler explicitly set Cache-Control.
         Uses an instance flag instead of the broken _headers attribute check.
         """
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        path = urllib.parse.urlsplit(getattr(self, 'path', '')).path
+        if getattr(self, 'command', None) == 'GET' and path.endswith('/index.html') and self._is_local_request():
+            self.send_header('Set-Cookie', f'ivids_session={_LOCAL_SESSION}; HttpOnly; SameSite=Strict; Path=/')
         if not self._cache_control_set:
             self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             self.send_header('Pragma', 'no-cache')

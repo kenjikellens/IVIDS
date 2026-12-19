@@ -17,6 +17,7 @@ import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import java.io.ByteArrayInputStream;
+import java.util.UUID;
 
 /**
  * MainActivity is the primary entry point for the IVIDS Android application.
@@ -136,6 +137,7 @@ public class MainActivity extends AppCompatActivity {
                 Log.w(TAG, "Blocked untrusted main-frame navigation");
                 return true;
             }
+            if (request != null && !request.isForMainFrame() && LocalAssetHandler.isAppAssetUrl(urlStr)) return true;
             return false;
         }
 
@@ -197,7 +199,7 @@ public class MainActivity extends AppCompatActivity {
         public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse errorResponse) {
             super.onReceivedHttpError(view, request, errorResponse);
             if (request.isForMainFrame()) {
-                Log.e(TAG, "HTTP error " + errorResponse.getStatusCode() + " while loading " + request.getUrl());
+                Log.e(TAG, "HTTP error " + errorResponse.getStatusCode() + " while loading application");
             }
         }
     }
@@ -220,7 +222,7 @@ public class MainActivity extends AppCompatActivity {
         webSettings.setJavaScriptEnabled(true);
         webSettings.setDomStorageEnabled(true);
         webSettings.setAllowFileAccess(false);
-        webSettings.setAllowContentAccess(true);
+        webSettings.setAllowContentAccess(false);
         webSettings.setAllowFileAccessFromFileURLs(false);
         webSettings.setAllowUniversalAccessFromFileURLs(false);
         webSettings.setDatabaseEnabled(true);
@@ -238,8 +240,10 @@ public class MainActivity extends AppCompatActivity {
         mWebView.setWebViewClient(new AdBlockingWebViewClient(this));
 
         mUpdateManager = new UpdateManager(this, mWebView);
-        mWebView.addJavascriptInterface(mUpdateManager, "AndroidUpdate");
-        mWebView.addJavascriptInterface(new SettingsBridge(this), "AndroidSettings");
+        String bridgeCapability = UUID.randomUUID().toString() + UUID.randomUUID().toString();
+        String proxyCapability = UUID.randomUUID().toString() + UUID.randomUUID().toString();
+        AndroidStreamProxy.setSessionCapability(proxyCapability);
+        mWebView.addJavascriptInterface(new TrustedNativeBridge(bridgeCapability, new SettingsBridge(this), mUpdateManager), "IVIDSNativeBridge");
 
         mWebView.setWebChromeClient(new android.webkit.WebChromeClient() {
             @Override
@@ -266,7 +270,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        mWebView.loadUrl(LocalAssetHandler.APP_ASSET_BASE_URL + "main/gui/index.html");
+        mWebView.loadUrl(LocalAssetHandler.APP_ASSET_BASE_URL + "main/gui/index.html?nativeBridge=" + bridgeCapability + "&nativeProxy=" + proxyCapability);
     }
 
     @Override

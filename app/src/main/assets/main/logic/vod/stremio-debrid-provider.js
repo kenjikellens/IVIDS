@@ -76,10 +76,10 @@ export class StremioDebridProvider {
         try {
             const parsed = new URL(base);
             const pathOnly = parsed.pathname.replace(/^\/+|\/+$/g, '');
-            if (token && !pathOnly) {
-                if (parsed.hostname.includes('torrentio')) {
+            if (token && !pathOnly && parsed.protocol === 'https:' && !parsed.username && !parsed.password) {
+                if (parsed.hostname === 'torrentio.strem.fun') {
                     base = `${base}/${encodeURIComponent(`sort=qualitysize|realdebrid=${token}`)}`;
-                } else if (parsed.hostname.includes('comet')) {
+                } else if (parsed.hostname === 'comet.elfhosted.com') {
                     const b64 = btoa(JSON.stringify({ debridService: 'realdebrid', debridApiKey: token }));
                     base = `${base}/${b64}`;
                 }

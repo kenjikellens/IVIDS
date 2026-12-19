@@ -45,7 +45,7 @@ export class StreamOptimizer {
      * @returns {boolean} True on localhost server or Android APK WebView.
      */
     static canUseProxy() {
-        return StreamOptimizer.isLocalhost() || StreamOptimizer.isAndroidWebView();
+        return StreamOptimizer.isLocalhost() || StreamOptimizer.isAndroidWebView() || (typeof window !== 'undefined' && window.location.protocol === 'ivids:');
     }
 
     /**
@@ -146,7 +146,7 @@ export class StreamOptimizer {
      * @param {Object} [customHeaders] - Optional custom headers to merge.
      * @returns {string} Proxied stream URL or unchanged direct URL.
      */
-    static getProxiedStreamUrl(url, customHeaders = {}) {
+    static getProxiedStreamUrl(url, customHeaders = {}, streamSession = null) {
         if (!url) return '';
         const candidate = url.trim();
 
@@ -183,7 +183,8 @@ export class StreamOptimizer {
         if (ua) {
             proxyPath += `&user-agent=${encodeURIComponent(ua)}`;
         }
+        if (streamSession) proxyPath += `&streamSession=${encodeURIComponent(streamSession)}`;
 
-        return proxyPath;
+        return typeof window !== 'undefined' && window.ividsAuthorizeProxyUrl ? window.ividsAuthorizeProxyUrl(proxyPath) : proxyPath;
     }
 }

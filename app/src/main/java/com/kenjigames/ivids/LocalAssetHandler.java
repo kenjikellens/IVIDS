@@ -67,7 +67,7 @@ public final class LocalAssetHandler {
      */
     public WebResourceResponse handleAssetRequest(Uri assetUri) {
         Map<String, String> headers = new HashMap<>();
-        headers.put("Access-Control-Allow-Origin", "*");
+        headers.put("X-Content-Type-Options", "nosniff");
 
         String rawPath = assetUri.getPath();
         String assetPath;

@@ -9,6 +9,8 @@ let _cachedKey = null;
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
+const LEGACY_KDF_ITERATIONS = 100000;
+const CURRENT_KDF_ITERATIONS = 600000;
 
 // Pre-generated Lookup Table (LUT) to avoid array allocations during bytesToHex
 const byteToHexLUT = [];
@@ -57,7 +59,9 @@ export function generateSalt() {
     return bytesToHex(salt);
 }
 
-export async function deriveKey(email, pin, saltHex) {
+/** Derives a versioned encryption key while retaining compatibility with existing encrypted accounts. */
+export async function deriveKey(email, pin, saltHex, iterations = LEGACY_KDF_ITERATIONS) {
+    if (![LEGACY_KDF_ITERATIONS, CURRENT_KDF_ITERATIONS].includes(iterations)) throw new Error('Unsupported key derivation parameters');
     const password = textEncoder.encode(`${email.trim().toLowerCase()}${pin}`);
     const salt = hexToBytes(saltHex);
     const keyMaterial = await window.crypto.subtle.importKey(
@@ -69,7 +73,7 @@ export async function deriveKey(email, pin, saltHex) {
     );
 
     return window.crypto.subtle.deriveKey(
-        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+        { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
         keyMaterial,
         { name: 'AES-GCM', length: 256 },
         false,
@@ -91,6 +95,7 @@ export async function decrypt(key, ivHex, ctHex) {
     return textDecoder.decode(decrypted);
 }
 
+/** Retrieves Firebase account data through the existing REST endpoint. */
 async function firebaseJson(path, options = {}) {
     const response = await fetch(`${FIREBASE_CONFIG.databaseURL}${path}`, options);
     if (!response.ok) {
@@ -102,7 +107,8 @@ async function firebaseJson(path, options = {}) {
 function isValidRecord(record) {
     return Boolean(
         record &&
-        typeof record.salt === 'string' &&
+        typeof record.salt === 'string' && /^[a-f0-9]{32}$/i.test(record.salt) &&
+        (record.kdfIterations === undefined || [LEGACY_KDF_ITERATIONS, CURRENT_KDF_ITERATIONS].includes(record.kdfIterations)) &&
         record.user &&
         typeof record.user.iv === 'string' &&
         typeof record.user.ct === 'string' &&
@@ -162,7 +168,7 @@ export class CloudAuthClient {
                 return { success: false };
             }
 
-            const key = await deriveKey(normalizedEmail, pin, record.salt);
+            const key = await deriveKey(normalizedEmail, pin, record.salt, record.kdfIterations ?? LEGACY_KDF_ITERATIONS);
             const decryptedUser = await decrypt(key, record.user.iv, record.user.ct);
 
             if (!normalizedUsername || decryptedUser === normalizedUsername) {
@@ -199,16 +205,21 @@ export class CloudAuthClient {
         }
 
         const saltHex = generateSalt();
-        const key = await deriveKey(normalizedEmail, pin, saltHex);
+        const key = await deriveKey(normalizedEmail, pin, saltHex, CURRENT_KDF_ITERATIONS);
         const userBlob = await encrypt(key, normalizedUsername);
         const info = getDefaultInfo(normalizedUsername);
         const infoBlob = await encrypt(key, JSON.stringify(info));
 
-        await firebaseJson(`/users/${emailHash}.json`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ salt: saltHex, user: userBlob, info: infoBlob })
-        });
+        try {
+            await firebaseJson(`/users/${emailHash}.json`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'If-Match': 'null_etag' },
+                body: JSON.stringify({ salt: saltHex, kdfIterations: CURRENT_KDF_ITERATIONS, user: userBlob, info: infoBlob })
+            });
+        } catch (error) {
+            if (error.message === 'Firebase request failed: 412') return { success: false, reason: 'already_registered' };
+            throw error;
+        }
 
         this._cachedKey = key;
         _cachedKey = key;

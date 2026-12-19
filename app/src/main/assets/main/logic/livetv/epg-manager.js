@@ -30,6 +30,8 @@ export class EpgManager {
     static MAX_DECOMPRESSED_BYTES_PC = 80 * 1024 * 1024;
     static MAX_DECOMPRESSED_BYTES_LOW_RAM = 8 * 1024 * 1024;
     static guideController = null;
+    static guideNativeSession = null;
+    static guideSessionCounter = 0;
 
     /**
      * Detects Android TV, Android WebView, or low-memory devices where EPG XML memory must be tightly capped.
@@ -71,16 +73,26 @@ export class EpgManager {
      * Cancels active XMLTV downloads and releases heavy guide text when leaving Live TV.
      */
     static clearGuideCache() {
-        this.guideController?.abort();
-        this.guideController = null;
+        this.cancelPendingGuideRequests();
         this.guideCache.clear();
+    }
+
+    /** Cancels obsolete channel requests while retaining successfully downloaded guide data. */
+    static cancelPendingGuideRequests() {
+        this.guideController?.abort();
+        if (this.guideNativeSession && typeof window !== 'undefined') window.AndroidSettings?.cancelStreamSession?.(this.guideNativeSession);
+        this.guideNativeSession = null;
+        this.guideController = null;
         this.guideFetchPromises.clear();
         this.channelProgramPromises.clear();
     }
 
     /** Reuse one guide cancellation signal until the Live TV page releases it. */
     static getGuideSignal() {
-        this.guideController ??= new AbortController();
+        if (!this.guideController) {
+            this.guideController = new AbortController();
+            this.guideNativeSession = `epg-${Date.now()}-${++this.guideSessionCounter}`;
+        }
         return this.guideController.signal;
     }
 
@@ -357,7 +369,8 @@ export class EpgManager {
             if (!xml || signal.aborted) return [];
 
             const candidateIds = this.getCandidateChannelIds(normalizedTvgId, guide);
-            const programs = this.parsePrograms(xml, candidateIds);
+            const programs = await this.parsePrograms(xml, candidateIds, signal);
+            if (signal.aborted) return [];
             programs.sort((a, b) => a.startDate - b.startDate);
             this._setBoundedCache(this.channelProgramCache, normalizedTvgId, { programs, timestamp: Date.now() }, this.MAX_CHANNEL_PROGRAM_CACHE);
             return programs;
@@ -426,7 +439,7 @@ export class EpgManager {
             return this.guideFetchPromises.get(url);
         }
 
-        const request = fetchLiveResponse(proxyUrl(url), response => this.readResponseBody(response, url), this.FETCH_TIMEOUT_MS, signal)
+        const request = fetchLiveResponse(proxyUrl(url, this.guideNativeSession), response => this.readResponseBody(response, url), this.FETCH_TIMEOUT_MS, signal)
             .then(xml => {
                 if (signal.aborted) return '';
                 if (!xml) {
@@ -649,14 +662,21 @@ export class EpgManager {
      * @param {Set<string>} candidateIds - Normalized candidate channel IDs.
      * @returns {Array} Parsed programme entries for matching channels.
      */
-    static parsePrograms(xml, candidateIds) {
+    static async parsePrograms(xml, candidateIds, signal) {
         if (!xml || !candidateIds || candidateIds.size === 0) return [];
 
         const parsedPrograms = [];
         const len = xml.length;
         let pos = 0;
+        let iterations = 0;
+        let sliceStart = performance.now();
 
         while (pos < len) {
+            if (signal?.aborted) return [];
+            if (++iterations % 128 === 0 && performance.now() - sliceStart >= 8) {
+                await new Promise(resolve => setTimeout(resolve, 0));
+                sliceStart = performance.now();
+            }
             const progStart = xml.indexOf('<programme', pos);
             if (progStart === -1) break;
 

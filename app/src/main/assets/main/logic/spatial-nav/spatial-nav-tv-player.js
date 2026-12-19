@@ -219,19 +219,11 @@ export const spatialNavTvPlayer = {
         }
 
         const hasFocusedOverlayControl = Boolean(document.querySelector('#tv-overlay .focused'));
+        if (isUp || isDown) {
+            if (typeof window.tvZapChannel === 'function') window.tvZapChannel(isUp ? -1 : 1);
+            return true;
+        }
         if (!isOverlayVisible() || !hasFocusedOverlayControl) {
-            if (isUp) {
-                if (typeof window !== 'undefined' && typeof window.tvZapChannel === 'function') {
-                    window.tvZapChannel(-1);
-                }
-                return true;
-            }
-            if (isDown) {
-                if (typeof window !== 'undefined' && typeof window.tvZapChannel === 'function') {
-                    window.tvZapChannel(1);
-                }
-                return true;
-            }
             if (isEnter || isLeft || isRight) {
                 if (typeof window !== 'undefined' && typeof window.tvShowOverlay === 'function') {
                     window.tvShowOverlay(true);
@@ -264,8 +256,7 @@ export const spatialNavTvPlayer = {
     /**
      * Executes layered Back navigation:
      * 1. If Stream Options panel is open -> close panel and focus #tv-settings-btn.
-     * 2. Else if TV controls overlay is visible -> hide overlay.
-     * 3. Else -> return false so router exits player back to Live TV guide.
+     * 2. Otherwise return false so the player exits to the Live TV guide.
      * @returns {boolean} True if handled locally, false to exit player.
      */
     handleBack() {
@@ -277,16 +268,6 @@ export const spatialNavTvPlayer = {
             } else {
                 const panel = document.getElementById('tv-settings-panel');
                 if (panel) panel.classList.add('hidden');
-            }
-            return true;
-        }
-
-        if (isOverlayVisible()) {
-            if (typeof window !== 'undefined' && typeof window.tvHideOverlay === 'function') {
-                window.tvHideOverlay();
-            } else {
-                const overlay = document.getElementById('tv-overlay');
-                if (overlay) overlay.classList.remove('show', 'active');
             }
             return true;
         }

@@ -568,22 +568,7 @@ class AppBootstrapper {
         }
 
         window.addEventListener('popstate', (event) => {
-            if (SpatialNav && Array.isArray(SpatialNav.backHandlers) && SpatialNav.backHandlers.length > 0) {
-                if (SpatialNav.back()) {
-                    if (Router.currentPage) Router.syncUrl(Router.currentPage, Router.params, true);
-                    return;
-                }
-            }
-            if (Router.history.length > 0) {
-                Router.history.pop();
-                Router.saveHistory();
-            }
-            if (event.state && event.state.page) {
-                Router.loadPage(event.state.page, event.state.params || {}, false, null, true);
-            } else {
-                const currentRoute = Router.parseCurrentUrl();
-                Router.loadPage(currentRoute.page, currentRoute.params, false, null, true);
-            }
+            Router.restoreBrowserRoute(event.state?.page ? event.state : Router.parseCurrentUrl());
         });
     }
 

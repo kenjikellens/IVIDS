@@ -11,7 +11,7 @@ const CONFIG = HERO_CONFIG;
 
 /**
  * Helper class that sets up and manages the home/movies/series hero slider.
- * Handles backdrop transitions, slide controls, auto-play, and content fades.
+ * Handles backdrop transitions, swipe navigation, auto-play, and content fades.
  */
 export class HeroSlider {
     /**
@@ -121,7 +121,7 @@ export class HeroSlider {
 
     /**
      * Initializes the slider layout, constructs the background track/slide elements,
-     * builds the slide controls, sets up event listeners, and starts auto-play.
+     * sets up event listeners and starts auto-play.
      */
     init() {
         // Create the artwork track behind the content.
@@ -143,7 +143,6 @@ export class HeroSlider {
         this.container.insertBefore(this.track, this.container.firstChild);
 
         // Use the same render path for boot and subsequent artwork loads.
-        if (this.items.length > 1) this.createControls();
         this.render(this.currentIndex, true);
 
         // Pause auto-play when the hero is scrolled offscreen.
@@ -157,9 +156,8 @@ export class HeroSlider {
             this.visibilityObserver.observe(this.container);
         }
 
-        // Respect reduced motion without taking away manual browsing.
+        // Respect reduced motion and retain touch swipe navigation.
         if (!this.reducedMotion) this.startAutoPlay();
-        this.updateControls();
 
         /** Record both coordinates so a vertical page scroll cannot change the movie. */
         this.onTouchStart = event => {
@@ -181,58 +179,7 @@ export class HeroSlider {
         this.container.addEventListener('touchend', this.onTouchEnd, { passive: true });
     }
 
-    /** Mount shared, remote-friendly slide controls outside the fading text. */
-    createControls() {
-        this.controls = document.createElement('div');
-        this.controls.className = 'btn-group btn-group--carousel';
-        this.controls.innerHTML = `
-            <span aria-hidden="true"><b></b><progress></progress>${String(this.items.length).padStart(2, '0')}</span>
-            <button type="button" class="btn btn--secondary btn--circle-md focusable universal-onclick" data-step="-1">
-                <img class="btn__icon" alt="" src="images/arrow.svg">
-            </button>
-            <button type="button" class="btn btn--secondary btn--circle-md focusable universal-onclick" data-step="0">
-                <img class="btn__icon" alt="" src="images/pause.svg">
-            </button>
-            <button type="button" class="btn btn--secondary btn--circle-md focusable universal-onclick" data-step="1">
-                <img class="btn__icon" alt="" src="images/arrow.svg">
-            </button>`;
-        this.controls.querySelector('progress').max = this.items.length;
-        this.controls.addEventListener('click', event => {
-            const button = event.target.closest('button');
-            if (!button) return;
-            const step = Number(button.dataset.step);
-            if (step) {
-                this.step(step);
-            } else {
-                if (this.interval) this.stopAutoPlay();
-                else this.startAutoPlay();
-                this.updateControls();
-            }
-        });
-        this.container.appendChild(this.controls);
-    }
-
-    /** Describe the previous and next choices by title, even when several share a name. */
-    updateControls() {
-        if (!this.controls) return;
-        const total = this.items.length;
-        this.controls.querySelector('b').textContent = String(this.currentIndex + 1).padStart(2, '0');
-        this.controls.querySelector('progress').value = this.currentIndex + 1;
-        this.controls.querySelectorAll('button').forEach(button => {
-            const delta = Number(button.dataset.step);
-            const index = (this.currentIndex + delta + total) % total;
-            const item = this.items[index];
-            if (delta) {
-                button.title = `${index + 1} / ${total} · ${item.title || item.name || window.i18n.t('details.unknownTitle')}`;
-            } else {
-                button.title = window.i18n.t(this.interval ? 'player.pause' : 'player.play');
-                button.querySelector('img').src = this.interval ? 'images/pause.svg' : 'images/play.svg';
-            }
-            button.setAttribute('aria-label', button.title);
-        });
-    }
-
-    /** Step from an explicit click or swipe without changing the viewer's pause preference. */
+    /** Step from a deliberate swipe without enabling autoplay when it is stopped. */
     step(delta) {
         if (this.items.length < 2 || this.isDestroyed) return;
         this.goTo((this.currentIndex + delta + this.items.length) % this.items.length);
@@ -303,7 +250,6 @@ export class HeroSlider {
             });
         }
 
-        this.updateControls();
         const content = this.container.querySelector('.hero-content');
         if (this._fadeTimer) clearTimeout(this._fadeTimer);
 
@@ -338,7 +284,7 @@ export class HeroSlider {
         this.stopAutoPlay();
         if (this.isDestroyed || this.items.length < 2) return;
         this.interval = setInterval(() => {
-            if (!document.hidden && !this.isPausedOffscreen && !document.querySelector('.modal.is-open')) this.next();
+            if (!document.hidden && !this.isPausedOffscreen && !document.querySelector('.modal.is-open') && !this.container.contains(document.activeElement)) this.next();
         }, this.duration);
     }
 
@@ -400,6 +346,5 @@ export class HeroSlider {
         this.container?.removeEventListener('touchstart', this.onTouchStart);
         this.container?.removeEventListener('touchend', this.onTouchEnd);
         this.track?.remove();
-        this.controls?.remove();
     }
 }

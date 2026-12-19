@@ -4,6 +4,7 @@ import { Router } from '../js/router.js';
 import { SpatialNav } from '../js/spatial-nav.js';
 import { EpgManager } from '../../logic/livetv/epg-manager.js';
 import { getNamespacedKey } from '../../logic/account-helper.js';
+import { PersistentStorage } from '../../logic/persistent-storage.js';
 import { escapeHtml, isSafeMediaUrl } from '../js/utils/sanitize.js';
 import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
 import I18n from '../js/i18n.js';
@@ -15,11 +16,11 @@ import I18n from '../js/i18n.js';
  */
 function loadMergedSettings() {
     try {
-        const globalSaved = localStorage.getItem('ivids-settings');
+        const globalSaved = PersistentStorage.getItem('ivids-settings');
         const globalSettings = globalSaved ? JSON.parse(globalSaved) : {};
 
         const userKey = getNamespacedKey('settings');
-        const userSaved = localStorage.getItem(userKey);
+        const userSaved = PersistentStorage.getItem(userKey);
         const userSettings = userSaved ? JSON.parse(userSaved) : {};
 
         return { ...globalSettings, ...userSettings };
@@ -42,10 +43,11 @@ let progressiveRenderTimer = null;
 let detailUiDebounceTimer = null;
 let activeSourceLoadId = 0;
 let activeRestoreRouter = null;
-let liveTvPageBackHandler = null;
 let detailRequestId = 0;
 let isPageActive = false;
 let activeProgressCallback = null;
+let pendingRestoreChannel = null;
+let guideAccountKey = null;
 
 /**
  * Detects Android TV / mobile or low-memory devices where auto-starting HLS preview streams on hover causes decoder crashes.
@@ -65,21 +67,18 @@ function isLowRamAndroidDevice() {
     }
     return false;
 }
-let renderedCount = 0;
+let channelWindow = null;
+let rowPitch = 0;
+let channelRows = new Map();
 let windowStartIndex = 0;
-let isAdjustingChannelWindow = false;
+let windowEndIndex = 0;
+let rowGap = 0;
+let windowResizeObserver = null;
+let renderedFilterKey = '';
+let selectedRow = null;
 let scrollRafPending = false;
 const failedLogoUrls = new Set();
 const rowMetaMap = new WeakMap();
-
-/**
- * Returns the virtualized DOM batch size tuned to device memory constraints.
- *
- * @returns {number} Number of channel rows appended per chunk.
- */
-function getChunkSize() {
-    return isLowRamAndroidDevice() ? 20 : 30;
-}
 
 /**
  * Returns the maximum live channel row nodes retained inside #channels-list.
@@ -139,80 +138,6 @@ export function formatPrimaryCategory(groupStr) {
 window.formatPrimaryCategory = formatPrimaryCategory;
 
 /**
- * Resolves O(1) D-pad focus transitions between Live TV columns without SpatialNav geometry scans.
- *
- * @param {HTMLElement} current - Currently focused element.
- * @param {string} direction - Navigation direction ('up', 'down', 'left', 'right').
- * @returns {HTMLElement|null} Next focus target or null to fall back cleanly.
- */
-function findNextLiveTvFocus(current, direction) {
-    if (!current || document.querySelector('.modal.is-open, .modal.active, .modal.show')) {
-        return null;
-    }
-
-    const catRow = current.closest('#categories-list .category-list-item');
-    if (catRow) {
-        if (direction === 'up' || direction === 'down') {
-            const sib = direction === 'down' ? catRow.nextElementSibling : catRow.previousElementSibling;
-            return (sib && sib.classList.contains('focusable')) ? sib : null;
-        }
-        if (direction === 'right') {
-            return document.querySelector('#channels-list .channel-list-item.focusable')
-                || document.getElementById('search-input');
-        }
-        if (direction === 'left') {
-            return document.querySelector('#sidebar-container .nav-item.is-active.focusable, #sidebar-container .nav-item.active.focusable')
-                || document.querySelector('#sidebar-container .focusable');
-        }
-        return null;
-    }
-
-    const chanRow = current.closest('#channels-list .channel-list-item');
-    if (chanRow) {
-        if (direction === 'down') {
-            const nextSib = chanRow.nextElementSibling;
-            return (nextSib && nextSib.classList.contains('focusable')) ? nextSib : null;
-        }
-        if (direction === 'up') {
-            const prevSib = chanRow.previousElementSibling;
-            if (prevSib && prevSib.classList.contains('focusable')) return prevSib;
-            return document.getElementById('search-input');
-        }
-        if (direction === 'left') {
-            return document.querySelector('#categories-list .category-list-item.is-selected.focusable')
-                || document.querySelector('#categories-list .category-list-item.focusable');
-        }
-        if (direction === 'right') {
-            return document.getElementById('livetv-preview-card');
-        }
-        return null;
-    }
-
-    if (current.id === 'search-input') {
-        if (direction === 'down') {
-            return document.querySelector('#channels-list .channel-list-item.focusable')
-                || document.getElementById('livetv-open-settings-btn');
-        }
-        if (direction === 'left') {
-            return document.querySelector('#categories-list .category-list-item.is-selected.focusable')
-                || document.querySelector('#categories-list .category-list-item.focusable');
-        }
-        if (direction === 'right') {
-            const clearBtn = document.getElementById('search-clear');
-            if (clearBtn && !clearBtn.classList.contains('hidden')) return clearBtn;
-            return document.getElementById('livetv-preview-card');
-        }
-    }
-
-    if (current.id === 'livetv-preview-card' && direction === 'left') {
-        return document.querySelector('#channels-list .channel-list-item.focusable')
-            || document.getElementById('search-input');
-    }
-
-    return null;
-}
-
-/**
  * Triggers background loading of deferred global/language playlists on low-RAM devices
  * when opening a genre category or performing a channel search.
  */
@@ -223,23 +148,12 @@ function triggerDeferredLoad() {
         if (!isPageActive || loadToken !== activeSourceLoadId) return;
         allChannels = updatedChannels;
         renderCategoriesList();
-        const prevCount = filteredChannels.length;
-        updateFilteredChannelsArray();
-        if (filteredChannels.length !== prevCount) {
-            const listEl = document.getElementById('channels-list');
-            if (listEl && listEl.children.length === 0) {
-                filterAndRenderChannels(false);
-            } else {
-                const empty = document.getElementById('no-channels-message');
-                if (empty) empty.classList.add('hidden');
-            }
-        }
+        filterAndRenderChannels(false);
     });
 }
 
 /**
- * Initializes the 3-column Live TV page, resetting state variables, initializing the unified
- * LiveStreamEngine on PC only, registering O(1) spatial navigation, and starting progressive IPTV loading.
+ * Initializes the three-column Live TV page, restores its guide state and starts progressive IPTV loading.
  * 
  * @param {object} params - Routing parameters.
  */
@@ -249,23 +163,25 @@ export async function init(params) {
     console.log('Live TV List UI initializing...');
 
     isPageActive = true;
-    searchQuery = '';
-    activeCategoryKey = 'all';
+    window.liveTvGetAdjacentChannelRow = getAdjacentChannelRow;
+    window.liveTvPreferredChannelRow = getPreferredChannelRow;
+    guideAccountKey = getNamespacedKey('settings');
+    sourceManager.configureForAccount(loadMergedSettings(), guideAccountKey);
+    const savedGuide = Router.currentPage === 'tv-player' && window.liveTvState?.guideState?.accountKey === guideAccountKey
+        ? window.liveTvState.guideState : null;
+    searchQuery = savedGuide?.searchQuery || '';
+    activeCategoryKey = savedGuide?.categoryKey || 'all';
+    pendingRestoreChannel = savedGuide ? window.liveTvState.channels?.[window.liveTvState.lastPlayedIndex ?? window.liveTvState.currentIndex] : null;
     selectedChannel = null;
     cleanupPreview();
     initPreviewEngine();
 
-    const originalLoadPage = Router.loadPage;
-    const originalGoBack = Router.goBack;
-
     /**
-     * Restores the original Router methods and tears down all timers, EPG buffers, and subscribers.
+     * Tears down all timers, EPG buffers, and subscribers when Router unmounts the guide.
      */
     const restoreRouter = () => {
         isPageActive = false;
         activeSourceLoadId++;
-        Router.loadPage = originalLoadPage;
-        Router.goBack = originalGoBack;
         if (activeProgressCallback) {
             sourceManager.unsubscribeProgress(activeProgressCallback);
             activeProgressCallback = null;
@@ -279,43 +195,28 @@ export async function init(params) {
         searchDebounceTimer = null;
         previewTimeout = null;
         scrollRafPending = false;
+        windowResizeObserver?.disconnect();
+        windowResizeObserver = null;
+        channelRows.clear();
+        channelWindow = null;
+        rowPitch = 0;
+        renderedFilterKey = '';
+        selectedRow = null;
+        delete window.liveTvGetAdjacentChannelRow;
+        delete window.liveTvPreferredChannelRow;
         activeRestoreRouter = null;
         SpatialNav.setPageLogic(null);
         EpgManager.clearGuideCache();
-        if (liveTvPageBackHandler) {
-            SpatialNav.popBackHandler(liveTvPageBackHandler);
-            liveTvPageBackHandler = null;
-        }
     };
     activeRestoreRouter = restoreRouter;
 
-    SpatialNav.setPageLogic({ findNext: findNextLiveTvFocus });
-
-    /**
-     * Wraps Router.loadPage to cleanup the preview player before navigating.
-     */
-    Router.loadPage = async function(pageName, paramsArg, addToHistory, targetFocus, isBackTransition) {
-        destroyPreviewEngine();
-        restoreRouter();
-        return originalLoadPage.call(Router, pageName, paramsArg, addToHistory, targetFocus, isBackTransition);
-    };
-
-    /**
-     * Wraps Router.goBack to cleanup the preview player before navigating back.
-     */
-    Router.goBack = function(fallbackPage, fallbackParams) {
-        destroyPreviewEngine();
-        restoreRouter();
-        return originalGoBack.call(Router, fallbackPage, fallbackParams);
-    };
-
     const searchInput = document.getElementById('search-input');
     if (searchInput) {
-        searchInput.value = '';
+        searchInput.value = searchQuery;
     }
     const clearBtn = document.getElementById('search-clear');
     if (clearBtn) {
-        clearBtn.classList.add('hidden');
+        clearBtn.classList.toggle('hidden', !searchQuery);
     }
 
     if (window.i18n) window.i18n.applyTranslations();
@@ -328,7 +229,7 @@ export async function init(params) {
         console.log(`[LiveTV] Instant render from memory cache: ${allChannels.length} channels (complete: ${sourceManager.isCacheComplete})`);
         renderCategoriesList();
         filterAndRenderChannels(true);
-        SpatialNav.focusFirst();
+        if (!document.querySelector('.focused')) SpatialNav.focusFirst();
         if (sourceManager.hasFreshCache()) {
             return;
         }
@@ -344,11 +245,11 @@ export async function init(params) {
         console.error('[LiveTV] Error in background source loading:', err);
     });
 
-    SpatialNav.focusFirst();
+    if (!document.querySelector('.focused')) SpatialNav.focusFirst();
 }
 
 /**
- * Tears down the active Live TV preview stream and restores Router hooks when navigating away.
+ * Tears down the active Live TV preview stream and page state when navigating away.
  */
 export function destroy() {
     destroyPreviewEngine();
@@ -578,11 +479,6 @@ async function loadAllSources(loadToken = activeSourceLoadId) {
     try {
         if (empty) empty.classList.add('hidden');
 
-        const settings = loadMergedSettings();
-        if (!sourceManager._inFlightPromise) {
-            sourceManager.registerDefaultProviders(settings);
-        }
-
         let initialRenderDone = sourceManager.cachedChannels.length > 0;
         const onProgressUpdate = (progressChannels) => {
             if (!isPageActive || loadToken !== activeSourceLoadId) return;
@@ -600,14 +496,7 @@ async function loadAllSources(loadToken = activeSourceLoadId) {
                     progressiveRenderTimer = null;
                     if (!isPageActive || loadToken !== activeSourceLoadId) return;
                     renderCategoriesList();
-                    updateFilteredChannelsArray();
-                    const container = document.getElementById('channels-list');
-                    const hasSkeletons = Boolean(container && container.querySelector('.is-skeleton'));
-                    if (container && (container.children.length === 0 || hasSkeletons)) {
-                        filterAndRenderChannels(false);
-                    } else if (renderedCount < getChunkSize() && filteredChannels.length > renderedCount) {
-                        renderNextChunk();
-                    }
+                    filterAndRenderChannels(false);
                 }, 400);
             }
         };
@@ -653,7 +542,7 @@ function updateFilteredChannelsArray() {
     const baseBucket = sourceManager.getChannelsByCategory(activeCategoryKey);
     const q = searchQuery.toLowerCase().trim();
     if (!q) {
-        filteredChannels = baseBucket;
+        filteredChannels = baseBucket.slice();
         return;
     }
 
@@ -671,32 +560,47 @@ function updateFilteredChannelsArray() {
  * @param {boolean} [resetFocus=false] - Whether to reset SpatialNav focus after rendering.
  */
 function filterAndRenderChannels(resetFocus = false) {
-    updateFilteredChannelsArray();
-
     const container = document.getElementById('channels-list');
-    const prevScrollTop = container ? container.scrollTop : 0;
-    const focusedChanEl = document.querySelector('#channels-list .focused');
-    const focusedChanUrl = focusedChanEl ? focusedChanEl.dataset.url : null;
-
-    windowStartIndex = 0;
-    renderedCount = 0;
-    if (container) {
-        container.innerHTML = '';
-        container.scrollTop = 0;
+    if (!container) return;
+    const oldFocus = container.querySelector('.focused');
+    const oldMeta = oldFocus ? rowMetaMap.get(oldFocus) : null;
+    const filterKey = activeCategoryKey + '\n' + searchQuery;
+    const sameFilter = renderedFilterKey === filterKey;
+    renderedFilterKey = filterKey;
+    const oldScrollIndex = rowPitch ? Math.floor(container.scrollTop / rowPitch) : 0;
+    const oldVisibleCount = rowPitch ? Math.ceil(container.clientHeight / rowPitch) : 0;
+    const focusWasVisible = oldMeta && oldMeta.index >= oldScrollIndex && oldMeta.index <= oldScrollIndex + oldVisibleCount;
+    const preservedChannel = pendingRestoreChannel || (sameFilter ? (focusWasVisible ? oldMeta.channel : filteredChannels[oldScrollIndex] || selectedChannel) : null);
+    updateFilteredChannelsArray();
+    const matchedIndex = preservedChannel ? filteredChannels.findIndex(channel => channel.id === preservedChannel.id && channel.url === preservedChannel.url) : -1;
+    const anchorIndex = matchedIndex >= 0 ? matchedIndex : Math.min(sameFilter ? oldScrollIndex : 0, Math.max(0, filteredChannels.length - 1));
+    const shouldRestore = Boolean(focusWasVisible || pendingRestoreChannel && matchedIndex >= 0);
+    const keepExistingRows = sameFilter && !pendingRestoreChannel && channelWindow?.isConnected && anchorIndex === (focusWasVisible ? oldMeta.index : oldScrollIndex)
+        && [...channelRows].every(([index, row]) => rowMetaMap.get(row)?.channel === filteredChannels[index]);
+    if (pendingRestoreChannel && matchedIndex >= 0) pendingRestoreChannel = null;
+    if (keepExistingRows && filteredChannels.length > 0) {
+        renderChannelWindow(oldScrollIndex);
+        return;
     }
+    channelRows.clear();
+    channelWindow = null;
+    selectedRow = null;
+    rowPitch = 0;
+    container.replaceChildren();
 
     const empty = document.getElementById('no-channels-message');
     if (filteredChannels.length === 0) {
         if (empty) empty.classList.remove('hidden');
+        selectedChannel = null;
+        cleanupPreview();
+        previewEngine?.stop();
     } else {
         if (empty) empty.classList.add('hidden');
-        renderNextChunk(focusedChanUrl);
-
-        if (container && focusedChanUrl) {
-            container.scrollTop = prevScrollTop;
-        }
-
-        if (resetFocus && !document.querySelector('.focused')) {
+        renderChannelWindow(anchorIndex, shouldRestore ? true : 'start');
+        const channel = filteredChannels[anchorIndex];
+        if (selectedChannel?.url !== channel.url) showChannelDetail(channel);
+        if (shouldRestore) SpatialNav.setFocus(channelRows.get(anchorIndex));
+        else if (resetFocus && !document.querySelector('.focused')) {
             SpatialNav.focusFirst();
         }
     }
@@ -712,6 +616,15 @@ async function showChannelDetail(channel) {
     const isInitialSelection = !selectedChannel;
     selectedChannel = channel;
     const reqId = ++detailRequestId;
+    EpgManager.cancelPendingGuideRequests();
+    previewEngine?.stop();
+    selectedRow?.classList.remove('is-selected');
+    selectedRow = [...channelRows.values()].find(row => rowMetaMap.get(row)?.channel.url === channel.url) || null;
+    selectedRow?.classList.add('is-selected');
+    const previewTitle = document.getElementById('preview-channel-name');
+    if (previewTitle) previewTitle.textContent = channel.name || '';
+    const previewTarget = document.getElementById('livetv-preview-card');
+    if (previewTarget) previewTarget.onclick = () => playChannel(selectedChannel);
 
     if (detailUiDebounceTimer) {
         clearTimeout(detailUiDebounceTimer);
@@ -766,9 +679,6 @@ async function showChannelDetail(channel) {
         if (upcomingSection) upcomingSection.classList.add('hidden');
         if (upcomingListEl) upcomingListEl.innerHTML = '';
 
-        if (previewEngine) {
-            previewEngine.stop();
-        }
     };
 
     if (isInitialSelection) {
@@ -845,6 +755,12 @@ async function showChannelDetail(channel) {
  * Stops active preview playback, resets the preview card playing state, and hides the loading spinner.
  */
 function cleanupPreview() {
+    detailRequestId++;
+    EpgManager.cancelPendingGuideRequests();
+    if (detailUiDebounceTimer) {
+        clearTimeout(detailUiDebounceTimer);
+        detailUiDebounceTimer = null;
+    }
     if (previewTimeout) {
         clearTimeout(previewTimeout);
         previewTimeout = null;
@@ -886,8 +802,9 @@ function playChannel(channel) {
     if (!channel || !channel.url) return;
     const index = filteredChannels.findIndex(c => c.url === channel.url);
     window.liveTvState = {
-        channels: filteredChannels,
-        currentIndex: index >= 0 ? index : 0
+        channels: Object.freeze(filteredChannels.slice()),
+        currentIndex: index >= 0 ? index : 0,
+        guideState: { accountKey: guideAccountKey, categoryKey: activeCategoryKey, searchQuery }
     };
 
     destroyPreviewEngine();
@@ -907,16 +824,6 @@ function playChannel(channel) {
 function setupEventListeners() {
     const searchInput = document.getElementById('search-input');
     const clearBtn = document.getElementById('search-clear');
-
-    if (!liveTvPageBackHandler) {
-        liveTvPageBackHandler = () => {
-            if (SpatialNav.currentPageLogic && typeof SpatialNav.currentPageLogic.handleBack === 'function') {
-                return SpatialNav.currentPageLogic.handleBack();
-            }
-            return false;
-        };
-        SpatialNav.pushBackHandler(liveTvPageBackHandler);
-    }
 
     if (searchInput) {
         searchInput.oninput = (e) => {
@@ -954,18 +861,25 @@ function setupEventListeners() {
     const listColumn = document.getElementById('channels-list') || document.querySelector('.livetv-list-column');
     if (listColumn) {
         listColumn.onscroll = () => {
-            if (isAdjustingChannelWindow || scrollRafPending) return;
+            if (scrollRafPending || !channelWindow) return;
             scrollRafPending = true;
             requestAnimationFrame(() => {
                 scrollRafPending = false;
-                if (isAdjustingChannelWindow) return;
-                if (listColumn.scrollTop + listColumn.clientHeight >= listColumn.scrollHeight - 300) {
-                    renderNextChunk();
-                } else if (windowStartIndex > 0 && listColumn.scrollTop <= 250) {
-                    renderPrevChunk();
-                }
+                if (!isPageActive || !listColumn.isConnected || !rowPitch) return;
+                renderChannelWindow(Math.floor(listColumn.scrollTop / rowPitch));
             });
         };
+        if ('ResizeObserver' in window) {
+            windowResizeObserver = new ResizeObserver(() => {
+                if (!isPageActive || !channelWindow || !rowPitch) return;
+                const anchor = Math.floor(listColumn.scrollTop / rowPitch);
+                const previousPitch = rowPitch;
+                measureChannelRows(listColumn);
+                if (previousPitch !== rowPitch) listColumn.scrollTop = anchor * rowPitch;
+                renderChannelWindow(anchor, 'start');
+            });
+            windowResizeObserver.observe(listColumn);
+        }
     }
 
     const channelsListEl = document.getElementById('channels-list');
@@ -983,11 +897,6 @@ function setupEventListeners() {
             if (!meta) return;
             if (!selectedChannel || selectedChannel.url !== meta.channel.url) {
                 showChannelDetail(meta.channel);
-            }
-            if (meta.index >= renderedCount - 5) {
-                renderNextChunk();
-            } else if (meta.index <= windowStartIndex + 3 && windowStartIndex > 0) {
-                renderPrevChunk();
             }
         };
         channelsListEl.onmouseover = (e) => {
@@ -1040,12 +949,17 @@ function getChannelRowPrototype() {
  *
  * @param {object} channel - Channel object to render.
  * @param {number} index - Zero-based index within filteredChannels.
- * @param {string|null} focusedUrl - URL to match for focus restoration.
- * @returns {{ item: HTMLElement, isFocusedTarget: boolean }} Constructed row element and focus match flag.
+ * @returns {HTMLElement} Constructed row element.
  */
-function createChannelRow(channel, index, focusedUrl) {
+function createChannelRow(channel, index) {
     const item = getChannelRowPrototype().cloneNode(true);
-    item.dataset.url = channel.url;
+    item.dataset.channelId = channel.id;
+    item.setAttribute('role', 'button');
+    item.title = channel.name || '';
+    if (selectedChannel?.url === channel.url) {
+        item.classList.add('is-selected');
+        selectedRow = item;
+    }
 
     const rawLogo = channel.logo;
     const useVectorOnly = isLowRamAndroidDevice();
@@ -1069,7 +983,7 @@ function createChannelRow(channel, index, focusedUrl) {
 
     rowMetaMap.set(item, { channel, index });
 
-    return { item, isFocusedTarget: focusedUrl === channel.url };
+    return item;
 }
 
 /**
@@ -1078,6 +992,7 @@ function createChannelRow(channel, index, focusedUrl) {
  * @param {HTMLElement} row - Channel row DOM element being removed.
  */
 function releaseRowMedia(row) {
+    if (selectedRow === row) selectedRow = null;
     const img = row.querySelector('img');
     if (img) {
         img.onerror = null;
@@ -1087,105 +1002,94 @@ function releaseRowMedia(row) {
 }
 
 /**
- * Prepends the previous batch of channel rows when scrolling or navigating upward while
- * enforcing getMaxRenderedNodes() by trimming off-screen bottom rows.
+ * Measures the actual row pitch so absolute positions follow each viewport's CSS.
  */
-function renderPrevChunk() {
-    if (windowStartIndex <= 0) return;
-
-    const container = document.getElementById('channels-list');
-    if (!container) return;
-
-    const chunkSize = getChunkSize();
-    const maxNodes = getMaxRenderedNodes();
-    const newStart = Math.max(0, windowStartIndex - chunkSize);
-    const fragment = document.createDocumentFragment();
-    for (let i = newStart; i < windowStartIndex; i++) {
-        const { item } = createChannelRow(filteredChannels[i], i, null);
-        fragment.appendChild(item);
-    }
-
-    isAdjustingChannelWindow = true;
-    const prevScrollHeight = container.scrollHeight;
-    container.prepend(fragment);
-    const addedHeight = container.scrollHeight - prevScrollHeight;
-    if (addedHeight > 0) {
-        container.scrollTop += addedHeight;
-    }
-    windowStartIndex = newStart;
-
-    while (container.children.length > maxNodes && container.lastElementChild && !container.lastElementChild.classList.contains('focused')) {
-        releaseRowMedia(container.lastElementChild);
-        renderedCount = Math.max(windowStartIndex, renderedCount - 1);
-    }
-    isAdjustingChannelWindow = false;
+function measureChannelRows(container) {
+    rowGap = parseFloat(getComputedStyle(container).rowGap) || 0;
+    const row = channelRows.values().next().value || channelWindow?.firstElementChild;
+    rowPitch = (row?.offsetHeight || (isLowRamAndroidDevice() ? 50 : 42)) + rowGap;
 }
 
 /**
- * Renders the next batch of clean channel rows in #channels-list while keeping total
- * rendered DOM nodes bounded to getMaxRenderedNodes() without layout thrashing.
- *
- * @param {string|null} [preserveFocusedUrl=null] - Optional URL of the channel that should retain focus after re-render.
+ * Renders only the bounded window around the current scroll anchor.
+ * The window represents the entire list height so scrollbar and focus never jump as rows recycle.
  */
-function renderNextChunk(preserveFocusedUrl = null) {
-    if (renderedCount >= filteredChannels.length) return;
-
+function renderChannelWindow(anchorIndex, scrollToAnchor = false) {
     const container = document.getElementById('channels-list');
-    if (!container) return;
+    const total = filteredChannels.length;
+    if (!container || !total) return;
 
-    const currentFocused = document.querySelector('#channels-list .focused');
-    const focusedUrl = preserveFocusedUrl || (currentFocused && currentFocused.dataset.url);
+    if (!channelWindow || !channelWindow.isConnected) {
+        channelWindow = document.createElement('div');
+        channelWindow.className = 'channel-list-window';
+        container.replaceChildren(channelWindow);
+        const first = createChannelRow(filteredChannels[0], 0);
+        channelWindow.appendChild(first);
+        channelRows.set(0, first);
+        measureChannelRows(container);
+        windowStartIndex = 0;
+        windowEndIndex = 0;
+    }
 
-    const chunkSize = getChunkSize();
-    const maxNodes = getMaxRenderedNodes();
-    const start = renderedCount;
-    const end = Math.min(start + chunkSize, filteredChannels.length);
+    channelWindow.style.height = Math.max(0, total * rowPitch - rowGap) + 'px';
+    const index = Math.max(0, Math.min(total - 1, anchorIndex));
+    const visibleCount = Math.max(1, Math.ceil(container.clientHeight / rowPitch));
+    const budget = Math.min(total, Math.max(visibleCount + 4, getMaxRenderedNodes()));
+    if (scrollToAnchor) {
+        container.scrollTop = Math.max(0, index * rowPitch - (scrollToAnchor === 'start' ? 0 : (container.clientHeight - rowPitch) / 2));
+    }
+    const firstVisible = Math.floor(container.scrollTop / rowPitch);
+    const overscan = Math.max(2, Math.floor((budget - visibleCount) / 2));
+    const start = Math.min(Math.max(0, firstVisible - overscan), Math.max(0, total - budget));
+    const end = Math.min(total, start + budget);
+    if (!scrollToAnchor && start === windowStartIndex && end === windowEndIndex) return;
+    windowStartIndex = start;
+    windowEndIndex = end;
 
-    const fragment = document.createDocumentFragment();
-    let refocusTarget = null;
-
-    for (let i = start; i < end; i++) {
-        const { item, isFocusedTarget } = createChannelRow(filteredChannels[i], i, focusedUrl);
-        fragment.appendChild(item);
-        if (isFocusedTarget) {
-            refocusTarget = item;
+    for (const [rowIndex, row] of channelRows) {
+        if (rowIndex < start || rowIndex >= end) {
+            channelRows.delete(rowIndex);
+            releaseRowMedia(row);
         }
     }
 
-    container.appendChild(fragment);
-
-    if (refocusTarget) {
-        refocusTarget.classList.add('focused');
-        refocusTarget.focus({ preventScroll: true });
-    } else if (start === 0 && filteredChannels.length > 0 && !selectedChannel) {
-        showChannelDetail(filteredChannels[0]);
-    }
-
-    renderedCount = end;
-
-    if (container.children.length > maxNodes) {
-        const excess = container.children.length - maxNodes;
-        const toRemove = [];
-        let removedHeight = 0;
-
-        // Batch DOM height reads before removing nodes to avoid interleaved synchronous reflows
-        let node = container.firstElementChild;
-        for (let i = 0; i < excess && node && !node.classList.contains('focused'); i++) {
-            toRemove.push(node);
-            removedHeight += node.offsetHeight;
-            node = node.nextElementSibling;
+    let nextRow = null;
+    for (let rowIndex = end - 1; rowIndex >= start; rowIndex--) {
+        let row = channelRows.get(rowIndex);
+        if (!row) {
+            row = createChannelRow(filteredChannels[rowIndex], rowIndex);
+            channelRows.set(rowIndex, row);
+            channelWindow.insertBefore(row, nextRow);
         }
-
-        if (toRemove.length > 0) {
-            isAdjustingChannelWindow = true;
-            for (let i = 0; i < toRemove.length; i++) {
-                releaseRowMedia(toRemove[i]);
-                windowStartIndex++;
-            }
-            if (removedHeight > 0) {
-                container.scrollTop = Math.max(0, container.scrollTop - removedHeight);
-            }
-            isAdjustingChannelWindow = false;
-        }
+        row.style.top = (rowIndex * rowPitch) + 'px';
+        nextRow = row;
     }
+}
+
+/**
+ * Materializes the adjacent logical channel before spatial focus crosses a virtual window boundary.
+ */
+export function getAdjacentChannelRow(current, direction) {
+    const meta = rowMetaMap.get(current);
+    if (!meta) return null;
+    const index = meta.index + (direction === 'down' ? 1 : -1);
+    if (index < 0 || index >= filteredChannels.length) return null;
+    const container = document.getElementById('channels-list');
+    if (!container) return null;
+    const top = index * rowPitch;
+    if (top < container.scrollTop || top + rowPitch > container.scrollTop + container.clientHeight || !channelRows.has(index)) {
+        renderChannelWindow(index, true);
+    }
+    return channelRows.get(index) || null;
+}
+
+/** Prefers the selected visible row or the first row in the viewport after wheel/touch scrolling. */
+function getPreferredChannelRow() {
+    const container = document.getElementById('channels-list');
+    if (!container || !rowPitch) return null;
+    const first = Math.max(0, Math.floor(container.scrollTop / rowPitch));
+    const visibleEnd = first + Math.ceil(container.clientHeight / rowPitch);
+    const selectedIndex = selectedRow && rowMetaMap.get(selectedRow)?.index;
+    if (selectedRow?.isConnected && selectedIndex >= first && selectedIndex <= visibleEnd) return selectedRow;
+    return channelRows.get(first) || null;
 }

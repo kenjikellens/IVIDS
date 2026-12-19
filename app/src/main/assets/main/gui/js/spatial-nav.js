@@ -28,6 +28,8 @@ const KEY_MAP = {
 export const SpatialNav = {
     focusableSelector: '.focusable',
     focusTrapContainer: null,
+    focusTrapStack: [],
+    focusVersion: 0,
     currentPageLogic: null,
     lastFocusedElement: null,
     _initialized: false,
@@ -219,12 +221,14 @@ export const SpatialNav = {
 
         window.addEventListener('keydown', (e) => {
             this.isMouseInteraction = false;
+            document.documentElement.classList.add('is-keyboard-navigation');
             this.handleKey(e);
         });
 
         // Add mouse support for focus and input activation
         window.addEventListener('mousedown', (e) => {
             this.isMouseInteraction = true;
+            document.documentElement.classList.remove('is-keyboard-navigation');
             const target = e.target.closest(this.focusableSelector);
             if (target) {
                 this.setFocus(target);
@@ -250,6 +254,7 @@ export const SpatialNav = {
         // Track touch interactions to avoid centering layout scroll shift jumps
         window.addEventListener('touchstart', (e) => {
             this.isMouseInteraction = true;
+            document.documentElement.classList.remove('is-keyboard-navigation');
         }, { passive: true });
 
         // Ensure all currently focusable elements have a tabindex
@@ -314,23 +319,7 @@ export const SpatialNav = {
             }
         }
 
-        const isTouchOrMobile = this.isMouseInteraction || this.isPortrait();
-        const current = document.querySelector('.focused');
-
-        // If focused on sidebar in D-pad mode, return focus to main content and prevent page navigation
-        const sidebar = document.getElementById('sidebar-container');
-        if (!isTouchOrMobile && sidebar && current && sidebar.contains(current)) {
-            const mainView = this.getMainView();
-            if (mainView) {
-                const firstFocusable = mainView.querySelector(this.focusableSelector);
-                if (firstFocusable && this.isVisible(firstFocusable)) {
-                    this.setFocus(firstFocusable);
-                    return true;
-                }
-            }
-            this.focusFirst();
-            return true;
-        }
+        const isTouchOrMobile = this.isMouseInteraction;
 
         // Delegate to active page logic handleBack in D-pad mode (skip focus-only jumps on touch/mobile)
         if (!isTouchOrMobile && this.currentPageLogic && typeof this.currentPageLogic.handleBack === 'function') {
@@ -406,6 +395,11 @@ export const SpatialNav = {
      * @param {HTMLElement|null} container - Container to scope focus to.
      */
     setFocusTrap(container) {
+        if (container && this.focusTrapContainer && this.focusTrapContainer !== container) {
+            const previousIndex = this.focusTrapStack.indexOf(container);
+            if (previousIndex !== -1) this.focusTrapStack.splice(previousIndex);
+            else this.focusTrapStack.push(this.focusTrapContainer);
+        }
         this.focusTrapContainer = container;
         if (container) {
             // Force tabindex update for new container elements immediately
@@ -419,7 +413,18 @@ export const SpatialNav = {
     /**
      * Clears active focus trap container and restores global focus scope.
      */
-    clearFocusTrap() {
+    clearFocusTrap(container = this.focusTrapContainer) {
+        this.focusTrapStack = this.focusTrapStack.filter(scope => scope !== container);
+        if (this.focusTrapContainer !== container) return;
+        this.focusTrapContainer = this.focusTrapStack.pop() || null;
+        while (this.focusTrapContainer && (!this.focusTrapContainer.isConnected || this.focusTrapContainer.classList.contains('hidden') || this.focusTrapContainer.getAttribute('aria-hidden') === 'true')) {
+            this.focusTrapContainer = this.focusTrapStack.pop() || null;
+        }
+    },
+
+    /** Discards all focus scopes when the active route is destroyed. */
+    resetFocusTraps() {
+        this.focusTrapStack = [];
         this.focusTrapContainer = null;
     },
 
@@ -430,7 +435,9 @@ export const SpatialNav = {
      * @returns {boolean} True if the element is visible and focusable, false otherwise.
      */
     isVisible(el) {
-        if (!el) return false;
+        if (!el || !el.isConnected || el.disabled || el.closest('[hidden], [inert], [aria-hidden="true"], .hidden')) return false;
+        if (this.focusTrapContainer && !this.focusTrapContainer.contains(el)) return false;
+        if (el.closest('.tv-overlay:not(.show)')) return false;
 
         // Size check first: non-rendered elements fail immediately without expensive computed style walks
         if (el.offsetWidth === 0 || el.offsetHeight === 0) return false;
@@ -465,10 +472,11 @@ export const SpatialNav = {
         return true;
     },
 
+    /** Focuses the first eligible item in the active scope or page. */
     focusFirst() {
         const scope = this.focusTrapContainer || document;
 
-        if (this.currentPageLogic && this.currentPageLogic.getDefaultFocus) {
+        if (!this.focusTrapContainer && this.currentPageLogic && this.currentPageLogic.getDefaultFocus) {
             const el = this.currentPageLogic.getDefaultFocus();
             if (this.isVisible(el)) {
                 this.setFocus(el);
@@ -499,8 +507,10 @@ export const SpatialNav = {
         }
     },
 
+    /** Applies spatial focus to an eligible element and keeps it visible. */
     setFocus(element) {
         if (!element || !this.isVisible(element)) return;
+        this.focusVersion++;
 
         // Debounced pre-fetch for media items (250ms delay to prevent network storms during rapid arrow navigation)
         if (element.dataset.id && element.dataset.type) {
@@ -709,6 +719,16 @@ export const SpatialNav = {
 
         if (!isNav && !isAction && !isBack && !isNum && !isMedia) return;
 
+        // Back is valid even when player controls are hidden or no element has focus.
+        if (isBack) {
+            const active = document.activeElement;
+            const editable = active?.isContentEditable || (['INPUT', 'TEXTAREA'].includes(active?.tagName) && !active.readOnly);
+            if (keyCode === 8 && editable) return;
+            e.preventDefault();
+            if (!e.repeat) this.back();
+            return;
+        }
+
         // Allow active page controller to intercept key before core engine handling
         if (this.currentPageLogic && typeof this.currentPageLogic.handleKey === 'function') {
             try {
@@ -772,25 +792,6 @@ export const SpatialNav = {
             return;
         }
 
-        // Back keys
-        if (isBack) {
-            // If focused on an active input, and keyCode is 8 (Backspace), do NOT run back handlers,
-            // let the browser handle character deletion natively.
-            const isEditingInput = current && (current.tagName === 'INPUT' || current.tagName === 'TEXTAREA') && !current.readOnly;
-            if (isEditingInput && keyCode === 8) {
-                return;
-            }
-
-            e.preventDefault();
-            const delay = window.ActionDelayManager ? window.ActionDelayManager.getInstance().getDelay() : 0;
-            if (delay > 0) {
-                setTimeout(() => this.back(), delay);
-            } else {
-                this.back();
-            }
-            return;
-        }
-
         // Numeric keys (0-9)
         if (isNum && (current.tagName === 'INPUT' || current.tagName === 'TEXTAREA')) {
             if (!current.readOnly) {
@@ -819,7 +820,7 @@ export const SpatialNav = {
      */
     findNext(current, direction) {
         // 0. Check for page-specific spatial logic override
-        if (this.currentPageLogic && typeof this.currentPageLogic.findNext === 'function') {
+        if (!this.focusTrapContainer && this.currentPageLogic && typeof this.currentPageLogic.findNext === 'function') {
             const overrideNode = this.currentPageLogic.findNext(current, direction);
             if (overrideNode && this.isVisible(overrideNode)) {
                 return overrideNode;
@@ -831,7 +832,7 @@ export const SpatialNav = {
         // 1. Check for manual override (data-nav-up, data-nav-down, etc.)
         const override = current.getAttribute(`data-nav-${direction}`);
         if (override) {
-            const target = scope.querySelector(override) || document.querySelector(override);
+            const target = scope.querySelector(override);
             if (this.isVisible(target)) return target;
         }
 

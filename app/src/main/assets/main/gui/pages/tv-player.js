@@ -78,6 +78,7 @@ export async function init(params) {
     const offlineFallback = document.getElementById('tv-offline-fallback');
 
     let currentStreamUrl = '';
+    let hudFrame = null;
     const aspectModes = ['contain', 'cover', 'fill'];
     let currentAspectIndex = 0;
 
@@ -103,7 +104,7 @@ export async function init(params) {
             channelLogo.onerror = null;
             channelLogo.src = 'images/livetv.svg';
         };
-        channelLogo.src = safeUrl;
+        if (channelLogo.getAttribute('src') !== safeUrl) channelLogo.src = safeUrl;
     }
 
     /** Checks whether the Stream Options panel is currently visible. */
@@ -317,6 +318,9 @@ export async function init(params) {
             }
         },
         onPlaying: (ch, quality) => {
+            if (window.liveTvState && ch?.url === getCurrentChannel()?.url) {
+                window.liveTvState.lastPlayedIndex = window.liveTvState.currentIndex;
+            }
             console.log(`[TVPlayer] Playback active: "${ch?.name || title?.textContent || 'stream'}" (${quality || 'HD'})`);
             if (offlineFallback) offlineFallback.classList.add('hidden');
             if (loader) {
@@ -336,7 +340,7 @@ export async function init(params) {
             }
             if (offlineFallback) offlineFallback.classList.remove('hidden');
             Toast.show(I18n.t('livetv.streamOffline'), { type: 'warning' });
-            showOverlay(true);
+            showOverlay(false);
         }
     });
 
@@ -473,7 +477,11 @@ export async function init(params) {
      */
     const showOverlay = (shouldFocus = true) => {
         const wasHidden = overlay && !overlay.classList.contains('show');
-        if (overlay) overlay.classList.add('show');
+        if (overlay) {
+            overlay.inert = false;
+            overlay.removeAttribute('aria-hidden');
+            overlay.classList.add('show');
+        }
 
         if (shouldFocus) {
             const hasFocusedInside = overlay && overlay.querySelector('.focused');
@@ -503,6 +511,8 @@ export async function init(params) {
             if (document.activeElement && overlay.contains(document.activeElement)) {
                 document.activeElement.blur();
             }
+            overlay.inert = true;
+            overlay.setAttribute('aria-hidden', 'true');
         }
     };
 
@@ -522,11 +532,23 @@ export async function init(params) {
 
         window.liveTvState.currentIndex = newIndex;
         const nextChannel = channels[newIndex];
+        epgRequestId++;
+        EpgManager.cancelPendingGuideRequests();
+        playerEngine?.stop();
+        if (loader) {
+            loader.classList.add('hidden');
+            loader.style.display = 'none';
+        }
 
         if (zappingHud && zappingName) {
-            zappingName.textContent = nextChannel.name || '';
-            zappingHud.classList.remove('hidden');
-            zappingHud.style.display = 'flex';
+            if (hudFrame === null) {
+                hudFrame = requestAnimationFrame(() => {
+                    hudFrame = null;
+                    zappingName.textContent = getCurrentChannel()?.name || '';
+                    zappingHud.classList.remove('hidden');
+                    zappingHud.style.display = 'flex';
+                });
+            }
 
             clearTimeout(zappingHudTimeout);
             zappingHudTimeout = setTimeout(() => {
@@ -535,8 +557,6 @@ export async function init(params) {
             }, 2500);
         }
 
-        if (title) title.textContent = nextChannel.name || '';
-        updateChannelLogo(nextChannel.logo || '');
         const tvEpgEl = document.getElementById('tv-epg');
         if (tvEpgEl) {
             tvEpgEl.textContent = '';
@@ -549,11 +569,13 @@ export async function init(params) {
         }
         zapDebounceTimer = setTimeout(() => {
             zapDebounceTimer = null;
+            if (title) title.textContent = nextChannel.name || '';
+            updateChannelLogo(nextChannel.logo || '');
             updateEpgInfo(nextChannel.name, nextChannel.group || '', nextChannel.tvgId || '');
             loadStream(nextChannel, nextChannel.headers);
         }, 250);
 
-        showOverlay(false);
+        hideOverlay();
     };
 
     /**
@@ -609,6 +631,7 @@ export async function init(params) {
         }
         clearTimeout(overlayTimeout);
         clearTimeout(zappingHudTimeout);
+        if (hudFrame !== null) cancelAnimationFrame(hudFrame);
         if (zapDebounceTimer) {
             clearTimeout(zapDebounceTimer);
             zapDebounceTimer = null;

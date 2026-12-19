@@ -22,7 +22,7 @@ const ALLOWED_GENRE_MAP = new Map(ALLOWED_GENRES.map(g => [g.toLowerCase(), g]))
 const CHANNEL_NAME_COLLATOR = typeof Intl !== 'undefined' ? new Intl.Collator(undefined, { sensitivity: 'base' }) : null;
 const LIVETV_IDB_NAME = 'ivids-livetv-cache';
 const LIVETV_IDB_STORE = 'snapshots';
-const LIVETV_IDB_KEY = 'channels_v1';
+const LIVETV_IDB_KEY = 'channels_v2';
 const DISK_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 export class SourceManager {
@@ -40,6 +40,9 @@ export class SourceManager {
         this._deferredProviders = [];
         this._progressSubscribers = new Set();
         this._brokenUrlsSet = null;
+        this._providerGeneration = 0;
+        this._configurationKey = null;
+        this._hasPrivateProviders = false;
         this.cacheTtlMs = 15 * 60 * 1000; // 15 minutes
     }
 
@@ -93,12 +96,13 @@ export class SourceManager {
                     resolve(null);
                     return;
                 }
-                const req = indexedDB.open(LIVETV_IDB_NAME, 1);
+                const req = indexedDB.open(LIVETV_IDB_NAME, 2);
                 req.onupgradeneeded = () => {
                     const db = req.result;
                     if (!db.objectStoreNames.contains(LIVETV_IDB_STORE)) {
                         db.createObjectStore(LIVETV_IDB_STORE);
                     }
+                    req.transaction.objectStore(LIVETV_IDB_STORE).delete('channels_v1');
                 };
                 req.onsuccess = () => resolve(req.result);
                 req.onerror = () => resolve(null);
@@ -148,15 +152,19 @@ export class SourceManager {
      */
     async _writeCachedSnapshot(channels) {
         if (!Array.isArray(channels) || channels.length === 0) return;
+        const generation = this._providerGeneration;
         const db = await this._openCacheDb();
         if (!db) return;
+        if (generation !== this._providerGeneration || this._hasPrivateProviders) { db.close(); return; }
         try {
-            const compact = channels.map(c => ({
+            const safeUrl = url => typeof url === 'string' && !/[?&](?:token|username|password|api[_-]?key|auth|secret)=|\/(?:live|movie|series)\/[^/]+\/[^/]+\/|^https?:\/\/[^/]+:[^/]+@/i.test(url);
+            const publicChannels = channels.filter(c => safeUrl(c.url));
+            const compact = publicChannels.map(c => ({
                 id: c.id,
                 name: c.rawName || c.name,
                 url: c.url,
-                fallbackUrls: c.fallbackUrls,
-                logo: c.logo,
+                fallbackUrls: (c.fallbackUrls || []).filter(safeUrl),
+                logo: safeUrl(c.logo) ? c.logo : '',
                 group: c.group,
                 groupTags: c.groupTags,
                 country: c.country,
@@ -164,12 +172,12 @@ export class SourceManager {
                 tvgId: c.tvgId,
                 sourceName: c.sourceName,
                 sourcePriority: c.sourcePriority,
-                headers: c.headers,
+                headers: Object.fromEntries(Object.entries(c.headers || {}).filter(([key, value]) => ['user-agent', 'referer', 'origin'].includes(key.toLowerCase()) && safeUrl(value))),
                 isSports: c.isSports,
                 isLiveMatch: c.isLiveMatch
             }));
             const tx = db.transaction(LIVETV_IDB_STORE, 'readwrite');
-            tx.objectStore(LIVETV_IDB_STORE).put({ timestamp: Date.now(), channels: compact }, LIVETV_IDB_KEY);
+            tx.objectStore(LIVETV_IDB_STORE).put({ timestamp: Date.now(), channels: compact, complete: !this._hasPrivateProviders && compact.length === channels.length }, LIVETV_IDB_KEY);
             tx.oncomplete = () => { try { db.close(); } catch (_) {} };
             tx.onerror = () => { try { db.close(); } catch (_) {} };
         } catch (_) {
@@ -236,6 +244,14 @@ export class SourceManager {
      */
     registerDefaultProviders(settings = {}) {
         this.providers.clear();
+        const configuredUrls = [...(settings.m3uPlaylists || []).map(item => item?.url), settings.m3uUrl, settings.xtreamServer];
+        this._hasPrivateProviders = configuredUrls.some(Boolean);
+        if (typeof window !== 'undefined' && typeof window.AndroidSettings?.setLanProviderHosts === 'function') {
+            const hosts = configuredUrls.flatMap(url => {
+                try { return url ? [new URL(url).hostname] : []; } catch { return []; }
+            });
+            window.AndroidSettings.setLanProviderHosts(hosts);
+        }
 
         // 1. Curated Regional and Global M3U catalogs (Free-TV Global, NL, BE, ES, FR, DE, PT, IT, UK, USA)
         REGIONAL_CATALOG.forEach(entry => {
@@ -285,6 +301,15 @@ export class SourceManager {
             const xtream = new XtreamProvider(settings.xtreamServer, settings.xtreamUser, settings.xtreamPassword);
             this.registerProvider(xtream);
         }
+    }
+
+    /** Invalidates previous-account channels whenever the explicit provider configuration changes. */
+    configureForAccount(settings, accountKey) {
+        const configurationKey = JSON.stringify([accountKey, settings.m3uPlaylists || [], settings.m3uUrl || '', settings.xtreamServer || '', settings.xtreamUser || '', settings.xtreamPassword || '']);
+        if (configurationKey === this._configurationKey) return;
+        this.clearCache();
+        this._configurationKey = configurationKey;
+        this.registerDefaultProviders(settings);
     }
 
     /**
@@ -534,6 +559,7 @@ export class SourceManager {
         }
 
         const enabledProviders = Array.from(this.providers.values()).filter(p => p.enabled);
+        const generation = this._providerGeneration;
         if (enabledProviders.length === 0) return [];
 
         const lowRam = SourceManager.isLowRamDevice();
@@ -558,6 +584,7 @@ export class SourceManager {
         let progressFlushTimer = null;
 
         const notifySubscribers = (list) => {
+            if (generation !== this._providerGeneration) return;
             this._progressSubscribers.forEach(cb => {
                 try {
                     cb(list);
@@ -568,6 +595,7 @@ export class SourceManager {
         };
 
         const flushProgress = () => {
+            if (generation !== this._providerGeneration) return;
             if (progressFlushTimer) {
                 clearTimeout(progressFlushTimer);
                 progressFlushTimer = null;
@@ -582,6 +610,7 @@ export class SourceManager {
             try {
                 if (!forceRefresh && fallbackChannels.length === 0) {
                     const snapshot = await this._readCachedSnapshot();
+                    if (generation !== this._providerGeneration) return [];
                     if (snapshot && snapshot.channels.length > 0) {
                         const hydrated = [];
                         for (let i = 0; i < snapshot.channels.length; i++) {
@@ -595,6 +624,7 @@ export class SourceManager {
                                 await new Promise(resolve => setTimeout(resolve, 0));
                             }
                         }
+                        if (generation !== this._providerGeneration) return [];
                         fallbackChannels = hydrated;
                         this.cachedChannels = hydrated;
                         this._rebuildCategoryIndex(hydrated, true);
@@ -604,7 +634,8 @@ export class SourceManager {
                         const isSnapshotFresh = (Date.now() - snapshot.timestamp) < this.cacheTtlMs;
                         console.log(`[SourceManager] Hydrated ${hydrated.length} channels from IndexedDB (age: ${ageSec}s, fresh: ${isSnapshotFresh})`);
 
-                        if (isSnapshotFresh) {
+                        if (generation !== this._providerGeneration) return [];
+                        if (isSnapshotFresh && snapshot.complete && !this._hasPrivateProviders) {
                             this.lastFetchTimestamp = snapshot.timestamp;
                             this.isCacheComplete = true;
                             return this.cachedChannels;
@@ -615,6 +646,7 @@ export class SourceManager {
                 const brokenSet = await this._loadBrokenUrlsSet();
 
                 await this._runProviderPool(providerList, concurrency, (channels) => {
+                    if (generation !== this._providerGeneration) return;
                     const changed = this._ingestProviderChannels(channels, brokenSet, byNormalizedUrl, merged);
                     // Only push incremental progress before any snapshot/prior channels are visible to avoid wiping active rows mid-refresh
                     if (changed && fallbackChannels.length === 0 && !hasInitialChannels) {
@@ -627,6 +659,7 @@ export class SourceManager {
                         }
                     }
                 });
+                if (generation !== this._providerGeneration) return [];
 
                 if (progressFlushTimer) {
                     clearTimeout(progressFlushTimer);
@@ -662,8 +695,10 @@ export class SourceManager {
                     clearTimeout(progressFlushTimer);
                     progressFlushTimer = null;
                 }
-                this._inFlightPromise = null;
-                this._progressSubscribers.clear();
+                if (generation === this._providerGeneration) {
+                    this._inFlightPromise = null;
+                    this._progressSubscribers.clear();
+                }
             }
         })();
 
@@ -688,6 +723,7 @@ export class SourceManager {
         }
 
         const deferred = [...this._deferredProviders];
+        const generation = this._providerGeneration;
         this._deferredProviders = [];
 
         this._deferredPromise = (async () => {
@@ -701,6 +737,7 @@ export class SourceManager {
             await this._runProviderPool(deferred, 3, (channels) => {
                 this._ingestProviderChannels(channels, brokenSet, byNormalizedUrl, merged);
             });
+            if (generation !== this._providerGeneration) return [];
 
             this._sortChannels(merged);
             this.cachedChannels = merged;
@@ -730,6 +767,7 @@ export class SourceManager {
      * Clears internal memory cache and category index.
      */
     clearCache() {
+        this._providerGeneration++;
         this.cachedChannels = [];
         this.categoryIndex.clear();
         this.lastFetchTimestamp = 0;

@@ -202,7 +202,7 @@ export function manageModal(modal, focusTarget = null, onClose = null) {
                 originalParent.appendChild(modal);
             }
         }, 300);
-        SpatialNav.clearFocusTrap();
+        SpatialNav.clearFocusTrap(modal);
         if (triggerElement && SpatialNav.isVisible(triggerElement)) {
             SpatialNav.setFocus(triggerElement);
         } else {

@@ -6,7 +6,17 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.SharedPreferences;
 import android.util.Log;
+import android.util.Base64;
+import android.os.Build;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.webkit.JavascriptInterface;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import org.json.JSONObject;
 import java.util.Map;
 
@@ -18,8 +28,11 @@ import java.util.Map;
 public class SettingsBridge {
     private static final String TAG = "SettingsBridge";
     private static final String PREFS_NAME = "ivids_settings";
+    private static final String KEY_ALIAS = "ivids_settings_aes";
+    private static final String ENCRYPTED_PREFIX = "ivids-gcm-v1:";
     private final Context mContext;
     private final SharedPreferences mPrefs;
+    private SecretKey cachedKey;
 
     /**
      * Constructs a SettingsBridge instance.
@@ -40,7 +53,12 @@ public class SettingsBridge {
     @JavascriptInterface
     public String getString(String key) {
         try {
-            return mPrefs.getString(key, null);
+            String stored = mPrefs.getString(key, null);
+            if (stored == null || Build.VERSION.SDK_INT < 23) return stored;
+            if (stored.startsWith(ENCRYPTED_PREFIX)) return decodePreference(stored);
+            // Migrate old plaintext values only after a successful encrypted write.
+            setString(key, stored);
+            return stored;
         } catch (Exception e) {
             Log.e(TAG, "Error reading from SharedPreferences for key: " + key, e);
             return null;
@@ -54,12 +72,52 @@ public class SettingsBridge {
      * @param value The string value to store.
      */
     @JavascriptInterface
-    public void setString(String key, String value) {
+    public boolean setString(String key, String value) {
         try {
-            mPrefs.edit().putString(key, value).apply();
+            String stored = Build.VERSION.SDK_INT >= 23 ? encodePreference(value) : value;
+            return mPrefs.edit().putString(key, stored).commit();
         } catch (Exception e) {
             Log.e(TAG, "Error writing to SharedPreferences for key: " + key, e);
+            return false;
         }
+    }
+
+    /** Retrieves or generates the device-bound AES key on Android 6 and later. */
+    @androidx.annotation.RequiresApi(23)
+    private synchronized SecretKey storageKey() throws Exception {
+        if (cachedKey != null) return cachedKey;
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        if (store.containsAlias(KEY_ALIAS)) {
+            cachedKey = (SecretKey) store.getKey(KEY_ALIAS, null);
+            return cachedKey;
+        }
+        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .build());
+        cachedKey = generator.generateKey();
+        return cachedKey;
+    }
+
+    /** Encrypts a preference using a new AES-GCM nonce for every write. */
+    @androidx.annotation.RequiresApi(23)
+    private String encodePreference(String value) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, storageKey());
+        String iv = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP);
+        String data = Base64.encodeToString(cipher.doFinal(value.getBytes(StandardCharsets.UTF_8)), Base64.NO_WRAP);
+        return ENCRYPTED_PREFIX + iv + ":" + data;
+    }
+
+    /** Decrypts and authenticates a stored encrypted preference. */
+    @androidx.annotation.RequiresApi(23)
+    private String decodePreference(String stored) throws Exception {
+        String[] parts = stored.substring(ENCRYPTED_PREFIX.length()).split(":", 2);
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE, storageKey(), new GCMParameterSpec(128, Base64.decode(parts[0], Base64.NO_WRAP)));
+        return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
     }
 
     /**
@@ -87,7 +145,7 @@ public class SettingsBridge {
             Map<String, ?> allEntries = mPrefs.getAll();
             JSONObject jsonObject = new JSONObject();
             for (Map.Entry<String, ?> entry : allEntries.entrySet()) {
-                jsonObject.put(entry.getKey(), entry.getValue());
+                jsonObject.put(entry.getKey(), getString(entry.getKey()));
             }
             return jsonObject.toString();
         } catch (Exception e) {

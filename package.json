@@ -10,8 +10,9 @@
   "author": "Kenji Games",
   "license": "ISC",
   "devDependencies": {
-    "electron": "^30.0.0",
-    "electron-builder": "^24.13.3"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "hls.js": "1.7.5"
   },
   "build": {
     "appId": "com.kenjigames.ivids",
@@ -23,6 +24,7 @@
     },
     "files": [
       "main.js",
+      "desktop-stream-proxy.js",
       "preload.js",
       "app/src/main/assets/**/*",
       "!**/*.map"

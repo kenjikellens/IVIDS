@@ -69,6 +69,8 @@ function getPreferredCategoryItem() {
  * @returns {HTMLElement|null} Target channel element.
  */
 function getPreferredChannelCard() {
+    const currentWindow = window.liveTvPreferredChannelRow?.();
+    if (currentWindow && isElementVisible(currentWindow)) return currentWindow;
     const channels = getChannelCards();
     if (channels.length === 0) return null;
     if (lastFocusedChannelCard && channels.includes(lastFocusedChannelCard) && isElementVisible(lastFocusedChannelCard)) {
@@ -220,7 +222,7 @@ export const spatialNavLivetv = {
             lastFocusedChannelCard = activeCard;
 
             if (direction === 'up') {
-                const prev = findAdjacentListItem(activeCard, 'up', '.channel-list-item.focusable, .channel-card.focusable');
+                const prev = window.liveTvGetAdjacentChannelRow?.(activeCard, 'up');
                 if (prev) {
                     lastFocusedChannelCard = prev;
                     return prev;
@@ -228,7 +230,7 @@ export const spatialNavLivetv = {
                 return topControls.length > 0 ? topControls[0] : current;
             }
             if (direction === 'down') {
-                const next = findAdjacentListItem(activeCard, 'down', '.channel-list-item.focusable, .channel-card.focusable');
+                const next = window.liveTvGetAdjacentChannelRow?.(activeCard, 'down');
                 if (next) {
                     lastFocusedChannelCard = next;
                     return next;

@@ -12,6 +12,24 @@ class PersistentStorage {
     /** Static in-memory read-through cache to avoid repeated synchronous Android bridge calls */
     static _memCache = new Map();
 
+    /** Identifies settings and cloud-session keys containing provider credentials or personal data. */
+    static isProtectedKey(key) {
+        return key === 'ivids-settings' || key === 'ivids-cloud-session' || /^ivids-.*-settings$/.test(key);
+    }
+
+    /** Returns the native storage implementation, if available for this key. */
+    static nativeStorage(key) {
+        if (window.AndroidSettings?.getString) return window.AndroidSettings;
+        if (this.isProtectedKey(key) && window.ElectronAPI?.getStoredPreference) {
+            return {
+                getString: window.ElectronAPI.getStoredPreference,
+                setString: window.ElectronAPI.setStoredPreference,
+                remove: window.ElectronAPI.removeStoredPreference
+            };
+        }
+        return null;
+    }
+
     /**
      * Retrieves an item from storage.
      * Checks in-memory cache first, then on Android checks SharedPreferences. If found in SharedPreferences
@@ -26,14 +44,18 @@ class PersistentStorage {
         }
 
         let result = null;
+        const native = PersistentStorage.nativeStorage(key);
+        const protectedKey = PersistentStorage.isProtectedKey(key);
 
-        if (window.AndroidSettings && typeof window.AndroidSettings.getString === 'function') {
+        if (native) {
             try {
-                const nativeValue = window.AndroidSettings.getString(key);
+                const nativeValue = native.getString(key);
                 if (nativeValue !== null && nativeValue !== undefined && nativeValue !== 'null' && nativeValue !== 'undefined') {
                     // Check if it's missing in localStorage and restore it if needed
                     const localValue = localStorage.getItem(key);
-                    if (localValue === null || localValue === 'null' || localValue === 'undefined') {
+                    if (protectedKey) {
+                        localStorage.removeItem(key);
+                    } else if (localValue === null || localValue === 'null' || localValue === 'undefined') {
                         console.log(`PersistentStorage: Restoring key "${key}" from SharedPreferences to localStorage`);
                         localStorage.setItem(key, nativeValue);
                     }
@@ -48,6 +70,11 @@ class PersistentStorage {
             const localValue = localStorage.getItem(key);
             if (localValue !== 'null' && localValue !== 'undefined' && localValue !== null) {
                 result = localValue;
+                try {
+                    if (protectedKey && native?.setString(key, localValue) === true) localStorage.removeItem(key);
+                } catch (error) {
+                    console.warn('PersistentStorage: Could not migrate preference to native storage', error.name);
+                }
             }
         }
 
@@ -69,9 +96,14 @@ class PersistentStorage {
         
         PersistentStorage._memCache.set(key, stringValue);
 
-        if (window.AndroidSettings && typeof window.AndroidSettings.setString === 'function') {
+        const native = PersistentStorage.nativeStorage(key);
+        if (native) {
             try {
-                window.AndroidSettings.setString(key, stringValue);
+                const saved = native.setString(key, stringValue);
+                if (PersistentStorage.isProtectedKey(key) && saved === true) {
+                    localStorage.removeItem(key);
+                    return;
+                }
             } catch (e) {
                 console.error(`PersistentStorage: Error writing "${key}" to AndroidSettings`, e);
             }
@@ -88,9 +120,10 @@ class PersistentStorage {
     static removeItem(key) {
         PersistentStorage._memCache.delete(key);
 
-        if (window.AndroidSettings && typeof window.AndroidSettings.remove === 'function') {
+        const native = PersistentStorage.nativeStorage(key);
+        if (native) {
             try {
-                window.AndroidSettings.remove(key);
+                native.remove(key);
             } catch (e) {
                 console.error(`PersistentStorage: Error removing "${key}" from AndroidSettings`, e);
             }
