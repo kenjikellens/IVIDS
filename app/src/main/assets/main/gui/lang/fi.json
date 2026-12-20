@@ -10,6 +10,7 @@
     "search": "Search",
     "settings": "Settings",
     "playlists": "Playlists",
+    "you": "Sinä",
     "account": "Account",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Switch Account",
     "signIn": "Sign In",
     "createAccount": "Create Account",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Vahvistussähköpostia on pyydetty osoitteeseen {email}. Tarkista saapuneet viestit ja roskaposti.",
     "signOut": "Sign Out",
     "anonymousMode": "Guest Mode",
     "notLoggedIn": "Not Signed In",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "Ei asetettu",
     "tierDirectHttp": "Suora HTTP (Ilmainen)",
     "directHttpAddon": "Ilmainen HTTP-lisäosan URL",
-    "urlRequired": "Anna kelvollinen URL-osoite ennen tallentamista."
+    "urlRequired": "Anna kelvollinen URL-osoite ennen tallentamista.",
+    "playbackSourcesMobile": "Toistolähteet"
   },
   "common": {
     "close": "Close",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Enter the URL of your IPTV playlist (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Save URL",
-    "clear": "Clear"
+    "clear": "Clear",
+    "playlistSettings": "Suoran TV:n soittolistat"
   },
   "profiles": {
     "title": "Who's watching?",
@@ -601,6 +608,16 @@
   "update_status_installing": "Installing Update...",
   "update_status_connecting": "Connecting to Server...",
   "login": {
+    "passwordLabel": "Salasana",
+    "passwordHint": "Vähintään 8 merkkiä",
+    "errorPasswordLength": "Anna vähintään 8 merkin salasana.",
+    "forgotPassword": "Unohditko salasanan?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Jos osoitteella {email} on tili, salasanan palautusviesti on lähetetty. Tarkista saapuneet viestit ja roskaposti.",
+    "verificationSent": "Vahvistussähköpostia on pyydetty osoitteeseen {email}. Tarkista saapuneet viestit ja roskaposti.",
     "title": "Sign In to IVIDS",
     "signInTitle": "Sign In",
     "registerTitle": "Register",

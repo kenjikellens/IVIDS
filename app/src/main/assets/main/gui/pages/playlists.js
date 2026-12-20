@@ -5,6 +5,7 @@ import { SpatialNav } from '../js/spatial-nav.js';
 import { Toast } from '../js/toast.js';
 import { manageModal, attachImageWithLoader } from '../js/utils/ui-helper.js';
 import { escapeHtml, isSafeMediaUrl } from '../js/utils/sanitize.js';
+import { initializeAccountControls, disposeAccountControls } from './account.js?v=20261219-email-address';
 
 /**
  * Formats a localized item count string for playlist cards.
@@ -63,6 +64,7 @@ export const init = async (params = {}) => {
         backBtn.setAttribute('aria-label', window.i18n.t('common.close'));
     }
 
+    initializeAccountControls('playlists');
     render();
     attachListeners();
 };
@@ -136,6 +138,7 @@ function createPlaylistCard(playlist) {
     const isSystem = Boolean(playlist.isSystem || playlist.id === 'history');
     const card = document.createElement('div');
     card.className = 'playlist-card focusable universal-onclick';
+    if (isSystem) card.classList.add('playlist-card--history');
     card.tabIndex = 0;
     card.setAttribute('role', 'button');
     card.dataset.id = playlist.id;
@@ -189,27 +192,28 @@ function createPlaylistCard(playlist) {
 
     const coverContainer = card.querySelector('.playlist-cover');
     const coverImg = card.querySelector('.playlist-cover-img');
+    const showEmptyCover = () => {
+        if (!coverContainer || coverContainer.classList.contains('playlist-cover--empty')) return;
+        const fallbackIcon = document.createElement('img');
+        fallbackIcon.src = 'images/playlists.svg';
+        fallbackIcon.alt = '';
+        fallbackIcon.className = 'playlist-cover__empty-icon';
+        fallbackIcon.setAttribute('aria-hidden', 'true');
+        coverContainer.classList.add('playlist-cover--empty');
+        coverContainer.replaceChildren(fallbackIcon);
+    };
     if (coverImg && imageUrl) {
-        attachImageWithLoader(coverImg, coverContainer, imageUrl, () => {
-            coverImg.remove();
-            if (coverContainer) {
-                coverContainer.classList.add('playlist-cover--empty');
-                if (!coverContainer.querySelector('.playlist-cover__empty-icon')) {
-                    const fallbackIcon = document.createElement('img');
-                    fallbackIcon.src = 'images/playlists.svg';
-                    fallbackIcon.alt = '';
-                    fallbackIcon.className = 'playlist-cover__empty-icon';
-                    fallbackIcon.setAttribute('aria-hidden', 'true');
-                    coverContainer.appendChild(fallbackIcon);
-                }
-            }
-        });
+        attachImageWithLoader(coverImg, coverContainer, imageUrl, showEmptyCover);
     }
-    card.querySelectorAll('.playlist-mosaic-img').forEach(img => {
+    const mosaicImages = [...card.querySelectorAll('.playlist-mosaic-img')];
+    for (const img of mosaicImages) {
         img.addEventListener('error', () => {
             img.classList.add('playlist-mosaic-img--failed');
+            if (mosaicImages.every(image => image.classList.contains('playlist-mosaic-img--failed'))) {
+                showEmptyCover();
+            }
         }, { once: true });
-    });
+    }
 
     card.addEventListener('click', () => {
         Router.loadPage('playlist-details', { id: playlist.id });
@@ -232,6 +236,7 @@ function attachListeners() {
     const modal = document.getElementById('create-playlist-modal');
     const backBtn = document.getElementById('create-playlist-back-btn');
     const confirmBtn = document.getElementById('confirm-create-btn');
+    const cancelBtn = document.getElementById('cancel-create-btn');
     const input = document.getElementById('new-playlist-name');
     const charCount = document.getElementById('new-playlist-char-count');
     const maxLen = Number(input?.getAttribute('maxlength')) || 30;
@@ -246,7 +251,7 @@ function attachListeners() {
     };
 
     // Fix for invisible buttons: remove focusable class initially
-    const modalElements = [backBtn, input, confirmBtn];
+    const modalElements = [backBtn, input, confirmBtn, cancelBtn];
     modalElements.forEach(el => {
         if (el) el.classList.remove('focusable');
     });
@@ -285,6 +290,10 @@ function attachListeners() {
         backBtn.addEventListener('click', () => closeModal(true));
     }
 
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => closeModal(true));
+    }
+
     if (confirmBtn) {
         confirmBtn.addEventListener('click', () => {
             const name = input ? input.value.trim() : '';
@@ -311,3 +320,4 @@ function attachListeners() {
         });
     }
 }
+export const destroy = disposeAccountControls;

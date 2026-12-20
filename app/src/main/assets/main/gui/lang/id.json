@@ -10,6 +10,7 @@
     "search": "Cari",
     "settings": "Pengaturan",
     "playlists": "Daftar Putar",
+    "you": "Anda",
     "account": "Akun",
     "livetv": "TV Langsung",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Ganti Akun",
     "signIn": "Masuk",
     "createAccount": "Buat Akun",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Email verifikasi telah diminta untuk {email}. Periksa kotak masuk dan spam.",
     "signOut": "Keluar",
     "anonymousMode": "Mode Tamu",
     "notLoggedIn": "Belum Masuk",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Belum diatur",
     "tierDirectHttp": "HTTP Langsung (Gratis)",
     "directHttpAddon": "URL Addon HTTP Gratis",
-    "urlRequired": "Harap masukkan URL yang valid sebelum menyimpan."
+    "urlRequired": "Harap masukkan URL yang valid sebelum menyimpan.",
+    "playbackSourcesMobile": "Sumber pemutaran"
   },
   "common": {
     "close": "Tutup",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Masukkan URL daftar putar IPTV Anda (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Simpan URL",
-    "clear": "Hapus"
+    "clear": "Hapus",
+    "playlistSettings": "Daftar putar TV langsung"
   },
   "profiles": {
     "title": "Siapa yang menonton?",
@@ -603,6 +610,16 @@
     "cancel": "Batal"
   },
   "login": {
+    "passwordLabel": "Kata sandi",
+    "passwordHint": "Minimal 8 karakter",
+    "errorPasswordLength": "Masukkan kata sandi minimal 8 karakter.",
+    "forgotPassword": "Lupa kata sandi?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Jika ada akun untuk {email}, email pengaturan ulang kata sandi telah dikirim. Periksa kotak masuk dan spam.",
+    "verificationSent": "Email verifikasi telah diminta untuk {email}. Periksa kotak masuk dan spam.",
     "title": "Masuk ke IVIDS",
     "signInTitle": "Masuk",
     "registerTitle": "Daftar",

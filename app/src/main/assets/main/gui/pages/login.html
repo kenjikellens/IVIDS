@@ -12,7 +12,7 @@
             </header>
 
             <div class="form-container">
-                <div class="tab-bar tab-bar--fill btn-group btn-group--fill">
+                <div id="login-tabs" class="tab-bar tab-bar--fill btn-group btn-group--fill">
                     <button id="login-signin-tab" class="btn btn--secondary focusable is-active universal-onclick" type="button" data-mode="signin"
                         data-i18n="login.signInTab">Sign In</button>
                     <button id="login-register-tab" class="btn btn--secondary focusable universal-onclick" type="button" data-mode="register"
@@ -28,18 +28,19 @@
 
                     <div class="form-group" id="username-field">
                         <label class="form-label" for="login-username" data-i18n="login.usernameLabel">Username</label>
-                        <input id="login-username" class="form-input focusable" type="text" autocomplete="username"
+                        <input id="login-username" class="form-input focusable" type="text" maxlength="40" autocomplete="username"
                             data-i18n="login.usernamePlaceholder" placeholder="Enter your username" readonly
                             inputmode="none">
                     </div>
 
-                    <div class="form-group">
+                    <div class="form-group" id="login-password-field">
                         <div class="login-pin-row">
-                            <label class="form-label" for="login-pin" data-i18n="login.pinLabel">PIN Code</label>
-                            <small class="login-pin-hint" data-i18n="login.pinHint">4 to 8 digits</small>
+                            <label class="form-label" for="login-password" data-i18n="login.passwordLabel">Password</label>
+                            <small id="login-password-hint" class="login-pin-hint" data-i18n="login.passwordHint">At least 8 characters</small>
                         </div>
-                        <input id="login-pin" class="form-input focusable" type="password"
-                            maxlength="8" inputmode="none" readonly placeholder="Enter PIN">
+                        <input id="login-password" class="form-input focusable" type="password"
+                            maxlength="128" inputmode="none" readonly autocomplete="current-password">
+                        <button id="login-forgot-password" class="btn btn--ghost btn--sm login-forgot-link focusable universal-onclick" type="button" data-i18n="login.forgotPassword">Forgot password?</button>
                     </div>
 
                     <div id="login-message" class="form-message" aria-live="polite"></div>
@@ -47,6 +48,7 @@
                     <div class="login-footer btn-group btn-group--vertical">
                         <button id="login-submit" class="btn btn--primary btn--block btn--fixed-min focusable universal-onclick" type="submit"
                             data-i18n="login.signInBtn">Sign In</button>
+                        <button id="login-reset-back" class="btn btn--secondary btn--block focusable hidden universal-onclick" type="button" data-i18n="login.backToSignIn">Back to sign in</button>
                         <button id="login-back" class="btn btn--secondary btn--sm btn--block btn--fixed-min login-cancel-btn focusable universal-onclick" type="button"
                             data-i18n="common.cancel">Back</button>
                     </div>

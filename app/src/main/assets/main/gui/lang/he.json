@@ -10,6 +10,7 @@
     "search": "חפש",
     "settings": "הגדרות",
     "playlists": "רשימות השמעה",
+    "you": "אתם",
     "account": "חשבון",
     "livetv": "טלוויזיה בשידור חי",
     "collections": "אוספים",
@@ -23,6 +24,10 @@
     "switchAccount": "החלף חשבון",
     "signIn": "היכנס",
     "createAccount": "צור חשבון",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "התבקש אימייל לאימות עבור {email}. יש לבדוק את תיבת הדואר הנכנס ואת דואר הזבל.",
     "signOut": "צא",
     "anonymousMode": "מצב אורח",
     "notLoggedIn": "לא מחובר",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "לא הוגדר",
     "tierDirectHttp": "HTTP ישיר (חינם)",
     "directHttpAddon": "כתובת תוסף HTTP חינמי",
-    "urlRequired": "אנא הזן כתובת URL חוקית לפני השמירה."
+    "urlRequired": "אנא הזן כתובת URL חוקית לפני השמירה.",
+    "playbackSourcesMobile": "מקורות ניגון"
   },
   "common": {
     "close": "סגור",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "הזן את כתובת האתר של רשימת ההשמעה של ה-IPTV שלך (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "שמור כתובת אתר",
-    "clear": "ברור"
+    "clear": "ברור",
+    "playlistSettings": "רשימות טלוויזיה בשידור חי"
   },
   "profiles": {
     "title": "מי צופה?",
@@ -603,6 +610,16 @@
   "update_status_permission_required": "נדרשת הרשאה להתקנת עדכונים. הפעל בהגדרות והקש על נסה שוב.",
   "update_retry": "נסה שוב",
   "login": {
+    "passwordLabel": "סיסמה",
+    "passwordHint": "לפחות 8 תווים",
+    "errorPasswordLength": "הזינו סיסמה בת 8 תווים לפחות.",
+    "forgotPassword": "שכחתם סיסמה?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "אם קיים חשבון עבור {email}, נשלח אימייל לאיפוס הסיסמה. יש לבדוק את תיבת הדואר הנכנס ואת דואר הזבל.",
+    "verificationSent": "התבקש אימייל לאימות עבור {email}. יש לבדוק את תיבת הדואר הנכנס ואת דואר הזבל.",
     "title": "היכנס אל IVIDS",
     "signInTitle": "היכנס",
     "registerTitle": "הרשמה",

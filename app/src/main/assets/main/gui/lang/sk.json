@@ -10,6 +10,7 @@
     "search": "Search",
     "settings": "Settings",
     "playlists": "Playlists",
+    "you": "Ty",
     "account": "Account",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Switch Account",
     "signIn": "Sign In",
     "createAccount": "Create Account",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Bol vyžiadaný overovací e-mail na {email}. Skontrolujte doručenú poštu a spam.",
     "signOut": "Sign Out",
     "anonymousMode": "Guest Mode",
     "notLoggedIn": "Not Signed In",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "Nenastavené",
     "tierDirectHttp": "Priamy HTTP (Zadarmo)",
     "directHttpAddon": "URL bezplatného HTTP doplnku",
-    "urlRequired": "Pred uložením zadajte platnú adresu URL."
+    "urlRequired": "Pred uložením zadajte platnú adresu URL.",
+    "playbackSourcesMobile": "Zdroje prehrávania"
   },
   "common": {
     "close": "Close",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Enter the URL of your IPTV playlist (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Save URL",
-    "clear": "Clear"
+    "clear": "Clear",
+    "playlistSettings": "Zoznamy živého vysielania"
   },
   "profiles": {
     "title": "Who's watching?",
@@ -601,6 +608,16 @@
   "update_status_installing": "Installing Update...",
   "update_status_connecting": "Connecting to Server...",
   "login": {
+    "passwordLabel": "Heslo",
+    "passwordHint": "Aspoň 8 znakov",
+    "errorPasswordLength": "Zadajte heslo s aspoň 8 znakmi.",
+    "forgotPassword": "Zabudli ste heslo?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Ak existuje účet pre {email}, bol odoslaný e-mail na obnovenie hesla. Skontrolujte doručenú poštu a spam.",
+    "verificationSent": "Bol vyžiadaný overovací e-mail na {email}. Skontrolujte doručenú poštu a spam.",
     "title": "Sign In to IVIDS",
     "signInTitle": "Sign In",
     "registerTitle": "Register",

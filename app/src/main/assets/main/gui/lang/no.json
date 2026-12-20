@@ -10,6 +10,7 @@
     "search": "Søk",
     "settings": "Innstillinger",
     "playlists": "Spillelister",
+    "you": "Du",
     "account": "Konto",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Bytt konto",
     "signIn": "Logg inn",
     "createAccount": "Opprett konto",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Bekreftelsesmail er bestilt for {email}. Sjekk innboksen og søppelposten.",
     "signOut": "Logg ut",
     "anonymousMode": "Gjestemodus",
     "notLoggedIn": "Ikke logget inn",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Ikke angitt",
     "tierDirectHttp": "Direkte HTTP (Gratis)",
     "directHttpAddon": "Gratis HTTP-tillegg URL",
-    "urlRequired": "Vennligst skriv inn en gyldig URL før du lagrer."
+    "urlRequired": "Vennligst skriv inn en gyldig URL før du lagrer.",
+    "playbackSourcesMobile": "Avspillingskilder"
   },
   "common": {
     "close": "Lukk",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Skriv inn URL-en til din IPTV-spilleliste (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Lagre URL",
-    "clear": "Tøm"
+    "clear": "Tøm",
+    "playlistSettings": "Direkte-TV-spillelister"
   },
   "profiles": {
     "title": "Hvem ser på?",
@@ -603,6 +610,16 @@
     "cancel": "Avbryt"
   },
   "login": {
+    "passwordLabel": "Passord",
+    "passwordHint": "Minst 8 tegn",
+    "errorPasswordLength": "Skriv inn et passord på minst 8 tegn.",
+    "forgotPassword": "Glemt passord?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Hvis det finnes en konto for {email}, er det sendt en e-post for å tilbakestille passordet. Sjekk innboksen og søppelposten.",
+    "verificationSent": "Bekreftelsesmail er bestilt for {email}. Sjekk innboksen og søppelposten.",
     "title": "Logg på IVIDS",
     "signInTitle": "Logg på",
     "registerTitle": "Register",

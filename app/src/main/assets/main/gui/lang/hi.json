@@ -10,6 +10,7 @@
     "search": "खोजें",
     "settings": "सेटिंग्स",
     "playlists": "प्लेलिस्ट",
+    "you": "आप",
     "account": "अकाउंट",
     "livetv": "लाइव टीवी",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "खाता बदलें",
     "signIn": "साइन इन करें",
     "createAccount": "खाता बनाएं",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "{email} पर सत्यापन ईमेल का अनुरोध किया गया है। इनबॉक्स और स्पैम देखें।",
     "signOut": "साइन आउट करें",
     "anonymousMode": "गेस्ट मोड",
     "notLoggedIn": "साइन इन नहीं किया गया",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "सेट नहीं",
     "tierDirectHttp": "डायरेक्ट HTTP (मुफ़्त)",
     "directHttpAddon": "मुफ़्त HTTP ऐडऑन URL",
-    "urlRequired": "सहेजने से पहले कृपया एक मान्य URL दर्ज करें।"
+    "urlRequired": "सहेजने से पहले कृपया एक मान्य URL दर्ज करें।",
+    "playbackSourcesMobile": "प्लेबैक स्रोत"
   },
   "common": {
     "close": "बंद करें",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "अपनी IPTV प्लेलिस्ट URL (.m3u) दर्ज करें",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "URL सहेजें",
-    "clear": "साफ़ करें"
+    "clear": "साफ़ करें",
+    "playlistSettings": "लाइव टीवी प्लेलिस्ट"
   },
   "profiles": {
     "title": "कौन देख रहा है?",
@@ -603,6 +610,16 @@
     "cancel": "रद्द करें"
   },
   "login": {
+    "passwordLabel": "पासवर्ड",
+    "passwordHint": "कम से कम 8 अक्षर",
+    "errorPasswordLength": "कम से कम 8 अक्षरों का पासवर्ड दर्ज करें।",
+    "forgotPassword": "पासवर्ड भूल गए?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "यदि {email} से कोई खाता जुड़ा है, तो पासवर्ड रीसेट ईमेल भेजा गया है। इनबॉक्स और स्पैम देखें।",
+    "verificationSent": "{email} पर सत्यापन ईमेल का अनुरोध किया गया है। इनबॉक्स और स्पैम देखें।",
     "title": "आईवीआईडीएस में साइन इन करें",
     "signInTitle": "दाखिल करना",
     "registerTitle": "पंजीकरण करवाना",

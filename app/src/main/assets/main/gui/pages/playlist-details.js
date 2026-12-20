@@ -682,6 +682,12 @@ function openEditPlaylistModal(playlist) {
     }
 
     inputEl.value = playlist.name;
+    const charCount = document.getElementById('edit-playlist-char-count');
+    const updateCharCount = () => {
+        if (charCount) charCount.textContent = `${inputEl.value.length} / ${inputEl.maxLength}`;
+    };
+    inputEl.oninput = updateCharCount;
+    updateCharCount();
 
     const closeModal = manageModal(modal, inputEl);
 
@@ -816,6 +822,7 @@ export function closePlaylistOptionsPanel(restoreFocus = false) {
     }
     const optionsBtn = document.getElementById('playlist-options-btn');
     if (panel) panel.classList.add('hidden');
+    if (optionsBtn) optionsBtn.setAttribute('aria-expanded', 'false');
     if (backdrop) backdrop.classList.add('hidden');
     if (restoreFocus && optionsBtn) {
         SpatialNav.setFocus(optionsBtn);
@@ -850,6 +857,7 @@ function attachListeners(playlist) {
             if (isHidden) {
                 resetOptionsToRoot();
                 optionsPanel.classList.remove('hidden');
+                optionsBtn.setAttribute('aria-expanded', 'true');
                 if (optionsBackdrop) optionsBackdrop.classList.remove('hidden');
                 if (activeOptionsBackHandler) {
                     SpatialNav.popBackHandler(activeOptionsBackHandler);
@@ -904,7 +912,7 @@ function attachListeners(playlist) {
     if (editInfoBtn) {
         editInfoBtn.classList.toggle('hidden', Boolean(playlist.isSystem));
         editInfoBtn.onclick = () => {
-            closePlaylistOptionsPanel(false);
+            closePlaylistOptionsPanel(true);
             openEditPlaylistModal(playlist);
         };
     }
@@ -912,7 +920,7 @@ function attachListeners(playlist) {
     if (clearBtn) {
         if (playlist.isSystem) {
             clearBtn.onclick = () => {
-                closePlaylistOptionsPanel(false);
+                closePlaylistOptionsPanel(true);
                 const title = window.i18n ? window.i18n.t('playlists.clearHistoryTitle') : 'Clear Recently Watched';
                 const msg = window.i18n ? window.i18n.t('playlists.clearHistoryMessage') : title;
                 showConfirmationModal(title, msg, () => {
@@ -927,7 +935,7 @@ function attachListeners(playlist) {
     if (!playlist.isSystem) {
         if (deleteBtn) {
             deleteBtn.onclick = () => {
-                closePlaylistOptionsPanel(false);
+                closePlaylistOptionsPanel(true);
                 const title = window.i18n ? window.i18n.t('playlists.deleteConfirmTitle') : 'Delete Playlist';
                 const msg = window.i18n ? window.i18n.t('playlists.deleteConfirmMessage') : title;
                 showConfirmationModal(title, msg, () => {
@@ -971,8 +979,8 @@ function showConfirmationModal(title, message, onConfirm) {
     const closeModal = manageModal(modal, cancelBtn);
 
     confirmBtn.onclick = () => {
-        onConfirm();
         closeModal();
+        onConfirm();
     };
 
     cancelBtn.onclick = () => {

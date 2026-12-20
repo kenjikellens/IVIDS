@@ -8,6 +8,7 @@
  */
 
 import { Channel } from './channel.js';
+import { getBrokenProviderUrls, isHealthId } from './channel-health.js';
 import { SportsProvider } from '../providers/sports-provider.js';
 import { M3uProvider } from '../providers/m3u-provider.js';
 import { XtreamProvider } from '../providers/xtream-provider.js';
@@ -186,9 +187,9 @@ export class SourceManager {
     }
 
     /**
-     * Loads and caches normalized URLs from broken-channels.json so dead streams are filtered out.
-     * Skips regex normalization when entries are already pre-normalized during build/preprocessing.
-     * @returns {Promise<Set<string>>} Set of normalized broken channel URLs.
+     * Loads and caches opaque status IDs from broken-channels.json so dead streams are filtered out.
+     * Entries outside the versioned status format are never ingested.
+     * @returns {Promise<Set<string>>} Versioned, opaque offline-status IDs.
      */
     async _loadBrokenUrlsSet() {
         if (this._brokenUrlsSet) return this._brokenUrlsSet;
@@ -199,16 +200,7 @@ export class SourceManager {
             if (res && res.ok) {
                 const list = await res.json();
                 if (Array.isArray(list)) {
-                    for (let i = 0; i < list.length; i++) {
-                        const raw = list[i];
-                        if (!raw) continue;
-                        if (!raw.startsWith('http://') && !raw.startsWith('https://') && !raw.endsWith('/')) {
-                            brokenSet.add(raw);
-                        } else {
-                            const norm = Channel.normalizeUrl(raw);
-                            if (norm) brokenSet.add(norm);
-                        }
-                    }
+                    for (const id of list) if (isHealthId(id)) brokenSet.add(id);
                 }
             }
         } catch (err) {
@@ -514,7 +506,7 @@ export class SourceManager {
                 const provider = ordered[cursor++];
                 try {
                     const channels = await provider.fetchChannels();
-                    onProviderDone(channels);
+                    await onProviderDone(channels);
                 } catch (err) {
                     console.warn(`[SourceManager] Provider ${provider.name} failed:`, err);
                 }
@@ -645,9 +637,12 @@ export class SourceManager {
 
                 const brokenSet = await this._loadBrokenUrlsSet();
 
-                await this._runProviderPool(providerList, concurrency, (channels) => {
-                    if (generation !== this._providerGeneration) return;
-                    const changed = this._ingestProviderChannels(channels, brokenSet, byNormalizedUrl, merged);
+                await this._runProviderPool(providerList, concurrency, async channels => {
+                    const active = () => generation === this._providerGeneration;
+                    if (!active()) return;
+                    const rejected = await getBrokenProviderUrls(channels, brokenSet, active);
+                    if (!active()) return;
+                    const changed = this._ingestProviderChannels(channels, rejected, byNormalizedUrl, merged);
                     // Only push incremental progress before any snapshot/prior channels are visible to avoid wiping active rows mid-refresh
                     if (changed && fallbackChannels.length === 0 && !hasInitialChannels) {
                         this.cachedChannels = merged;
@@ -734,8 +729,10 @@ export class SourceManager {
                 if (c.normalizedUrl) byNormalizedUrl.set(c.normalizedUrl, c);
             });
 
-            await this._runProviderPool(deferred, 3, (channels) => {
-                this._ingestProviderChannels(channels, brokenSet, byNormalizedUrl, merged);
+            await this._runProviderPool(deferred, 3, async channels => {
+                const active = () => generation === this._providerGeneration;
+                const rejected = await getBrokenProviderUrls(channels, brokenSet, active);
+                if (active()) this._ingestProviderChannels(channels, rejected, byNormalizedUrl, merged);
             });
             if (generation !== this._providerGeneration) return [];
 

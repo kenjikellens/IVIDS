@@ -10,6 +10,7 @@
     "search": "Suche",
     "settings": "Einstellungen",
     "playlists": "Wiedergabelisten",
+    "you": "Du",
     "account": "Konto",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Konto wechseln",
     "signIn": "Anmelden",
     "createAccount": "Konto erstellen",
+    "emailVerified": "E-Mail bestätigt",
+    "emailUnverified": "E-Mail nicht bestätigt",
+    "resendVerification": "Bestätigungsmail erneut senden",
+    "verificationRequested": "Bestätigungsmail für {email} angefordert. Prüfe deinen Posteingang und Spamordner.",
     "signOut": "Abmelden",
     "anonymousMode": "Gastmodus",
     "notLoggedIn": "Nicht angemeldet",
@@ -162,7 +167,8 @@
     "debridNotConfigured": "Nicht festgelegt",
     "tierDirectHttp": "Direktes HTTP (Gratis)",
     "directHttpAddon": "Kostenlose HTTP-Addon-URL",
-    "urlRequired": "Bitte geben Sie vor dem Speichern eine gültige URL ein."
+    "urlRequired": "Bitte geben Sie vor dem Speichern eine gültige URL ein.",
+    "playbackSourcesMobile": "Wiedergabequellen"
   },
   "common": {
     "close": "Schließen",
@@ -564,7 +570,8 @@
     "m3uUrlDesc": "Geben Sie die URL Ihrer IPTV-Playlist ein (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "URL speichern",
-    "clear": "Löschen"
+    "clear": "Löschen",
+    "playlistSettings": "Live-TV-Playlisten"
   },
   "profiles": {
     "title": "Wer schaut gerade?",
@@ -598,6 +605,16 @@
     "cancel": "Abbrechen"
   },
   "login": {
+    "passwordLabel": "Passwort",
+    "passwordHint": "Mindestens 8 Zeichen",
+    "errorPasswordLength": "Gib ein Passwort mit mindestens 8 Zeichen ein.",
+    "forgotPassword": "Passwort vergessen?",
+    "resetTitle": "Passwort zurücksetzen",
+    "resetSubtitle": "Gib deine E-Mail-Adresse ein, um einen Link zum Zurücksetzen zu erhalten.",
+    "sendResetEmail": "Link senden",
+    "backToSignIn": "Zurück zur Anmeldung",
+    "passwordResetSent": "Wenn ein Konto für {email} existiert, wurde eine E-Mail zum Zurücksetzen des Passworts gesendet. Prüfe deinen Posteingang und Spamordner.",
+    "verificationSent": "Bestätigungsmail für {email} angefordert. Prüfe deinen Posteingang und Spamordner.",
     "title": "Melden Sie sich bei IVIDS an",
     "signInTitle": "Anmelden",
     "registerTitle": "Registrieren",

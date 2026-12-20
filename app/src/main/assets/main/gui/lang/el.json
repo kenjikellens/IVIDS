@@ -10,6 +10,7 @@
     "search": "Ερευνα",
     "settings": "Ρυθμίσεις",
     "playlists": "Λίστες αναπαραγωγής",
+    "you": "Εσύ",
     "account": "Λογαριασμός",
     "livetv": "Ζωντανή τηλεόραση",
     "collections": "Συλλογές",
@@ -23,6 +24,10 @@
     "switchAccount": "Αλλαγή λογαριασμού",
     "signIn": "Είσοδος",
     "createAccount": "Δημιουργία λογαριασμού",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Ζητήθηκε email επαλήθευσης για το {email}. Ελέγξτε τα εισερχόμενα και τα ανεπιθύμητα.",
     "signOut": "Αποσύνδεση",
     "anonymousMode": "Λειτουργία επισκέπτη",
     "notLoggedIn": "Δεν έχετε συνδεθεί",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "Μη ρυθμισμένο",
     "tierDirectHttp": "Άμεσο HTTP (Δωρεάν)",
     "directHttpAddon": "URL δωρεάν πρόσθετου HTTP",
-    "urlRequired": "Εισαγάγετε ένα έγκυρο URL πριν από την αποθήκευση."
+    "urlRequired": "Εισαγάγετε ένα έγκυρο URL πριν από την αποθήκευση.",
+    "playbackSourcesMobile": "Πηγές αναπαραγωγής"
   },
   "common": {
     "close": "Κοντά",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Εισαγάγετε τη διεύθυνση URL της λίστας αναπαραγωγής IPTV (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Αποθήκευση διεύθυνσης URL",
-    "clear": "Σαφής"
+    "clear": "Σαφής",
+    "playlistSettings": "Λίστες ζωντανής τηλεόρασης"
   },
   "profiles": {
     "title": "Ποιος παρακολουθεί;",
@@ -601,6 +608,16 @@
   "update_status_installing": "Εγκατάσταση ενημέρωσης...",
   "update_status_connecting": "Σύνδεση με διακομιστή...",
   "login": {
+    "passwordLabel": "Κωδικός πρόσβασης",
+    "passwordHint": "Τουλάχιστον 8 χαρακτήρες",
+    "errorPasswordLength": "Εισαγάγετε κωδικό με τουλάχιστον 8 χαρακτήρες.",
+    "forgotPassword": "Ξεχάσατε τον κωδικό;",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Αν υπάρχει λογαριασμός για το {email}, έχει σταλεί email επαναφοράς κωδικού. Ελέγξτε τα εισερχόμενα και τα ανεπιθύμητα.",
+    "verificationSent": "Ζητήθηκε email επαλήθευσης για το {email}. Ελέγξτε τα εισερχόμενα και τα ανεπιθύμητα.",
     "title": "Συνδεθείτε στο IVIDS",
     "signInTitle": "Είσοδος",
     "registerTitle": "Μητρώο",

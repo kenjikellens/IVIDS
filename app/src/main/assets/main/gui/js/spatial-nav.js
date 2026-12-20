@@ -25,6 +25,15 @@ const KEY_MAP = {
     MediaTrackPrevious: 412
 };
 
+const TEXT_INPUT_TYPES = new Set(['text', 'search', 'password', 'email', 'url', 'tel', 'number']);
+const NATIVE_EDIT_KEYS = new Set(['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+
+function isTextInput(element) {
+    if (!element || element.disabled) return false;
+    return element.isContentEditable || element.tagName === 'TEXTAREA' ||
+        (element.tagName === 'INPUT' && TEXT_INPUT_TYPES.has(element.type));
+}
+
 export const SpatialNav = {
     focusableSelector: '.focusable',
     focusTrapContainer: null,
@@ -531,8 +540,8 @@ export const SpatialNav = {
             this.lastFocusedElement = current;
         }
 
-        if (current && (current.tagName === 'INPUT' || current.tagName === 'TEXTAREA')) {
-            // Always cleanup input state when moving focus, regardless of orientation
+        if (current && current !== element && (current.tagName === 'INPUT' || current.tagName === 'TEXTAREA')) {
+            // Clean up typing only when focus actually leaves the input.
             this.deactivateInput(current);
         }
 
@@ -550,6 +559,9 @@ export const SpatialNav = {
 
         this.centerElement(element);
         element.focus({ preventScroll: true }); // Prevent browser auto-scroll, we handle it
+        // Some TV WebViews and unfocused desktop windows move the spatial cursor
+        // without dispatching a native focusin. Publish the accepted selection.
+        if (current !== element) element.dispatchEvent(new CustomEvent('ivids:spatialfocus', { bubbles: true }));
     },
 
     /**
@@ -692,38 +704,60 @@ export const SpatialNav = {
         }
     },
 
+    /** Resolve native text controls even when WebView momentarily reports body focus. */
+    getTextInputTarget(event) {
+        const target = event?.target;
+        if (isTextInput(target)) return target;
+        const active = document.activeElement;
+        if (isTextInput(active)) return active;
+        if (!active || active === document.body || active === document.documentElement) {
+            const focused = document.querySelector('.focused');
+            if (isTextInput(focused) && this.isVisible(focused)) return focused;
+        }
+        return null;
+    },
+
     /**
      * Handles keydown events to coordinate spatial navigation, input field edits, and back button behaviors.
      * It manages keyboard/remote control state and dispatches simulated navigation or text edits.
      * @param {KeyboardEvent} e - The keydown event to handle.
      */
     handleKey(e) {
-        const keyCode = e.keyCode || KEY_MAP[e.key];
+        if (e.defaultPrevented || e.isComposing) return;
+        // The named key takes priority over overlapping Android and desktop key codes.
+        const keyCode = KEY_MAP[e.key] || e.keyCode;
+        const isNav = keyCode >= 37 && keyCode <= 40;
+        const isAction = keyCode === 13 || keyCode === 23 || (keyCode === 66 && e.key?.length !== 1);
+        const isBackspace = keyCode === 8;
+        const isBack = isBackspace || keyCode === 27 || keyCode === 10009 || keyCode === 4;
+        const isNum = (keyCode >= 48 && keyCode <= 57) || (keyCode >= 96 && keyCode <= 105);
+        const isMedia = keyCode === 415 || keyCode === 19 || keyCode === 179 || keyCode === 417 ||
+            keyCode === 412 || keyCode === 413 || e.key?.startsWith('Media');
 
-        // Performance: Don't querySelector if we don't handle the key
-        const isNav = (keyCode >= 37 && keyCode <= 40);
-        const isAction = (keyCode === 13 || keyCode === 23 || keyCode === 66);
-        const isBack = (keyCode === 8 || keyCode === 27 || keyCode === 10009 || keyCode === 4);
-        const isNum = ((keyCode >= 48 && keyCode <= 57) || (keyCode >= 96 && keyCode <= 105));
-
-        const isMedia = (
-            keyCode === 415 || keyCode === 19 || keyCode === 179 || keyCode === 417 ||
-            keyCode === 412 || keyCode === 413 || (e.key && e.key.startsWith('Media'))
-        );
-
-        const activeTag = document.activeElement ? document.activeElement.tagName : '';
-        const isTyping = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || (document.activeElement && document.activeElement.isContentEditable));
-        if (isTyping && !isBack && !isNav && !isAction) {
+        const input = this.getTextInputTarget(e);
+        if (isBackspace && input) {
+            // A deletion key must never close a text field or navigate the application.
+            if (input.readOnly) this.activateInput(input);
+            if (document.activeElement !== input && !input.isContentEditable) input.focus({ preventScroll: true });
+            return;
+        }
+        // A named Backspace is a keyboard deletion command, not the remote's Back command.
+        // Keep the numeric-only legacy remote fallback when its key name is unavailable.
+        if (e.key === 'Backspace') {
+            e.preventDefault();
             return;
         }
 
+        const editable = input && (input.isContentEditable || !input.readOnly);
+        if (editable) {
+            if (e.key?.length === 1 || e.ctrlKey || e.metaKey || NATIVE_EDIT_KEYS.has(e.key)) return;
+            if (e.key === 'Enter' && (input.tagName === 'TEXTAREA' || input.isContentEditable)) return;
+        }
+        if (input && !isBack && !isNav && !isAction) return;
         if (!isNav && !isAction && !isBack && !isNum && !isMedia) return;
 
-        // Back is valid even when player controls are hidden or no element has focus.
+        // Dedicated remote Back and Escape remain valid even when player controls are hidden.
         if (isBack) {
-            const active = document.activeElement;
-            const editable = active?.isContentEditable || (['INPUT', 'TEXTAREA'].includes(active?.tagName) && !active.readOnly);
-            if (keyCode === 8 && editable) return;
             e.preventDefault();
             if (!e.repeat) this.back();
             return;

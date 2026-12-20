@@ -133,7 +133,14 @@ function registerAppProtocol() {
             if (request.initiatorOrigin !== APP_ORIGIN) return new Response('Forbidden', { status: 403 });
             return handleDesktopStreamRequest(request);
         }
-        if (url.pathname === '/bootstrap') return new Response('<!doctype html><html><body></body></html>', { headers: { 'Content-Type': 'text/html' } });
+        if (url.pathname === '/bootstrap') return new Response('<!doctype html><html><body></body></html>', {
+            headers: {
+                'Content-Type': 'text/html; charset=utf-8',
+                'Content-Security-Policy': "default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+                'X-Content-Type-Options': 'nosniff',
+                'Cache-Control': 'no-store'
+            }
+        });
         if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405 });
         try {
             const filename = path.resolve(ASSET_ROOT_DIR, '.' + decodeURIComponent(url.pathname));

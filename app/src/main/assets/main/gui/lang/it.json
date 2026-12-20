@@ -10,6 +10,7 @@
     "search": "Cerca",
     "settings": "Impostazioni",
     "playlists": "Playlist",
+    "you": "Tu",
     "account": "Account",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Cambia account",
     "signIn": "Accedi",
     "createAccount": "Crea account",
+    "emailVerified": "Email verificata",
+    "emailUnverified": "Email non verificata",
+    "resendVerification": "Invia di nuovo email di verifica",
+    "verificationRequested": "Email di verifica richiesta per {email}. Controlla la posta in arrivo e lo spam.",
     "signOut": "Disconnetti",
     "anonymousMode": "Modalità ospite",
     "notLoggedIn": "Non effettuato l'accesso",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Non impostato",
     "tierDirectHttp": "HTTP diretto (Gratis)",
     "directHttpAddon": "URL addon HTTP gratuito",
-    "urlRequired": "Inserisci un URL valido prima di salvare."
+    "urlRequired": "Inserisci un URL valido prima di salvare.",
+    "playbackSourcesMobile": "Fonti di riproduzione"
   },
   "common": {
     "close": "Chiudi",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Inserisci l'URL della tua playlist IPTV (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Salva URL",
-    "clear": "Cancella"
+    "clear": "Cancella",
+    "playlistSettings": "Playlist TV in diretta"
   },
   "profiles": {
     "title": "Chi sta guardando?",
@@ -603,6 +610,16 @@
     "cancel": "Annulla"
   },
   "login": {
+    "passwordLabel": "Password",
+    "passwordHint": "Almeno 8 caratteri",
+    "errorPasswordLength": "Inserisci una password di almeno 8 caratteri.",
+    "forgotPassword": "Password dimenticata?",
+    "resetTitle": "Reimposta password",
+    "resetSubtitle": "Inserisci la tua email per ricevere un link di ripristino.",
+    "sendResetEmail": "Invia email di ripristino",
+    "backToSignIn": "Torna alla schermata di accesso",
+    "passwordResetSent": "Se esiste un account per {email}, è stata inviata un’email per reimpostare la password. Controlla la posta in arrivo e lo spam.",
+    "verificationSent": "Email di verifica richiesta per {email}. Controlla la posta in arrivo e lo spam.",
     "title": "Accedi a IVIDS",
     "signInTitle": "Registrazione",
     "registerTitle": "Registro",

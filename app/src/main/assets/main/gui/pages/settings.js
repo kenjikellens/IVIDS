@@ -11,7 +11,7 @@ import { PersistentStorage } from '../../logic/persistent-storage.js';
 import { VersionManager } from '../js/version-manager.js';
 import { escapeHtml } from '../js/utils/sanitize.js';
 import { SourceListEditor } from '../js/utils/source-list-editor.js';
-import { SettingsCategoryNavigator } from '../js/utils/settings-category-navigator.js';
+import { SettingsCategoryNavigator } from '../js/utils/settings-category-navigator.js?v=20261219-settings4';
 import { FlagEmojiPolyfill } from '../js/flag-emoji-polyfill.js';
 import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
 
@@ -424,23 +424,19 @@ class SettingsManager {
             document.getElementById('advanced-modal-body')
         );
 
-        document.querySelectorAll('.settings-container .setting-item--mobile-only[data-category-section]').forEach(row => {
-            const openCategoryFromRow = (e) => {
+        document.querySelectorAll('.mobile-settings-entry').forEach(button => {
+            button.onclick = () => {
                 if (!this.isMobileLayout()) return;
-                if (e) e.stopPropagation();
-                const sectionId = row.dataset.categorySection;
-                const titleText = row.querySelector('.setting-label')?.textContent?.trim() || '';
-                this.openCategoryModal(sectionId, titleText);
+                if (button.dataset.settingsModal) {
+                    this.openModal(button.dataset.settingsModal);
+                } else {
+                    this.openCategoryModal(button.dataset.categorySection, button.textContent.trim());
+                }
             };
-            row.onclick = openCategoryFromRow;
-            const trigger = row.querySelector('.edit-trigger');
-            if (trigger) {
-                trigger.onclick = openCategoryFromRow;
-            }
         });
 
         document.querySelectorAll('.settings-container .setting-item').forEach(row => {
-            if (row.hasAttribute('data-category-section')) return;
+            if (row.classList.contains('mobile-settings-entry')) return;
             row.onclick = (event) => {
                 // In landscape mode / desktop viewports, row clicks are disabled so only explicit buttons or toggles respond.
                 if (!this.isMobileLayout()) return;
@@ -513,6 +509,7 @@ class SettingsManager {
 
         // Intercept ArrowUp and ArrowDown globally in capturing phase when actively reordering items on TV
         this._boundMovingKeydownHandler = (e) => {
+            if (e.defaultPrevented || e.isComposing || e.key === 'Backspace' || window.SpatialNav?.getTextInputTarget(e)) return;
             if (this.movingProviderId) {
                 this._handleMovingKeydown(e, 'movingProviderId', 'playerProviders', () => this.renderPlayerProviders());
             } else if (this.movingM3uId) {
@@ -1215,7 +1212,9 @@ class SettingsManager {
             'player-modal': 'playerProviders',
             'debrid-modal': 'debridConfig',
             'm3u-modal': 'm3uPlaylists',
-            'delay-action-modal': 'delayAction'
+            'delay-action-modal': 'delayAction',
+            'adult-content-modal': 'includeAdult',
+            'data-saver-modal': 'dataSaver'
         };
         const key = keyMap[modalId] || modalId.replace('-modal', '');
 
@@ -1332,7 +1331,6 @@ class SettingsManager {
                     this.setPending(key, val, chip);
                     if (this.isMobileLayout && this.isMobileLayout()) {
                         await this.applyPending(key);
-                        this.closeModal(false);
                     }
                 };
             });
@@ -1348,7 +1346,7 @@ class SettingsManager {
             if (focusTarget && typeof focusTarget.scrollIntoView === 'function') {
                 focusTarget.scrollIntoView({ block: 'center', behavior: 'auto' });
             }
-        } else if (modalId === 'color-modal' || modalId === 'update-mode-modal' || modalId === 'delay-action-modal') {
+        } else if (modalId === 'color-modal' || modalId === 'update-mode-modal' || modalId === 'delay-action-modal' || modalId === 'adult-content-modal' || modalId === 'data-saver-modal') {
             focusTarget = modal.querySelector('.language-card.is-active, .chip--option.is-active, .language-card, .chip--option');
         } else if (modalId === 'source-order-modal') {
             focusTarget = modal.querySelector('.provider-move-btn.focusable') || modal.querySelector('.modal__footer .btn--primary');
@@ -1463,7 +1461,9 @@ class SettingsManager {
             'language-modal': 'language',
             'color-modal': 'accentColor',
             'update-mode-modal': 'updateMode',
-            'delay-action-modal': 'delayAction'
+            'delay-action-modal': 'delayAction',
+            'adult-content-modal': 'includeAdult',
+            'data-saver-modal': 'dataSaver'
         };
         const key = keyMap[modalId] || modalId.replace('-modal', '');
         const value = this.pendingSettings[key];
@@ -1742,6 +1742,9 @@ class SettingsManager {
             }
         }
 
+        if (key === 'dataSaver') {
+            window.dispatchEvent(new CustomEvent('datasaverchanged', { detail: newValue }));
+        }
         this.updateDisplays();
         this.closeModal(false);
     }

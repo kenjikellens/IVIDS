@@ -12,7 +12,7 @@ const _transitionCoordinator = new NavigationTransitionCoordinator();
 const _htmlCache = new Map();
 
 /** Keep the page templates in sync with the stylesheet revisions in index.html. */
-const PAGE_TEMPLATE_CACHE_VERSION = '20261219T1700';
+const PAGE_TEMPLATE_CACHE_VERSION = '20261219-email-address';
 
 /** Flag to track whether the initial boot page has loaded. Used to skip splash signals on subsequent loads. */
 let _initialLoadComplete = false;
@@ -283,6 +283,9 @@ export const Router = {
     async loadPage(pageName, params = {}, addToHistory = true, targetFocus = null, isBackTransition = false, restoreScrollTop = null) {
         if (this.isLoading) return; // Prevent double loading
         if (!VALID_ROUTES.has(pageName)) pageName = 'home';
+        if (pageName === 'account' && window.matchMedia?.('(max-aspect-ratio: 1/1), (max-height: 500px) and (pointer: coarse), (max-width: 950px) and (max-height: 500px)').matches) {
+            pageName = 'playlists';
+        }
         const previousPage = this.currentPage;
 
         // Re-selecting the active rail item must not tear down the displayed carousel.
@@ -533,7 +536,12 @@ export const Router = {
             }
 
             // 5. Reset Navigation Focus
-            this.resetFocus(targetFocus, restoreScrollTop);
+            // The guide has already restored the actually played channel (possibly
+            // different from the one used to open the player). A delayed generic
+            // focusFirst may pick another virtual row after a resize/scroll.
+            const restored = previousPage === 'tv-player' && pageName === 'livetv'
+                ? mainView.querySelector('#channels-list .channel-list-item.focused') : null;
+            this.resetFocus(restored || targetFocus, restoreScrollTop);
 
         } catch (error) {
             if (currentGen !== _loadGeneration) return;
@@ -693,6 +701,9 @@ export const Router = {
      * @returns {{ page: string, params: Object }} Target fallback route and parameters.
      */
     getFallbackRoute(currentPage, params = {}) {
+        if (currentPage === 'login' && params.mode === 'reset') {
+            return { page: 'login', params: { mode: 'signin', ...(params.returnTo === 'playlists' ? { returnTo: 'playlists' } : {}) } };
+        }
         if (currentPage === 'player' && params && params.id && params.type) {
             return { page: 'details', params: { id: params.id, type: params.type } };
         }

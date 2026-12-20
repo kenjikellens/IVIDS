@@ -10,6 +10,7 @@
     "search": "搜索",
     "settings": "设置",
     "playlists": "播放列表",
+    "you": "你",
     "account": "账户",
     "livetv": "电视直播",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "切换账号",
     "signIn": "登录",
     "createAccount": "创建账号",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "已请求向 {email} 发送验证邮件。请检查收件箱和垃圾邮件。",
     "signOut": "退出登录",
     "anonymousMode": "访客模式",
     "notLoggedIn": "未登录",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "未设置",
     "tierDirectHttp": "直接 HTTP（免费）",
     "directHttpAddon": "免费 HTTP 插件 URL",
-    "urlRequired": "请在保存前输入有效的 URL。"
+    "urlRequired": "请在保存前输入有效的 URL。",
+    "playbackSourcesMobile": "播放源"
   },
   "common": {
     "close": "关闭",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "输入您的 IPTV 播放列表链接 (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "保存链接",
-    "clear": "清除"
+    "clear": "清除",
+    "playlistSettings": "直播电视播放列表"
   },
   "profiles": {
     "title": "谁在观看？",
@@ -603,6 +610,16 @@
     "cancel": "取消"
   },
   "login": {
+    "passwordLabel": "密码",
+    "passwordHint": "至少 8 个字符",
+    "errorPasswordLength": "请输入至少 8 个字符的密码。",
+    "forgotPassword": "忘记密码？",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "如果 {email} 存在对应账号，密码重置邮件已发送。请检查收件箱和垃圾邮件。",
+    "verificationSent": "已请求向 {email} 发送验证邮件。请检查收件箱和垃圾邮件。",
     "title": "登录 IVIDS",
     "signInTitle": "登入",
     "registerTitle": "登记",

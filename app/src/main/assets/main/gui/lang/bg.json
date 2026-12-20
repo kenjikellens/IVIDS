@@ -10,6 +10,7 @@
     "search": "Търсене",
     "settings": "Настройки",
     "playlists": "Плейлисти",
+    "you": "Вие",
     "account": "акаунт",
     "livetv": "Телевизия на живо",
     "collections": "Колекции",
@@ -23,6 +24,10 @@
     "switchAccount": "Превключване на акаунт",
     "signIn": "Вход",
     "createAccount": "Създаване на акаунт",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Поискан е имейл за потвърждение до {email}. Проверете входящата поща и спам.",
     "signOut": "Излезте",
     "anonymousMode": "Режим за гости",
     "notLoggedIn": "Не сте влезли",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "Не е зададен",
     "tierDirectHttp": "Директен HTTP (Безплатен)",
     "directHttpAddon": "URL на безплатна HTTP добавка",
-    "urlRequired": "Моля, въведете валиден URL адрес преди запазване."
+    "urlRequired": "Моля, въведете валиден URL адрес преди запазване.",
+    "playbackSourcesMobile": "Източници за възпроизвеждане"
   },
   "common": {
     "close": "затвори",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Въведете URL адреса на вашия IPTV плейлист (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Запазване на URL",
-    "clear": "ясно"
+    "clear": "ясно",
+    "playlistSettings": "Плейлисти за телевизия на живо"
   },
   "profiles": {
     "title": "Кой гледа?",
@@ -601,6 +608,16 @@
   "update_status_installing": "Актуализацията се инсталира...",
   "update_status_connecting": "Свързване към сървъра...",
   "login": {
+    "passwordLabel": "Парола",
+    "passwordHint": "Поне 8 знака",
+    "errorPasswordLength": "Въведете парола от поне 8 знака.",
+    "forgotPassword": "Забравена парола?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Ако има акаунт за {email}, е изпратен имейл за нулиране на паролата. Проверете входящата поща и спам.",
+    "verificationSent": "Поискан е имейл за потвърждение до {email}. Проверете входящата поща и спам.",
     "title": "Влезте в IVIDS",
     "signInTitle": "Вход",
     "registerTitle": "Регистрирайте се",

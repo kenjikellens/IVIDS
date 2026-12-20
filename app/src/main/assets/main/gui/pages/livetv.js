@@ -47,6 +47,26 @@ let detailRequestId = 0;
 let isPageActive = false;
 let activeProgressCallback = null;
 let pendingRestoreChannel = null;
+let pendingRestoreIndex = -1;
+
+// An explicit channel ID survives a refreshed endpoint. Prefer the exact variant
+// if two sources supplied the same ID; do not jump to an unrelated stream.
+function findChannelIndex(channels, channel) {
+    if (!channel) return -1;
+    let firstMatch = -1;
+    for (let i = 0; i < channels.length; i++) {
+        const candidate = channels[i];
+        if (candidate === channel) return i;
+        if (channel.id ? candidate.id !== channel.id : candidate.url !== channel.url) continue;
+        if (candidate.url === channel.url) return i;
+        if (firstMatch < 0) firstMatch = i;
+    }
+    return firstMatch;
+}
+
+function sameSelection(a, b) {
+    return Boolean(a && b && (a === b || (a.id === b.id && a.url === b.url)));
+}
 let guideAccountKey = null;
 
 /**
@@ -76,6 +96,12 @@ let rowGap = 0;
 let windowResizeObserver = null;
 let renderedFilterKey = '';
 let selectedRow = null;
+let playingPreviewChannel = null;
+
+function clearPreviewPlayingState() {
+    playingPreviewChannel = null;
+    selectedRow?.removeAttribute('aria-current');
+}
 let scrollRafPending = false;
 const failedLogoUrls = new Set();
 const rowMetaMap = new WeakMap();
@@ -171,7 +197,8 @@ export async function init(params) {
         ? window.liveTvState.guideState : null;
     searchQuery = savedGuide?.searchQuery || '';
     activeCategoryKey = savedGuide?.categoryKey || 'all';
-    pendingRestoreChannel = savedGuide ? window.liveTvState.channels?.[window.liveTvState.lastPlayedIndex ?? window.liveTvState.currentIndex] : null;
+    pendingRestoreIndex = savedGuide ? (window.liveTvState.lastPlayedIndex ?? window.liveTvState.currentIndex) : -1;
+    pendingRestoreChannel = savedGuide ? window.liveTvState.channels?.[pendingRestoreIndex] : null;
     selectedChannel = null;
     cleanupPreview();
     initPreviewEngine();
@@ -280,12 +307,17 @@ function initPreviewEngine() {
             if (offlineMsg) offlineMsg.classList.add('hidden');
             if (loader) loader.classList.remove('hidden');
         },
-        onPlaying: () => {
+        onPlaying: channel => {
+            if (!sameSelection(selectedChannel, channel)) return;
+            playingPreviewChannel = channel;
+            selectedRow?.setAttribute('aria-current', 'true');
             if (loader) loader.classList.add('hidden');
             if (offlineMsg) offlineMsg.classList.add('hidden');
             if (previewCard) previewCard.classList.add('is-playing');
         },
         onOffline: (channel, reason) => {
+            if (!sameSelection(selectedChannel, channel)) return;
+            clearPreviewPlayingState();
             console.warn(`[LiveTV] Preview offline for "${channel?.name || 'unknown'}": ${reason || 'unavailable'} (${UrlSecurityPolicy.redactUrlSecrets(channel?.url || '')})`);
             if (loader) loader.classList.add('hidden');
             if (previewCard) previewCard.classList.remove('is-playing');
@@ -572,12 +604,14 @@ function filterAndRenderChannels(resetFocus = false) {
     const focusWasVisible = oldMeta && oldMeta.index >= oldScrollIndex && oldMeta.index <= oldScrollIndex + oldVisibleCount;
     const preservedChannel = pendingRestoreChannel || (sameFilter ? (focusWasVisible ? oldMeta.channel : filteredChannels[oldScrollIndex] || selectedChannel) : null);
     updateFilteredChannelsArray();
-    const matchedIndex = preservedChannel ? filteredChannels.findIndex(channel => channel.id === preservedChannel.id && channel.url === preservedChannel.url) : -1;
-    const anchorIndex = matchedIndex >= 0 ? matchedIndex : Math.min(sameFilter ? oldScrollIndex : 0, Math.max(0, filteredChannels.length - 1));
-    const shouldRestore = Boolean(focusWasVisible || pendingRestoreChannel && matchedIndex >= 0);
+    const matchedIndex = findChannelIndex(filteredChannels, preservedChannel);
+    const restoreNearest = pendingRestoreIndex >= 0 && matchedIndex < 0 && sourceManager.isCacheComplete && filteredChannels.length > 0;
+    const fallbackIndex = restoreNearest ? pendingRestoreIndex : (sameFilter ? oldScrollIndex : 0);
+    const anchorIndex = matchedIndex >= 0 ? matchedIndex : Math.min(fallbackIndex, Math.max(0, filteredChannels.length - 1));
+    const shouldRestore = Boolean(focusWasVisible || restoreNearest || (pendingRestoreChannel && matchedIndex >= 0));
     const keepExistingRows = sameFilter && !pendingRestoreChannel && channelWindow?.isConnected && anchorIndex === (focusWasVisible ? oldMeta.index : oldScrollIndex)
         && [...channelRows].every(([index, row]) => rowMetaMap.get(row)?.channel === filteredChannels[index]);
-    if (pendingRestoreChannel && matchedIndex >= 0) pendingRestoreChannel = null;
+    if (restoreNearest || (pendingRestoreChannel && matchedIndex >= 0)) { pendingRestoreChannel = null; pendingRestoreIndex = -1; }
     if (keepExistingRows && filteredChannels.length > 0) {
         renderChannelWindow(oldScrollIndex);
         return;
@@ -592,13 +626,18 @@ function filterAndRenderChannels(resetFocus = false) {
     if (filteredChannels.length === 0) {
         if (empty) empty.classList.remove('hidden');
         selectedChannel = null;
+        const previewTitle = document.getElementById('preview-channel-name');
+        if (previewTitle) {
+            previewTitle.dataset.i18n = 'livetv.selectChannel';
+            previewTitle.textContent = I18n.t('livetv.selectChannel');
+        }
         cleanupPreview();
         previewEngine?.stop();
     } else {
         if (empty) empty.classList.add('hidden');
         renderChannelWindow(anchorIndex, shouldRestore ? true : 'start');
         const channel = filteredChannels[anchorIndex];
-        if (selectedChannel?.url !== channel.url) showChannelDetail(channel);
+        if (!sameSelection(selectedChannel, channel)) showChannelDetail(channel);
         if (shouldRestore) SpatialNav.setFocus(channelRows.get(anchorIndex));
         else if (resetFocus && !document.querySelector('.focused')) {
             SpatialNav.focusFirst();
@@ -618,11 +657,15 @@ async function showChannelDetail(channel) {
     const reqId = ++detailRequestId;
     EpgManager.cancelPendingGuideRequests();
     previewEngine?.stop();
+    clearPreviewPlayingState();
     selectedRow?.classList.remove('is-selected');
-    selectedRow = [...channelRows.values()].find(row => rowMetaMap.get(row)?.channel.url === channel.url) || null;
+    selectedRow = [...channelRows.values()].find(row => sameSelection(rowMetaMap.get(row)?.channel, channel)) || null;
     selectedRow?.classList.add('is-selected');
     const previewTitle = document.getElementById('preview-channel-name');
-    if (previewTitle) previewTitle.textContent = channel.name || '';
+    if (previewTitle) {
+        previewTitle.removeAttribute('data-i18n'); // Never overwrite an active channel on route translation.
+        previewTitle.textContent = channel.name || '';
+    }
     const previewTarget = document.getElementById('livetv-preview-card');
     if (previewTarget) previewTarget.onclick = () => playChannel(selectedChannel);
 
@@ -645,7 +688,7 @@ async function showChannelDetail(channel) {
     const noEpgText = I18n.t('livetv.noEpgInfo');
 
     const applyPreviewMeta = () => {
-        if (!isPageActive || reqId !== detailRequestId || !selectedChannel || selectedChannel.url !== channel.url) return;
+        if (!isPageActive || reqId !== detailRequestId || !sameSelection(selectedChannel, channel)) return;
 
         const content = document.getElementById('hero-active-content');
         if (content) content.classList.remove('hidden');
@@ -693,7 +736,7 @@ async function showChannelDetail(channel) {
     const previewDelayMs = isInitialSelection ? 500 : 1000;
 
     previewTimeout = setTimeout(async () => {
-        if (!isPageActive || reqId !== detailRequestId || !selectedChannel || selectedChannel.url !== channel.url) return;
+        if (!isPageActive || reqId !== detailRequestId || !sameSelection(selectedChannel, channel)) return;
 
         if (!previewEngine) {
             initPreviewEngine();
@@ -709,7 +752,7 @@ async function showChannelDetail(channel) {
             3
         );
 
-        if (!isPageActive || reqId !== detailRequestId || !selectedChannel || selectedChannel.url !== channel.url) return;
+        if (!isPageActive || reqId !== detailRequestId || !sameSelection(selectedChannel, channel)) return;
 
         if (epgContainer) {
             if (epg && epg.hasData) {
@@ -755,6 +798,7 @@ async function showChannelDetail(channel) {
  * Stops active preview playback, resets the preview card playing state, and hides the loading spinner.
  */
 function cleanupPreview() {
+    clearPreviewPlayingState();
     detailRequestId++;
     EpgManager.cancelPendingGuideRequests();
     if (detailUiDebounceTimer) {
@@ -800,7 +844,7 @@ function destroyPreviewEngine() {
  */
 function playChannel(channel) {
     if (!channel || !channel.url) return;
-    const index = filteredChannels.findIndex(c => c.url === channel.url);
+    const index = findChannelIndex(filteredChannels, channel);
     window.liveTvState = {
         channels: Object.freeze(filteredChannels.slice()),
         currentIndex: index >= 0 ? index : 0,
@@ -891,20 +935,23 @@ function setupEventListeners() {
                 playChannel(meta.channel);
             }
         };
-        channelsListEl.onfocusin = (e) => {
+        const onRowFocus = e => {
             const row = e.target.closest('.channel-list-item');
             const meta = row ? rowMetaMap.get(row) : null;
             if (!meta) return;
-            if (!selectedChannel || selectedChannel.url !== meta.channel.url) {
+            if (!sameSelection(selectedChannel, meta.channel)) {
                 showChannelDetail(meta.channel);
             }
         };
+        // Native keyboard and spatial remote cursor share the same deduplicated path.
+        channelsListEl.onfocusin = onRowFocus;
+        channelsListEl.addEventListener('ivids:spatialfocus', onRowFocus);
         channelsListEl.onmouseover = (e) => {
             const row = e.target.closest('.channel-list-item');
             if (!row) return;
             if (e.relatedTarget && row.contains(e.relatedTarget)) return;
             const meta = rowMetaMap.get(row);
-            if (meta && meta.channel && (!selectedChannel || selectedChannel.url !== meta.channel.url)) {
+            if (meta && meta.channel && (!sameSelection(selectedChannel, meta.channel))) {
                 showChannelDetail(meta.channel);
             }
         };
@@ -956,9 +1003,10 @@ function createChannelRow(channel, index) {
     item.dataset.channelId = channel.id;
     item.setAttribute('role', 'button');
     item.title = channel.name || '';
-    if (selectedChannel?.url === channel.url) {
+    if (sameSelection(selectedChannel, channel)) {
         item.classList.add('is-selected');
         selectedRow = item;
+        if (sameSelection(playingPreviewChannel, channel)) item.setAttribute('aria-current', 'true');
     }
 
     const rawLogo = channel.logo;

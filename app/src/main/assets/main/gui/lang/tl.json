@@ -10,6 +10,7 @@
     "search": "Search",
     "settings": "Settings",
     "playlists": "Playlists",
+    "you": "Ikaw",
     "account": "Account",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Switch Account",
     "signIn": "Sign In",
     "createAccount": "Create Account",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Humiling ng email para sa pagpapatunay sa {email}. Tingnan ang inbox at spam.",
     "signOut": "Sign Out",
     "anonymousMode": "Guest Mode",
     "notLoggedIn": "Not Signed In",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "Hindi nakaset",
     "tierDirectHttp": "Direktang HTTP (Libre)",
     "directHttpAddon": "Libreng HTTP Addon URL",
-    "urlRequired": "Mangyaring maglagay ng wastong URL bago i-save."
+    "urlRequired": "Mangyaring maglagay ng wastong URL bago i-save.",
+    "playbackSourcesMobile": "Mga pinagmulan ng playback"
   },
   "common": {
     "close": "Close",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Enter the URL of your IPTV playlist (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Save URL",
-    "clear": "Clear"
+    "clear": "Clear",
+    "playlistSettings": "Mga playlist ng Live TV"
   },
   "profiles": {
     "title": "Who's watching?",
@@ -601,6 +608,16 @@
   "update_status_installing": "Installing Update...",
   "update_status_connecting": "Connecting to Server...",
   "login": {
+    "passwordLabel": "Password",
+    "passwordHint": "Hindi bababa sa 8 character",
+    "errorPasswordLength": "Maglagay ng password na may hindi bababa sa 8 character.",
+    "forgotPassword": "Nakalimutan ang password?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Kung may account para sa {email}, naipadala na ang email sa pag-reset ng password. Tingnan ang inbox at spam.",
+    "verificationSent": "Humiling ng email para sa pagpapatunay sa {email}. Tingnan ang inbox at spam.",
     "title": "Sign In to IVIDS",
     "signInTitle": "Sign In",
     "registerTitle": "Register",

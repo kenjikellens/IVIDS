@@ -6,6 +6,7 @@ import { ErrorHandler } from './error-handler.js';
 import { Toast, NetworkStatusOverlay } from './toast.js';
 import { Api } from '../../logic/api.js';
 import { getNamespacedKey } from '../../logic/account-helper.js';
+import { restoreSession } from '../../logic/crypto.js?v=20261219-email-address';
 import { PersistentStorage } from '../../logic/persistent-storage.js';
 import { manageModal, applyAccentColorTheme } from './utils/ui-helper.js';
 import { NETWORK_CONFIG } from '../../logic/constants.js';
@@ -583,6 +584,7 @@ class AppBootstrapper {
                 console.error('App: Migration failure:', migError);
             }
 
+            await restoreSession();
             this.initServices();
             this.initHistoryTrap();
             this.networkMonitor.init();

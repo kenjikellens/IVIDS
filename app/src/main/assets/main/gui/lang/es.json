@@ -10,6 +10,7 @@
     "search": "Buscar",
     "settings": "Configuración",
     "playlists": "Listas",
+    "you": "Tú",
     "account": "Cuenta",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Cambiar de cuenta",
     "signIn": "Iniciar sesión",
     "createAccount": "Crear cuenta",
+    "emailVerified": "Correo verificado",
+    "emailUnverified": "Correo sin verificar",
+    "resendVerification": "Reenviar correo de verificación",
+    "verificationRequested": "Se ha solicitado un correo de verificación para {email}. Revisa la bandeja de entrada y el spam.",
     "signOut": "Cerrar sesión",
     "anonymousMode": "Modo invitado",
     "notLoggedIn": "No ha iniciado sesión",
@@ -162,7 +167,8 @@
     "debridNotConfigured": "Sin configurar",
     "tierDirectHttp": "HTTP directo (Gratis)",
     "directHttpAddon": "URL de addon HTTP gratuito",
-    "urlRequired": "Por favor, introduce una URL válida antes de guardar."
+    "urlRequired": "Por favor, introduce una URL válida antes de guardar.",
+    "playbackSourcesMobile": "Fuentes de reproducción"
   },
   "common": {
     "close": "Cerrar",
@@ -564,7 +570,8 @@
     "m3uUrlDesc": "Introduce la URL de tu lista de IPTV (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Guardar URL",
-    "clear": "Borrar"
+    "clear": "Borrar",
+    "playlistSettings": "Listas de TV en directo"
   },
   "profiles": {
     "title": "¿Quién está viendo?",
@@ -598,6 +605,16 @@
     "cancel": "Cancelar"
   },
   "login": {
+    "passwordLabel": "Contraseña",
+    "passwordHint": "Al menos 8 caracteres",
+    "errorPasswordLength": "Introduce una contraseña de al menos 8 caracteres.",
+    "forgotPassword": "¿Olvidaste tu contraseña?",
+    "resetTitle": "Restablecer contraseña",
+    "resetSubtitle": "Introduce tu correo para recibir un enlace de restablecimiento.",
+    "sendResetEmail": "Enviar correo de recuperación",
+    "backToSignIn": "Volver a iniciar sesión",
+    "passwordResetSent": "Si existe una cuenta para {email}, se ha enviado un correo de restablecimiento. Revisa la bandeja de entrada y el spam.",
+    "verificationSent": "Se ha solicitado un correo de verificación para {email}. Revisa la bandeja de entrada y el spam.",
     "title": "Iniciar sesión en IVIDS",
     "signInTitle": "Iniciar sesión",
     "registerTitle": "Registro",

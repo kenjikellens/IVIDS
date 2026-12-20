@@ -30,7 +30,7 @@ export const spatialNavAccount = {
         const signOutBtn = document.getElementById('account-sign-out-btn');
         if (signOutBtn && isElementVisible(signOutBtn)) return signOutBtn;
 
-        const actions = Array.from(document.querySelectorAll('.profile-actions .focusable, .account-container .focusable')).filter(isElementVisible);
+        const actions = Array.from(document.querySelectorAll('.profile-actions .focusable, .account-container .focusable')).filter(element => isElementVisible(element) && !element.disabled);
         return actions.length > 0 ? actions[0] : null;
     },
 
@@ -59,7 +59,7 @@ export const spatialNavAccount = {
         }
 
         // 2. Traversal between Account options, sync status, and action buttons
-        const focusables = Array.from(document.querySelectorAll('.profile-actions .focusable, .account-section .focusable, .account-container .focusable')).filter(isElementVisible);
+        const focusables = Array.from(document.querySelectorAll('.profile-actions .focusable, .account-section .focusable, .account-container .focusable')).filter(element => isElementVisible(element) && !element.disabled);
         const idx = focusables.indexOf(current);
 
         if (idx !== -1) {

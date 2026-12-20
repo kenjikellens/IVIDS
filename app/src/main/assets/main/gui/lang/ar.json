@@ -10,6 +10,7 @@
     "search": "بحث",
     "settings": "الإعدادات",
     "playlists": "قوائم التشغيل",
+    "you": "أنت",
     "account": "الحساب",
     "livetv": "البث المباشر",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "تبديل الحساب",
     "signIn": "تسجيل الدخول",
     "createAccount": "إنشاء حساب",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "تم طلب رسالة تحقق إلى {email}. تحقق من صندوق الوارد والبريد العشوائي.",
     "signOut": "تسجيل الخروج",
     "anonymousMode": "وضع الضيف",
     "notLoggedIn": "لم يتم تسجيل الدخول",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "غير مُعدّ",
     "tierDirectHttp": "بث HTTP مباشر (مجاني)",
     "directHttpAddon": "رابط إضافة HTTP مجانية",
-    "urlRequired": "يرجى إدخال عنوان URL صالح قبل الحفظ."
+    "urlRequired": "يرجى إدخال عنوان URL صالح قبل الحفظ.",
+    "playbackSourcesMobile": "مصادر التشغيل"
   },
   "common": {
     "close": "إغلاق",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "أدخل رابط قائمة IPTV الخاصة بك (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "حفظ الرابط",
-    "clear": "مسح"
+    "clear": "مسح",
+    "playlistSettings": "قوائم تشغيل التلفزيون المباشر"
   },
   "profiles": {
     "title": "من يشاهد؟",
@@ -603,6 +610,16 @@
     "cancel": "إلغاء"
   },
   "login": {
+    "passwordLabel": "كلمة المرور",
+    "passwordHint": "8 أحرف على الأقل",
+    "errorPasswordLength": "أدخل كلمة مرور من 8 أحرف على الأقل.",
+    "forgotPassword": "نسيت كلمة المرور؟",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "إذا كان هناك حساب مرتبط بـ {email}، فقد تم إرسال رسالة لإعادة تعيين كلمة المرور. تحقق من صندوق الوارد والبريد العشوائي.",
+    "verificationSent": "تم طلب رسالة تحقق إلى {email}. تحقق من صندوق الوارد والبريد العشوائي.",
     "title": "قم بتسجيل الدخول إلى IVIDS",
     "signInTitle": "تسجيل الدخول",
     "registerTitle": "يسجل",

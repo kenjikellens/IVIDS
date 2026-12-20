@@ -42,8 +42,8 @@
     </style>
 
     <!-- Unified Stylesheet -->
-    <link rel="stylesheet" href="css/global.css?v=20261219T1700">
-    <link rel="stylesheet" href="css/global-mobile.css?v=20261219T1700" media="(max-aspect-ratio: 1/1), (max-height: 500px) and (pointer: coarse), (max-width: 950px) and (max-height: 500px)">
+    <link rel="stylesheet" href="css/global.css?v=20261219-email-address">
+    <link rel="stylesheet" href="css/global-mobile.css?v=20261219-email-address" media="(max-aspect-ratio: 1/1), (max-height: 500px) and (pointer: coarse), (max-width: 950px) and (max-height: 500px)">
 </head>
 
 <body>
@@ -87,10 +87,8 @@
                     <img src="images/icon.svg" class="mobile-top-header__logo" alt="IVIDS">
                     <span class="mobile-top-header__brand-name">IVIDS</span>
                 </div>
+                <span id="mobile-header-you-title" class="mobile-top-header__title hidden" data-i18n="nav.you">You</span>
                 <div class="mobile-top-header__actions">
-                    <button type="button" id="mobile-header-account-btn" class="mobile-top-header__icon-btn focusable universal-onclick" data-i18n-aria-label="nav.account" aria-label="Account">
-                        <span class="mobile-top-header__icon mobile-top-header__icon--account" aria-hidden="true"></span>
-                    </button>
                     <button type="button" id="mobile-header-settings-btn" class="mobile-top-header__icon-btn focusable universal-onclick" data-i18n-aria-label="nav.settings" aria-label="Settings">
                         <span class="mobile-top-header__icon mobile-top-header__icon--settings" aria-hidden="true"></span>
                     </button>
@@ -228,7 +226,7 @@
     <!-- Scripts -->
     <script src="js/native-bridge.js"></script>
     <script type="module" src="js/loader.js"></script>
-    <script type="module" src="js/app.js"></script>
+    <script type="module" src="js/app.js?v=20261219-email-address"></script>
 </body>
 
 </html>

@@ -1,4 +1,11 @@
 import java.util.Properties
+import java.security.KeyStore
+import java.security.MessageDigest
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+}
 
 val keystorePropsFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties()
@@ -11,13 +18,19 @@ val releaseKeyAlias = System.getenv("IVIDS_KEY_ALIAS")
     ?: keystoreProps.getProperty("keyAlias")
 val releaseKeyPassword = System.getenv("IVIDS_KEY_PASSWORD")
     ?: keystoreProps.getProperty("keyPassword")
-val hasReleaseSigning = !releaseStorePassword.isNullOrBlank()
-    && !releaseKeyAlias.isNullOrBlank()
-    && !releaseKeyPassword.isNullOrBlank()
-
-plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
+val releaseStoreFile = rootProject.file("keystore.jks")
+require(releaseStoreFile.isFile && !releaseStorePassword.isNullOrBlank()
+    && !releaseKeyAlias.isNullOrBlank() && !releaseKeyPassword.isNullOrBlank()) {
+    "IVIDS signing requires the original keystore.jks and credentials in keystore.properties or the IVIDS signing environment variables."
+}
+val signingKeyStore = KeyStore.getInstance(releaseStoreFile, releaseStorePassword.toCharArray())
+val signingCertificate = requireNotNull(signingKeyStore.getCertificate(releaseKeyAlias)) {
+    "The IVIDS signing alias is missing from keystore.jks."
+}
+val signingFingerprint = MessageDigest.getInstance("SHA-256")
+    .digest(signingCertificate.encoded).joinToString("") { "%02x".format(it) }
+require(signingFingerprint == "07c57859266118197ee5cdf1725b0b82da1ff93cd4bab6ae958bc3020dbd5994") {
+    "The signing certificate does not match the published IVIDS APK. Updates would be rejected by Android."
 }
 
 android {
@@ -28,7 +41,7 @@ android {
         applicationId = "com.kenjigames.ivids"
         minSdk = 21
         targetSdk = 35
-        versionCode = 121
+        versionCode = 122
         versionName = "v0.6.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -56,13 +69,11 @@ android {
     }
 
     signingConfigs {
-        if (hasReleaseSigning) {
-            create("release") {
-                storeFile = file("../keystore.jks")
-                storePassword = releaseStorePassword
-                keyAlias = releaseKeyAlias
-                keyPassword = releaseKeyPassword
-            }
+        create("release") {
+            storeFile = releaseStoreFile
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
         }
     }
 
@@ -70,18 +81,14 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            if (hasReleaseSigning) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
         debug {
-            if (hasReleaseSigning) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {

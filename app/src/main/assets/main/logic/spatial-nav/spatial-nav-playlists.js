@@ -148,6 +148,14 @@ export const spatialNavPlaylists = {
             return current;
         }
 
+        const profileActions = Array.from(document.querySelectorAll('.you-account-section .profile-actions .focusable')).filter(element => isElementVisible(element) && !element.disabled);
+        const profileIndex = profileActions.indexOf(current);
+        if (profileIndex !== -1) {
+            if (direction === 'up' || direction === 'left') return profileActions[profileIndex - 1] || null;
+            if (direction === 'down') return profileActions[profileIndex + 1] || document.getElementById('create-playlist-btn');
+            if (direction === 'right') return profileActions[profileIndex + 1] || null;
+        }
+
         // 3. Header Actions: 'Create Playlist' button
         const inHeader = current.closest('.page-header') !== null || current.id === 'create-playlist-btn';
         if (inHeader) {
@@ -168,7 +176,7 @@ export const spatialNavPlaylists = {
                 return current;
             }
             if (direction === 'up') {
-                return current;
+                return profileActions.at(-1) || current;
             }
         }
 

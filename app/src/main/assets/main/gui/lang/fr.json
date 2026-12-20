@@ -10,6 +10,7 @@
     "search": "Recherche",
     "settings": "Paramètres",
     "playlists": "Listes",
+    "you": "Vous",
     "account": "Compte",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Changer de compte",
     "signIn": "Se connecter",
     "createAccount": "Créer un compte",
+    "emailVerified": "Adresse e-mail vérifiée",
+    "emailUnverified": "Adresse e-mail non vérifiée",
+    "resendVerification": "Renvoyer le mail de vérification",
+    "verificationRequested": "Un e-mail de vérification a été demandé pour {email}. Vérifiez votre boîte de réception et vos spams.",
     "signOut": "Se déconnecter",
     "anonymousMode": "Mode invité",
     "notLoggedIn": "Non connecté",
@@ -162,7 +167,8 @@
     "debridNotConfigured": "Non défini",
     "tierDirectHttp": "HTTP direct (Gratuit)",
     "directHttpAddon": "URL d'extension HTTP gratuite",
-    "urlRequired": "Veuillez saisir une URL valide avant d'enregistrer."
+    "urlRequired": "Veuillez saisir une URL valide avant d'enregistrer.",
+    "playbackSourcesMobile": "Sources de lecture"
   },
   "common": {
     "close": "Fermer",
@@ -564,7 +570,8 @@
     "m3uUrlDesc": "Entrez l'URL de votre liste IPTV (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Enregistrer l'URL",
-    "clear": "Effacer"
+    "clear": "Effacer",
+    "playlistSettings": "Listes TV en direct"
   },
   "profiles": {
     "title": "Qui regarde ?",
@@ -598,6 +605,16 @@
     "cancel": "Annuler"
   },
   "login": {
+    "passwordLabel": "Mot de passe",
+    "passwordHint": "Au moins 8 caractères",
+    "errorPasswordLength": "Saisissez un mot de passe d’au moins 8 caractères.",
+    "forgotPassword": "Mot de passe oublié ?",
+    "resetTitle": "Réinitialiser le mot de passe",
+    "resetSubtitle": "Saisissez votre adresse e-mail pour recevoir un lien de réinitialisation.",
+    "sendResetEmail": "Envoyer le lien",
+    "backToSignIn": "Retour à la connexion",
+    "passwordResetSent": "Si un compte existe pour {email}, un e-mail de réinitialisation a été envoyé. Vérifiez votre boîte de réception et vos spams.",
+    "verificationSent": "Un e-mail de vérification a été demandé pour {email}. Vérifiez votre boîte de réception et vos spams.",
     "title": "Connectez-vous à IVIDS",
     "signInTitle": "Se connecter",
     "registerTitle": "Registre",

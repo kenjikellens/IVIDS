@@ -10,6 +10,7 @@
     "search": "Search",
     "settings": "Settings",
     "playlists": "Playlists",
+    "you": "Anda",
     "account": "Account",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Switch Account",
     "signIn": "Sign In",
     "createAccount": "Create Account",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "E-mel pengesahan telah diminta untuk {email}. Semak peti masuk dan spam.",
     "signOut": "Sign Out",
     "anonymousMode": "Guest Mode",
     "notLoggedIn": "Not Signed In",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "Tiada",
     "tierDirectHttp": "HTTP Terus (Percuma)",
     "directHttpAddon": "URL Tambahan HTTP Percuma",
-    "urlRequired": "Sila masukkan URL yang sah sebelum menyimpan."
+    "urlRequired": "Sila masukkan URL yang sah sebelum menyimpan.",
+    "playbackSourcesMobile": "Sumber main balik"
   },
   "common": {
     "close": "Close",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Enter the URL of your IPTV playlist (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Save URL",
-    "clear": "Clear"
+    "clear": "Clear",
+    "playlistSettings": "Senarai main TV langsung"
   },
   "profiles": {
     "title": "Who's watching?",
@@ -601,6 +608,16 @@
   "update_status_installing": "Installing Update...",
   "update_status_connecting": "Connecting to Server...",
   "login": {
+    "passwordLabel": "Kata laluan",
+    "passwordHint": "Sekurang-kurangnya 8 aksara",
+    "errorPasswordLength": "Masukkan kata laluan sekurang-kurangnya 8 aksara.",
+    "forgotPassword": "Lupa kata laluan?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Jika akaun wujud untuk {email}, e-mel tetapan semula kata laluan telah dihantar. Semak peti masuk dan spam.",
+    "verificationSent": "E-mel pengesahan telah diminta untuk {email}. Semak peti masuk dan spam.",
     "title": "Sign In to IVIDS",
     "signInTitle": "Sign In",
     "registerTitle": "Register",

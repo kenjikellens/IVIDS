@@ -1,4 +1,25 @@
-<div class="playlists-container">
+<div class="playlists-container you-container">
+    <div class="account-section current-profile-section you-account-section">
+        <h2 class="section-title" id="account-section-title" data-i18n="account.currentProfile">Current Account</h2>
+        <div class="profile-display">
+            <div id="current-profile-avatar" class="profile-avatar large">
+                <!-- Avatar text injected here -->
+            </div>
+            <div class="profile-details">
+                <h3 id="current-profile-name" class="profile-name-text"></h3>
+                <p id="account-email-address" class="profile-email-status hidden" dir="ltr"></p>
+                <p id="account-email-status" class="profile-email-status hidden" role="status" aria-live="polite"></p>
+                <div class="profile-actions btn-group">
+                    <button type="button" id="account-sign-in-btn" class="btn btn--primary btn--lg btn--fixed-min focusable hidden universal-onclick"
+                        data-i18n="account.signIn">Sign In</button>
+                    <button type="button" id="account-resend-verification-btn" class="btn btn--secondary btn--lg focusable hidden universal-onclick" data-i18n="account.resendVerification">Resend verification email</button>
+                    <button type="button" id="account-sign-out-btn" class="btn btn--danger btn--lg btn--fixed-min focusable hidden universal-onclick"
+                        data-i18n="account.signOut">Sign Out</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <header class="page-header playlists-header">
         <div class="playlists-header__meta">
             <h1 class="page-title" data-i18n="playlists.title">Playlists</h1>
@@ -16,18 +37,19 @@
 </div>
 
 <!-- Create Playlist Modal -->
-<div id="create-playlist-modal" class="modal modal--dialog">
+<div id="create-playlist-modal" class="modal modal--dialog modal--playlist-dialog" role="dialog" aria-modal="true" aria-labelledby="create-playlist-title">
     <div class="modal__dialog modal__dialog--sm">
         <button id="create-playlist-back-btn" type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
             <img src="images/back.svg" class="btn__icon" alt="" aria-hidden="true">
         </button>
-        <h2 class="modal__title" data-i18n="playlists.create_new">Create New Playlist</h2>
+        <h2 id="create-playlist-title" class="modal__title" data-i18n="playlists.create_new">Create New Playlist</h2>
         <div class="modal__body form-group">
             <input type="text" id="new-playlist-name" class="form-input focusable" placeholder="Playlist Name" data-i18n="playlists.namePlaceholder" aria-describedby="new-playlist-char-count" maxlength="30" autocomplete="off">
             <span id="new-playlist-char-count" class="form-input-counter">0 / 30</span>
         </div>
         <div class="modal__footer modal__footer--vertical btn-group btn-group--vertical">
             <button id="confirm-create-btn" class="btn btn--primary focusable universal-onclick" type="button" data-i18n="common.create">Create</button>
+            <button id="cancel-create-btn" class="btn btn--secondary focusable universal-onclick playlist-create-cancel" type="button" data-i18n="common.cancel">Cancel</button>
         </div>
     </div>
 </div>

@@ -38,7 +38,7 @@ export const Sidebar = {
             if (_cachedHtml) {
                 html = _cachedHtml;
             } else {
-                const response = await fetch('components/sidebar/sidebar.html');
+                const response = await fetch('components/sidebar/sidebar.html?v=20261219-you');
                 if (!response.ok) throw new Error('Failed to load sidebar HTML');
                 html = await response.text();
                 _cachedHtml = html;
@@ -87,10 +87,29 @@ export const Sidebar = {
                 const link = container.querySelector(`.nav-item[data-route="${route}"]`);
                 if (link && link.parentElement !== destination) destination.appendChild(link);
             });
+            const playlistLink = container.querySelector('.nav-item[data-route="playlists"]');
+            if (playlistLink) {
+                const key = event.matches ? 'nav.you' : 'nav.playlists';
+                const fallback = event.matches ? 'You' : 'Playlists';
+                const label = playlistLink.querySelector('.nav-item__label');
+                const icon = playlistLink.querySelector('.nav-icon');
+                const translated = window.i18n?.getTranslation(key) || fallback;
+                if (label) {
+                    label.dataset.i18n = key;
+                    label.textContent = translated;
+                }
+                playlistLink.setAttribute('data-i18n-title', key);
+                playlistLink.setAttribute('data-i18n-aria-label', key);
+                playlistLink.setAttribute('title', translated);
+                playlistLink.setAttribute('aria-label', translated);
+                icon?.classList.toggle('account', event.matches);
+                icon?.classList.toggle('playlists', !event.matches);
+            }
+            Sidebar.updateActiveLink(Router.currentPage);
         };
 
-        syncGroups(mediaQuery);
         responsiveNavMediaQuery = mediaQuery;
+        syncGroups(mediaQuery);
         responsiveNavMediaHandler = syncGroups;
         if (typeof mediaQuery.addEventListener === 'function') {
             mediaQuery.addEventListener('change', responsiveNavMediaHandler);
@@ -116,6 +135,7 @@ export const Sidebar = {
 
     updateActiveLink: (pageName) => {
         if (!pageName) return;
+        if (responsiveNavMediaQuery?.matches && ['account', 'playlist-details'].includes(pageName)) pageName = 'playlists';
         document.querySelectorAll('.nav-item').forEach(link => {
             const isTarget = link.dataset.route === pageName;
             link.classList.toggle('is-active', isTarget);

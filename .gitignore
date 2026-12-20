@@ -35,3 +35,4 @@ __pycache__/
 # Local secrets (never commit or bundle)
 .env
 .env.*
+/keystore.properties

@@ -10,6 +10,7 @@
     "search": "Search",
     "settings": "Settings",
     "playlists": "Playlists",
+    "you": "คุณ",
     "account": "Account",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Switch Account",
     "signIn": "Sign In",
     "createAccount": "Create Account",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "ขออีเมลยืนยันสำหรับ {email} แล้ว โปรดตรวจสอบกล่องจดหมายและสแปม",
     "signOut": "Sign Out",
     "anonymousMode": "Guest Mode",
     "notLoggedIn": "Not Signed In",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "ยังไม่ตั้งค่า",
     "tierDirectHttp": "HTTP โดยตรง (ฟรี)",
     "directHttpAddon": "URL แอดออน HTTP ฟรี",
-    "urlRequired": "กรุณากรอก URL ที่ถูกต้องก่อนบันทึก"
+    "urlRequired": "กรุณากรอก URL ที่ถูกต้องก่อนบันทึก",
+    "playbackSourcesMobile": "แหล่งการเล่น"
   },
   "common": {
     "close": "Close",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Enter the URL of your IPTV playlist (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Save URL",
-    "clear": "Clear"
+    "clear": "Clear",
+    "playlistSettings": "เพลย์ลิสต์ทีวีสด"
   },
   "profiles": {
     "title": "Who's watching?",
@@ -601,6 +608,16 @@
   "update_status_installing": "Installing Update...",
   "update_status_connecting": "Connecting to Server...",
   "login": {
+    "passwordLabel": "รหัสผ่าน",
+    "passwordHint": "อย่างน้อย 8 ตัวอักษร",
+    "errorPasswordLength": "ป้อนรหัสผ่านอย่างน้อย 8 ตัวอักษร",
+    "forgotPassword": "ลืมรหัสผ่านใช่ไหม",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "หากมีบัญชีสำหรับ {email} ระบบได้ส่งอีเมลรีเซ็ตรหัสผ่านแล้ว โปรดตรวจสอบกล่องจดหมายและสแปม",
+    "verificationSent": "ขออีเมลยืนยันสำหรับ {email} แล้ว โปรดตรวจสอบกล่องจดหมายและสแปม",
     "title": "Sign In to IVIDS",
     "signInTitle": "Sign In",
     "registerTitle": "Register",

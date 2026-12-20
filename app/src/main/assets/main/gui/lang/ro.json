@@ -10,6 +10,7 @@
     "search": "Căutare",
     "settings": "Setări",
     "playlists": "Liste de redare",
+    "you": "Tu",
     "account": "Cont",
     "livetv": "TV în direct",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Schimbă contul",
     "signIn": "Conectare",
     "createAccount": "Creează cont",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "S-a solicitat un e-mail de verificare pentru {email}. Verificați mesajele primite și spamul.",
     "signOut": "Deconectare",
     "anonymousMode": "Mod oaspete",
     "notLoggedIn": "Neconectat",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Nesetat",
     "tierDirectHttp": "HTTP direct (Gratuit)",
     "directHttpAddon": "URL addon HTTP gratuit",
-    "urlRequired": "Vă rugăm să introduceți un URL valid înainte de a salva."
+    "urlRequired": "Vă rugăm să introduceți un URL valid înainte de a salva.",
+    "playbackSourcesMobile": "Surse de redare"
   },
   "common": {
     "close": "Închide",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Introdu adresa URL a listei de redare IPTV (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Salvează URL",
-    "clear": "Șterge"
+    "clear": "Șterge",
+    "playlistSettings": "Liste TV în direct"
   },
   "profiles": {
     "title": "Cine vizionează?",
@@ -603,6 +610,16 @@
     "cancel": "Anulează"
   },
   "login": {
+    "passwordLabel": "Parolă",
+    "passwordHint": "Cel puțin 8 caractere",
+    "errorPasswordLength": "Introduceți o parolă de cel puțin 8 caractere.",
+    "forgotPassword": "Ați uitat parola?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Dacă există un cont pentru {email}, a fost trimis un e-mail pentru resetarea parolei. Verificați mesajele primite și spamul.",
+    "verificationSent": "S-a solicitat un e-mail de verificare pentru {email}. Verificați mesajele primite și spamul.",
     "title": "Conectați-vă la IVIDS",
     "signInTitle": "Conectare",
     "registerTitle": "Registru",

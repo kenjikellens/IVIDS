@@ -10,6 +10,7 @@
     "search": "Szukaj",
     "settings": "Ustawienia",
     "playlists": "Playlisty",
+    "you": "Ty",
     "account": "Konto",
     "livetv": "TV na żywo",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Przełącz konto",
     "signIn": "Zaloguj się",
     "createAccount": "Utwórz konto",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Poproszono o wiadomość weryfikacyjną na adres {email}. Sprawdź skrzynkę odbiorczą i spam.",
     "signOut": "Wyloguj się",
     "anonymousMode": "Tryb gościa",
     "notLoggedIn": "Niezalogowany",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Nie ustawiono",
     "tierDirectHttp": "Bezpośredni HTTP (Darmowy)",
     "directHttpAddon": "URL darmowego dodatku HTTP",
-    "urlRequired": "Wprowadź prawidłowy adres URL przed zapisaniem."
+    "urlRequired": "Wprowadź prawidłowy adres URL przed zapisaniem.",
+    "playbackSourcesMobile": "Źródła odtwarzania"
   },
   "common": {
     "close": "Zamknij",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Wprowadź adres URL swojej playlisty IPTV (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Zapisz URL",
-    "clear": "Wyczyść"
+    "clear": "Wyczyść",
+    "playlistSettings": "Listy telewizji na żywo"
   },
   "profiles": {
     "title": "Kto ogląda?",
@@ -603,6 +610,16 @@
     "cancel": "Anuluj"
   },
   "login": {
+    "passwordLabel": "Hasło",
+    "passwordHint": "Co najmniej 8 znaków",
+    "errorPasswordLength": "Wprowadź hasło o długości co najmniej 8 znaków.",
+    "forgotPassword": "Nie pamiętasz hasła?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Jeśli istnieje konto dla {email}, wysłano wiadomość z linkiem do resetowania hasła. Sprawdź skrzynkę odbiorczą i spam.",
+    "verificationSent": "Poproszono o wiadomość weryfikacyjną na adres {email}. Sprawdź skrzynkę odbiorczą i spam.",
     "title": "Zaloguj się do IVIDS",
     "signInTitle": "Zalogować się",
     "registerTitle": "Rejestr",

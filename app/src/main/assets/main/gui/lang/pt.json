@@ -10,6 +10,7 @@
     "search": "Pesquisar",
     "settings": "Configurações",
     "playlists": "Playlists",
+    "you": "Você",
     "account": "Conta",
     "livetv": "TV ao Vivo",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Alterar conta",
     "signIn": "Entrar",
     "createAccount": "Criar conta",
+    "emailVerified": "E-mail verificado",
+    "emailUnverified": "E-mail não verificado",
+    "resendVerification": "Reenviar e-mail de verificação",
+    "verificationRequested": "E-mail de verificação solicitado para {email}. Verifique a caixa de entrada e o spam.",
     "signOut": "Sair",
     "anonymousMode": "Modo visitante",
     "notLoggedIn": "Não conectado",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Não definido",
     "tierDirectHttp": "HTTP direto (Grátis)",
     "directHttpAddon": "URL de addon HTTP gratuito",
-    "urlRequired": "Por favor, insira um URL válido antes de guardar."
+    "urlRequired": "Por favor, insira um URL válido antes de guardar.",
+    "playbackSourcesMobile": "Fontes de reprodução"
   },
   "common": {
     "close": "Fechar",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Insira o URL da sua playlist IPTV (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Guardar URL",
-    "clear": "Limpar"
+    "clear": "Limpar",
+    "playlistSettings": "Listas de TV em direto"
   },
   "profiles": {
     "title": "Quem está a ver?",
@@ -603,6 +610,16 @@
     "cancel": "Cancelar"
   },
   "login": {
+    "passwordLabel": "Senha",
+    "passwordHint": "Pelo menos 8 caracteres",
+    "errorPasswordLength": "Digite uma senha com pelo menos 8 caracteres.",
+    "forgotPassword": "Esqueceu a senha?",
+    "resetTitle": "Redefinir senha",
+    "resetSubtitle": "Insira seu e-mail para receber um link de redefinição.",
+    "sendResetEmail": "Enviar e-mail de redefinição",
+    "backToSignIn": "Voltar ao login",
+    "passwordResetSent": "Se existir uma conta para {email}, foi enviado um e-mail de redefinição de senha. Verifique a caixa de entrada e o spam.",
+    "verificationSent": "E-mail de verificação solicitado para {email}. Verifique a caixa de entrada e o spam.",
     "title": "Faça login no IVIDS",
     "signInTitle": "Entrar",
     "registerTitle": "Cadastre-se",

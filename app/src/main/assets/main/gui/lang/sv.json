@@ -10,6 +10,7 @@
     "search": "Sök",
     "settings": "Inställningar",
     "playlists": "Spellistor",
+    "you": "Du",
     "account": "Konto",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Byt konto",
     "signIn": "Logga in",
     "createAccount": "Skapa konto",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Ett verifieringsmejl har begärts till {email}. Kolla inkorgen och skräpposten.",
     "signOut": "Logga ut",
     "anonymousMode": "Gästläge",
     "notLoggedIn": "Inte inloggad",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Ej inställd",
     "tierDirectHttp": "Direkt HTTP (Gratis)",
     "directHttpAddon": "Gratis HTTP-tillägg URL",
-    "urlRequired": "Ange en giltig URL innan du sparar."
+    "urlRequired": "Ange en giltig URL innan du sparar.",
+    "playbackSourcesMobile": "Uppspelningskällor"
   },
   "common": {
     "close": "Stäng",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Ange webbadressen till din IPTV-spellista (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Spara URL",
-    "clear": "Rensa"
+    "clear": "Rensa",
+    "playlistSettings": "Spellistor för live-tv"
   },
   "profiles": {
     "title": "Vem tittar?",
@@ -603,6 +610,16 @@
     "cancel": "Avbryt"
   },
   "login": {
+    "passwordLabel": "Lösenord",
+    "passwordHint": "Minst 8 tecken",
+    "errorPasswordLength": "Ange ett lösenord med minst 8 tecken.",
+    "forgotPassword": "Glömt lösenordet?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Om ett konto finns för {email} har ett mejl för återställning av lösenordet skickats. Kolla inkorgen och skräpposten.",
+    "verificationSent": "Ett verifieringsmejl har begärts till {email}. Kolla inkorgen och skräpposten.",
     "title": "Logga in på IVIDS",
     "signInTitle": "Logga in",
     "registerTitle": "Register",

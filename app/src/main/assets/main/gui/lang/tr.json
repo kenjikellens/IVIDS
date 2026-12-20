@@ -10,6 +10,7 @@
     "search": "Ara",
     "settings": "Ayarlar",
     "playlists": "Oynatma Listeleri",
+    "you": "Sen",
     "account": "Hesap",
     "livetv": "Canlı TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Hesap Değiştir",
     "signIn": "Giriş Yap",
     "createAccount": "Hesap Oluştur",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "{email} için doğrulama e-postası istendi. Gelen kutunuzu ve spam klasörünü kontrol edin.",
     "signOut": "Çıkış Yap",
     "anonymousMode": "Misafir Modu",
     "notLoggedIn": "Giriş Yapılmadı",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Ayarlı değil",
     "tierDirectHttp": "Doğrudan HTTP (Ücretsiz)",
     "directHttpAddon": "Ücretsiz HTTP Eklenti URL'si",
-    "urlRequired": "Kaydetmeden önce lütfen geçerli bir URL girin."
+    "urlRequired": "Kaydetmeden önce lütfen geçerli bir URL girin.",
+    "playbackSourcesMobile": "Oynatma kaynakları"
   },
   "common": {
     "close": "Kapat",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "IPTV liste URL'nizi (.m3u) girin",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Kaydet",
-    "clear": "Temizle"
+    "clear": "Temizle",
+    "playlistSettings": "Canlı TV oynatma listeleri"
   },
   "profiles": {
     "title": "Kim izliyor?",
@@ -603,6 +610,16 @@
     "cancel": "İptal"
   },
   "login": {
+    "passwordLabel": "Parola",
+    "passwordHint": "En az 8 karakter",
+    "errorPasswordLength": "En az 8 karakterli bir parola girin.",
+    "forgotPassword": "Parolanızı mı unuttunuz?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "{email} için bir hesap varsa parola sıfırlama e-postası gönderildi. Gelen kutunuzu ve spam klasörünü kontrol edin.",
+    "verificationSent": "{email} için doğrulama e-postası istendi. Gelen kutunuzu ve spam klasörünü kontrol edin.",
     "title": "IVIDS'te oturum açın",
     "signInTitle": "Oturum aç",
     "registerTitle": "Kayıt olmak",

@@ -48,12 +48,6 @@ export class MobileShellController {
                 if (typeof this.onBack === 'function') this.onBack();
             };
         }
-        const accountBtn = document.getElementById('mobile-header-account-btn');
-        if (accountBtn) {
-            accountBtn.onclick = () => {
-                if (typeof this.onNavigate === 'function') this.onNavigate('account');
-            };
-        }
         const settingsBtn = document.getElementById('mobile-header-settings-btn');
         if (settingsBtn) {
             settingsBtn.onclick = () => {
@@ -130,6 +124,9 @@ export class MobileShellController {
         }
         if (rootGroup) {
             rootGroup.classList.toggle('hidden', !showRootUtilities);
+            const isYou = this._currentPage === 'playlists';
+            rootGroup.querySelector('.mobile-top-header__brand')?.classList.toggle('hidden', isYou);
+            document.getElementById('mobile-header-you-title')?.classList.toggle('hidden', !isYou);
         }
         if (subpageSettingsBtn) {
             subpageSettingsBtn.classList.toggle('hidden', !(showSubpageHeader && this._currentPage === 'account'));

@@ -10,6 +10,7 @@
     "search": "Cerca",
     "settings": "Configuració",
     "playlists": "Llistes de reproducció",
+    "you": "Tu",
     "account": "Compte",
     "livetv": "TV en directe",
     "collections": "Col·leccions",
@@ -23,6 +24,10 @@
     "switchAccount": "Canvia de compte",
     "signIn": "Inicieu la sessió",
     "createAccount": "Crea un compte",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "S’ha sol·licitat un correu de verificació per a {email}. Comprova la safata d’entrada i el correu brossa.",
     "signOut": "Tanca la sessió",
     "anonymousMode": "Mode de convidat",
     "notLoggedIn": "No s'ha iniciat la sessió",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "No configurat",
     "tierDirectHttp": "HTTP directe (Gratuït)",
     "directHttpAddon": "URL d'addon HTTP gratuït",
-    "urlRequired": "Introduïu un URL vàlid abans de desar."
+    "urlRequired": "Introduïu un URL vàlid abans de desar.",
+    "playbackSourcesMobile": "Fonts de reproducció"
   },
   "common": {
     "close": "Tancar",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Introduïu l'URL de la vostra llista de reproducció IPTV (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Desa l'URL",
-    "clear": "Clar"
+    "clear": "Clar",
+    "playlistSettings": "Llistes de TV en directe"
   },
   "profiles": {
     "title": "Qui està mirant?",
@@ -603,6 +610,16 @@
   "update_status_permission_required": "Es requereix permís per instal·lar actualitzacions. Activeu-ho a la configuració i toqueu Reintentar.",
   "update_retry": "Reintentar",
   "login": {
+    "passwordLabel": "Contrasenya",
+    "passwordHint": "Almenys 8 caràcters",
+    "errorPasswordLength": "Introdueix una contrasenya d’almenys 8 caràcters.",
+    "forgotPassword": "Has oblidat la contrasenya?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Si existeix un compte per a {email}, s’ha enviat un correu de restabliment. Comprova la safata d’entrada i el correu brossa.",
+    "verificationSent": "S’ha sol·licitat un correu de verificació per a {email}. Comprova la safata d’entrada i el correu brossa.",
     "title": "Inicieu la sessió a IVIDS",
     "signInTitle": "Inicieu la sessió",
     "registerTitle": "Registra't",

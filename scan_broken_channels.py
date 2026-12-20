@@ -3,7 +3,7 @@ IVIDS Broken Channel Scanner
 =============================
 Standalone CLI tool that fetches all M3U playlists defined in sources.js,
 tests every unique stream URL with a HEAD request (falling back to a ranged GET),
-and writes confirmed broken URLs to broken-channels.json.
+and writes opaque status IDs to broken-channels.json.
 
 Usage:
     python scan_broken_channels.py              # Full scan (all sources)
@@ -18,10 +18,27 @@ import re
 import json
 import time
 import argparse
+from channel_health import health_id, health_ids
 import requests
 from requests.adapters import HTTPAdapter
 import concurrent.futures
 from collections import OrderedDict
+
+def console_text(value):
+    """Keep translated console output readable on legacy Windows code pages."""
+    text = str(value)
+    encoding = getattr(sys.stdout, "encoding", None)
+    if not encoding:
+        return text
+    return text.encode(encoding, errors="replace").decode(encoding)
+
+
+def console_print(*values):
+    print(*(console_text(value) for value in values))
+
+
+def console_write(text):
+    sys.stdout.write(console_text(text))
 
 # Create a shared requests Session with connection pooling
 session = requests.Session()
@@ -103,7 +120,7 @@ def fetch_playlist(url):
             content = resp.content.decode('utf-8', errors='replace')
             return parse_m3u(content)
     except Exception as e:
-        print(f"  ⚠ Failed to fetch playlist: {e}")
+        console_print(f"  ⚠ Failed to fetch playlist ({type(e).__name__})")
     return []
 
 
@@ -143,17 +160,17 @@ def load_broken_db():
     try:
         with open(BROKEN_DB, 'r', encoding='utf-8') as f:
             data = json.load(f)
-            return set(data) if isinstance(data, list) else set()
+            return health_ids(data) if isinstance(data, list) else set()
     except (FileNotFoundError, json.JSONDecodeError):
         return set()
 
 
 def save_broken_db(broken_set):
     """
-    Writes the updated set of broken stream URLs back to the broken-channels.json file.
-    The URLs are saved as a sorted JSON array to keep version control diffs clean.
+    Writes the updated set of broken stream IDs back to the broken-channels.json file.
+    The IDs are saved as a sorted JSON array to keep version control diffs clean.
     """
-    sorted_list = sorted(broken_set)
+    sorted_list = sorted(health_ids(broken_set))
     with open(BROKEN_DB, 'w', encoding='utf-8') as f:
         json.dump(sorted_list, f, indent=2)
 
@@ -166,17 +183,17 @@ def load_working_db():
     try:
         with open(WORKING_DB, 'r', encoding='utf-8') as f:
             data = json.load(f)
-            return set(data) if isinstance(data, list) else set()
+            return health_ids(data) if isinstance(data, list) else set()
     except (FileNotFoundError, json.JSONDecodeError):
         return set()
 
 
 def save_working_db(working_set):
     """
-    Writes the updated set of working stream URLs back to the working-channels.json file.
-    The URLs are saved as a sorted JSON array to keep version control diffs clean.
+    Writes the updated set of working stream IDs back to the working-channels.json file.
+    The IDs are saved as a sorted JSON array to keep version control diffs clean.
     """
-    sorted_list = sorted(working_set)
+    sorted_list = sorted(health_ids(working_set))
     with open(WORKING_DB, 'w', encoding='utf-8') as f:
         json.dump(sorted_list, f, indent=2)
 
@@ -188,59 +205,60 @@ def run_scan(workers, timeout, clear, recheck=False):
     Orchestrates the full scan: fetches playlists, checks streams, and saves results.
     It updates the broken/working databases and skips already scanned URLs unless rechecking.
     """
-    print("=" * 60)
-    print("        IVIDS Broken Channel Scanner")
-    print("=" * 60)
-    print()
+    console_print("=" * 60)
+    console_print("        IVIDS Broken Channel Scanner")
+    console_print("=" * 60)
+    console_print()
 
     # Load or clear existing databases
     if clear:
         broken_urls = set()
         working_urls = set()
-        print("🗑  Cleared existing broken and working channels databases.")
+        console_print("🗑  Cleared existing broken and working channels databases.")
     else:
         broken_urls = load_broken_db()
         working_urls = load_working_db()
-        print(f"📂 Loaded {len(broken_urls)} broken and {len(working_urls)} working channels.")
+        console_print(f"📂 Loaded {len(broken_urls)} broken and {len(working_urls)} working channels.")
 
     # Extract sources
     sources = extract_source_urls()
-    print(f"📡 Found {len(sources)} playlist sources in sources.js")
-    print()
+    console_print(f"📡 Found {len(sources)} playlist sources in sources.js")
+    console_print()
 
     # Fetch all playlists and deduplicate
     all_channels = OrderedDict()  # url -> name (preserves first-seen name)
 
     for i, (name, url) in enumerate(sources, 1):
-        print(f"  [{i}/{len(sources)}] Fetching: {name}...")
+        console_print(f"  [{i}/{len(sources)}] Fetching: {name}...")
         channels = fetch_playlist(url)
         new_count = 0
         for ch_name, ch_url in channels:
             if ch_url not in all_channels:
                 all_channels[ch_url] = ch_name
                 new_count += 1
-        print(f"           → {len(channels)} channels ({new_count} new unique)")
+        console_print(f"           → {len(channels)} channels ({new_count} new unique)")
 
     total_unique = len(all_channels)
-    print()
-    print(f"📊 Total unique streams to scan: {total_unique}")
+    console_print()
+    console_print(f"📊 Total unique streams to scan: {total_unique}")
 
     # Determine which URLs to check
     if recheck:
         # Check all unique channels except those known to be broken (still skip broken to avoid spamming)
-        urls_to_check = [u for u in all_channels if u not in broken_urls]
+        urls_to_check = [u for u in all_channels if health_id(u) not in broken_urls]
         skipped = total_unique - len(urls_to_check)
         if skipped > 0:
-            print(f"⏭  Skipping {skipped} already known broken channels (recheck enabled).")
+            console_print(f"⏭  Skipping {skipped} already known broken channels (recheck enabled).")
     else:
         # Skip both broken and working
-        urls_to_check = [u for u in all_channels if u not in broken_urls and u not in working_urls]
+        already_checked = broken_urls | working_urls
+        urls_to_check = [u for u in all_channels if health_id(u) not in already_checked]
         skipped = total_unique - len(urls_to_check)
         if skipped > 0:
-            print(f"⏭  Skipping {skipped} already scanned (broken or working) channels.")
+            console_print(f"⏭  Skipping {skipped} already scanned (broken or working) channels.")
 
-    print(f"🔍 Scanning {len(urls_to_check)} streams with {workers} workers (timeout: {timeout}s)...")
-    print()
+    console_print(f"🔍 Scanning {len(urls_to_check)} streams with {workers} workers (timeout: {timeout}s)...")
+    console_print()
 
     # Progress tracking
     checked = 0
@@ -258,32 +276,33 @@ def run_scan(workers, timeout, clear, recheck=False):
 
         for future in concurrent.futures.as_completed(futures):
             url = futures[future]
+            key = health_id(url)
             checked += 1
             try:
                 _, alive = future.result()
                 if alive:
                     online += 1
-                    working_urls.add(url)
-                    broken_urls.discard(url)
+                    working_urls.add(key)
+                    broken_urls.discard(key)
                     status_icon = "✅"
                 else:
                     new_broken += 1
-                    broken_urls.add(url)
-                    working_urls.discard(url)
+                    broken_urls.add(key)
+                    working_urls.discard(key)
                     status_icon = "❌"
             except Exception:
                 new_broken += 1
-                broken_urls.add(url)
-                working_urls.discard(url)
+                broken_urls.add(key)
+                working_urls.discard(key)
                 status_icon = "❌"
 
             # Progress line (overwrite in place)
-            name = all_channels.get(url, 'Unknown')[:40]
+            name = key[:16] # display names can contain provider URLs as well
             elapsed = time.time() - start_time
             rate = checked / elapsed if elapsed > 0 else 0
             remaining = (len(urls_to_check) - checked) / rate if rate > 0 else 0
 
-            sys.stdout.write(
+            console_write(
                 f"\r  {status_icon} [{checked}/{len(urls_to_check)}] "
                 f"✅{online} ❌{new_broken} "
                 f"({rate:.1f}/s, ~{remaining:.0f}s left) "
@@ -296,25 +315,25 @@ def run_scan(workers, timeout, clear, recheck=False):
                 save_broken_db(broken_urls)
                 save_working_db(working_urls)
 
-    print()
-    print()
+    console_print()
+    console_print()
 
     # Final save
     save_broken_db(broken_urls)
     save_working_db(working_urls)
 
     elapsed = time.time() - start_time
-    print("=" * 60)
-    print("  Scan Complete!")
-    print("=" * 60)
-    print(f"  ⏱  Duration:       {elapsed:.1f}s")
-    print(f"  📊 Total checked:  {checked}")
-    print(f"  ✅ Online:         {online}")
-    print(f"  ❌ Newly broken:   {new_broken}")
-    print(f"  📂 Total broken:   {len(broken_urls)}")
-    print(f"  📂 Total working:  {len(working_urls)}")
-    print(f"  💾 Saved to database files.")
-    print("=" * 60)
+    console_print("=" * 60)
+    console_print("  Scan Complete!")
+    console_print("=" * 60)
+    console_print(f"  ⏱  Duration:       {elapsed:.1f}s")
+    console_print(f"  📊 Total checked:  {checked}")
+    console_print(f"  ✅ Online:         {online}")
+    console_print(f"  ❌ Newly broken:   {new_broken}")
+    console_print(f"  📂 Total broken:   {len(broken_urls)}")
+    console_print(f"  📂 Total working:  {len(working_urls)}")
+    console_print(f"  💾 Saved to database files.")
+    console_print("=" * 60)
 
 
 # ── CLI Entry Point ──────────────────────────────────────────────────────────
@@ -350,6 +369,6 @@ if __name__ == '__main__':
     try:
         run_scan(workers=args.workers, timeout=args.timeout, clear=args.clear, recheck=args.recheck)
     except KeyboardInterrupt:
-        print("\n\n⚠ Scan interrupted. Progress has been saved.")
+        console_print("\n\n⚠ Scan interrupted. Progress has been saved.")
         sys.exit(1)
 

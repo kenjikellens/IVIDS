@@ -18,14 +18,16 @@ function getVisibleLoginFormElements() {
         'login-remember',
         'remember-me',
         'login-remember-me',
+        'login-forgot-password',
         'login-submit',
+        'login-reset-back',
         'login-back'
     ];
 
     const elements = [];
     for (const id of candidateIds) {
         const el = document.getElementById(id);
-        if (el && isElementVisible(el)) {
+        if (el && !el.disabled && isElementVisible(el)) {
             elements.push(el);
         }
     }
@@ -109,7 +111,7 @@ export const spatialNavLogin = {
         // 2. Top Circle Back Button
         if (current.id === 'login-circle-back') {
             if (direction === 'right' || direction === 'down') {
-                return activeTab || spatialNavLogin.getDefaultFocus();
+                return activeTab && isElementVisible(activeTab) ? activeTab : spatialNavLogin.getDefaultFocus();
             }
             if (direction === 'left') {
                 return getActiveSidebarItem();
@@ -206,7 +208,7 @@ export const spatialNavLogin = {
      * @returns {boolean} True if handled and default event was prevented.
      */
     handleKey: (e, keyCode) => {
-        const isAction = (keyCode === 13 || keyCode === 23 || keyCode === 66);
+        const isAction = keyCode === 13 || keyCode === 23 || (keyCode === 66 && e.key?.length !== 1);
         if (!isAction) return false;
 
         const current = document.querySelector('.focused');
@@ -241,6 +243,12 @@ export const spatialNavLogin = {
         const current = document.querySelector('.focused');
         if (current && (current.tagName === 'INPUT' || current.tagName === 'TEXTAREA') && !current.readOnly) {
             SpatialNav.deactivateInput(current);
+            return true;
+        }
+
+        const resetBack = document.getElementById('login-reset-back');
+        if (resetBack && isElementVisible(resetBack)) {
+            resetBack.click();
             return true;
         }
 

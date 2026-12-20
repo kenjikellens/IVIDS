@@ -10,6 +10,7 @@
     "search": "Сеарцх",
     "settings": "Сеттингс",
     "playlists": "Плаyлистс",
+    "you": "Ви",
     "account": "Аццоунт",
     "livetv": "Ливе ТВ",
     "collections": "Цоллецтионс",
@@ -23,6 +24,10 @@
     "switchAccount": "Сwитцх Аццоунт",
     "signIn": "Сигн Ин",
     "createAccount": "Цреате Аццоунт",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Затражена је порука за потврду на {email}. Проверите примљену и нежељену пошту.",
     "signOut": "Сигн Оут",
     "anonymousMode": "Гуест Моде",
     "notLoggedIn": "Нот Сигнед Ин",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "Nije podešeno",
     "tierDirectHttp": "Директни HTTP (Бесплатно)",
     "directHttpAddon": "URL бесплатног HTTP додатка",
-    "urlRequired": "Унесите важећу URL адресу пре чувања."
+    "urlRequired": "Унесите важећу URL адресу пре чувања.",
+    "playbackSourcesMobile": "Извори репродукције"
   },
   "common": {
     "close": "Цлосе",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Ентер тхе УРЛ оф yоур ИПТВ плаyлист (.м3у)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Саве УРЛ",
-    "clear": "Цлеар"
+    "clear": "Цлеар",
+    "playlistSettings": "Листе ТВ програма уживо"
   },
   "profiles": {
     "title": "Wхо'с wатцхинг?",
@@ -601,6 +608,16 @@
   "update_status_installing": "Инсталлинг Упдате...",
   "update_status_connecting": "Цоннецтинг то Сервер...",
   "login": {
+    "passwordLabel": "Лозинка",
+    "passwordHint": "Најмање 8 знакова",
+    "errorPasswordLength": "Унесите лозинку од најмање 8 знакова.",
+    "forgotPassword": "Заборављена лозинка?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Ако постоји налог за {email}, послата је порука за ресетовање лозинке. Проверите примљену и нежељену пошту.",
+    "verificationSent": "Затражена је порука за потврду на {email}. Проверите примљену и нежељену пошту.",
     "title": "Сигн Ин то ИВИДС",
     "signInTitle": "Сигн Ин",
     "registerTitle": "Регистер",

@@ -72,6 +72,7 @@ class PersistentStorage {
                 result = localValue;
                 try {
                     if (protectedKey && native?.setString(key, localValue) === true) localStorage.removeItem(key);
+                    if (key === 'ivids-cloud-session' && native) localStorage.removeItem(key);
                 } catch (error) {
                     console.warn('PersistentStorage: Could not migrate preference to native storage', error.name);
                 }
@@ -107,6 +108,12 @@ class PersistentStorage {
             } catch (e) {
                 console.error(`PersistentStorage: Error writing "${key}" to AndroidSettings`, e);
             }
+        }
+        // An unavailable native keystore must not silently persist a refresh token in plaintext.
+        if (key === 'ivids-cloud-session' && native) {
+            try { native.remove(key); } catch { /* Continue with the in-memory session. */ }
+            localStorage.removeItem(key);
+            return;
         }
         localStorage.setItem(key, stringValue);
     }

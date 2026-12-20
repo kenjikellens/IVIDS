@@ -1700,6 +1700,7 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
 /* Keeps failed mosaic tiles invisible without collapsing their 2x2 grid quadrant. */
 .playlist-cover-mosaic .playlist-mosaic-img--failed { opacity: 0; visibility: hidden; }
 /* Minimalist visual playlist grid tile: clean 16:9 artwork frame above title and item count. */
+.you-account-section, .playlist-create-cancel { display: none; }
 .playlist-card { background: transparent; border: 0; border-radius: 0; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; gap: 10px; min-width: 0; outline: none; padding: 0; text-align: left; width: 100%; }
 .playlist-card:focus, .playlist-card:focus-visible, .playlist-card.focused { outline: none; }
 /* Borderless 16:9 playlist artwork frame showing crisp white border strictly on D-pad focus. */
@@ -1841,6 +1842,9 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
 /* Live TV row card selected/active state with borderless translucent brand highlight. */
 .category-list-item.active, .category-list-item.is-selected { background: rgba(var(--primary-rgb), 0.16); border-color: transparent; color: var(--primary-color); }
 /* Selected Live TV channel uses the current accent while focus keeps its white outline. */
+/* Playback is confirmed by the decoder, not by moving focus. A small fixed
+   edge marker distinguishes playing from merely selected without changing width. */
+.channel-list-item[aria-current="true"]::after { background: var(--primary-color); border-radius: 2px; content: ""; height: 45%; inset-inline-end: 4px; pointer-events: none; position: absolute; top: 27.5%; width: 3px; }
 .channel-list-item.is-selected { background: rgba(var(--primary-rgb), 0.14); color: var(--primary-color); }
 .category-list-item.active .category-list-name, .category-list-item.is-selected .category-list-name { color: var(--primary-color); }
 .tv-opt-btn.is-active { background: rgba(var(--primary-rgb), 0.16); border-color: transparent; color: var(--primary-color); }
@@ -2258,7 +2262,7 @@ iframe, .native-video-player { background: var(--color-black); border: none; hei
 .universal-onclick {
     overflow: hidden;
 }
-.universal-onclick:not(.modal__back-btn):not(.modal__close):not(.modal__close-btn):not(.modal__refresh-btn):not(.details-back-btn):not(.login-back-btn) {
+.universal-onclick:not(.modal__back-btn):not(.modal__close):not(.modal__close-btn):not(.modal__refresh-btn):not(.details-back-btn):not(.login-back-btn):not(.channel-list-item) {
     position: relative;
 }
 
@@ -2303,3 +2307,6 @@ iframe, .native-video-player { background: var(--color-black); border: none; hei
         opacity: 0;
     }
 }
+
+.profile-email-status { overflow-wrap: anywhere; color: var(--text-secondary, #a5a5a5); margin: 4px 0; font-size: 15px; line-height: 1.4; }
+.login-forgot-link { align-self: flex-end; margin-top: 4px; min-height: 40px; }

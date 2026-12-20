@@ -1,4 +1,5 @@
 import base64
+from channel_health import health_id, health_ids
 import gzip
 import http.server
 import http.client
@@ -50,7 +51,7 @@ BROKEN_CHANNELS_PATH = os.path.join(ASSETS_DIR, 'logic', 'livetv', 'broken-chann
 ENV_FILE_PATH = os.path.join(BASE_DIR, '.env')
 MAX_BROKEN_CHANNEL_BODY_BYTES = 16384
 MAX_BROKEN_CHANNEL_URL_LENGTH = 2048
-MAX_BROKEN_CHANNELS = 5000
+MAX_BROKEN_CHANNELS = 20000  # accommodates the bundled 5,525 statuses; still bounded.
 
 
 class EnvConfigCache:
@@ -360,12 +361,13 @@ class BrokenChannelsStore:
         self._lock = threading.Lock()
 
     def read_raw(self):
-        """Reads raw JSON text from broken-channels.json or returns '[]' when missing."""
+        """Reads versioned IDs, normalizing legacy entries without exposing stream URLs."""
         with self._lock:
             try:
                 with open(self._file_path, 'r', encoding='utf-8') as f:
-                    return f.read()
-            except FileNotFoundError:
+                    data = json.load(f)
+                    return json.dumps(sorted(health_ids(data))) if isinstance(data, list) else '[]'
+            except (FileNotFoundError, json.JSONDecodeError):
                 return '[]'
 
     def append_url(self, url):
@@ -379,10 +381,12 @@ class BrokenChannelsStore:
             except (FileNotFoundError, json.JSONDecodeError):
                 broken_list = []
 
-            if url not in broken_list:
+            broken_list = sorted(health_ids(broken_list))
+            key = health_id(url)
+            if key and key not in broken_list:
                 if len(broken_list) >= self._max_items:
                     return len(broken_list), True
-                broken_list.append(url)
+                broken_list.append(key)
                 with open(self._file_path, 'w', encoding='utf-8') as f:
                     json.dump(broken_list, f, indent=2)
                 sys.stderr.write('[IVIDS] Added broken channel to the local catalogue\n')

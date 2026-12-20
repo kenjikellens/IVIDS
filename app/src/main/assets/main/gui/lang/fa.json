@@ -10,6 +10,7 @@
     "search": "جستجو کنید",
     "settings": "تنظیمات",
     "playlists": "لیست های پخش",
+    "you": "شما",
     "account": "حساب",
     "livetv": "تلویزیون زنده",
     "collections": "مجموعه ها",
@@ -23,6 +24,10 @@
     "switchAccount": "تغییر حساب",
     "signIn": "وارد شوید",
     "createAccount": "ایجاد حساب کاربری",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "ایمیل تأیید برای {email} درخواست شد. صندوق ورودی و هرزنامه را بررسی کنید.",
     "signOut": "از سیستم خارج شوید",
     "anonymousMode": "حالت مهمان",
     "notLoggedIn": "وارد نشده اید",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "تنظیم نشده",
     "tierDirectHttp": "HTTP مستقیم (رایگان)",
     "directHttpAddon": "نشانی افزونه HTTP رایگان",
-    "urlRequired": "لطفاً پیش از ذخیره، یک نشانی URL معتبر وارد کنید."
+    "urlRequired": "لطفاً پیش از ذخیره، یک نشانی URL معتبر وارد کنید.",
+    "playbackSourcesMobile": "منابع پخش"
   },
   "common": {
     "close": "بستن",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "URL لیست پخش IPTV خود را وارد کنید (m3u.)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "ذخیره URL",
-    "clear": "پاک کردن"
+    "clear": "پاک کردن",
+    "playlistSettings": "فهرست‌های پخش تلویزیون زنده"
   },
   "profiles": {
     "title": "چه کسی تماشا می کند؟",
@@ -603,6 +610,16 @@
   "update_status_permission_required": "برای نصب به‌روزرسانی‌ها مجوز لازم است. در تنظیمات فعال کنید و روی تلاش مجدد ضربه بزنید.",
   "update_retry": "تلاش مجدد",
   "login": {
+    "passwordLabel": "رمز عبور",
+    "passwordHint": "حداقل ۸ نویسه",
+    "errorPasswordLength": "رمز عبوری با حداقل ۸ نویسه وارد کنید.",
+    "forgotPassword": "رمز عبور را فراموش کرده‌اید؟",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "اگر حسابی برای {email} وجود داشته باشد، ایمیل بازنشانی رمز عبور ارسال شده است. صندوق ورودی و هرزنامه را بررسی کنید.",
+    "verificationSent": "ایمیل تأیید برای {email} درخواست شد. صندوق ورودی و هرزنامه را بررسی کنید.",
     "title": "وارد سیستم IVIDS شوید",
     "signInTitle": "وارد شوید",
     "registerTitle": "ثبت نام کنید",

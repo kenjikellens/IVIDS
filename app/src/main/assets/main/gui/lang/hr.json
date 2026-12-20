@@ -10,6 +10,7 @@
     "search": "Search",
     "settings": "Settings",
     "playlists": "Playlists",
+    "you": "Vi",
     "account": "Account",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Switch Account",
     "signIn": "Sign In",
     "createAccount": "Create Account",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Zatražena je poruka za potvrdu na {email}. Provjerite pristiglu i neželjenu poštu.",
     "signOut": "Sign Out",
     "anonymousMode": "Guest Mode",
     "notLoggedIn": "Not Signed In",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "Nije postavljeno",
     "tierDirectHttp": "Izravni HTTP (Besplatno)",
     "directHttpAddon": "URL besplatnog HTTP dodatka",
-    "urlRequired": "Unesite valjani URL prije spremanja."
+    "urlRequired": "Unesite valjani URL prije spremanja.",
+    "playbackSourcesMobile": "Izvori reprodukcije"
   },
   "common": {
     "close": "Close",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Enter the URL of your IPTV playlist (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Save URL",
-    "clear": "Clear"
+    "clear": "Clear",
+    "playlistSettings": "Popisi TV prijenosa uživo"
   },
   "profiles": {
     "title": "Who's watching?",
@@ -601,6 +608,16 @@
   "update_status_installing": "Installing Update...",
   "update_status_connecting": "Connecting to Server...",
   "login": {
+    "passwordLabel": "Lozinka",
+    "passwordHint": "Najmanje 8 znakova",
+    "errorPasswordLength": "Unesite lozinku od najmanje 8 znakova.",
+    "forgotPassword": "Zaboravljena lozinka?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Ako postoji račun za {email}, poslana je poruka za ponovno postavljanje lozinke. Provjerite pristiglu i neželjenu poštu.",
+    "verificationSent": "Zatražena je poruka za potvrdu na {email}. Provjerite pristiglu i neželjenu poštu.",
     "title": "Sign In to IVIDS",
     "signInTitle": "Sign In",
     "registerTitle": "Register",

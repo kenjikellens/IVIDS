@@ -10,6 +10,7 @@
     "search": "Поиск",
     "settings": "Настройки",
     "playlists": "Плейлисты",
+    "you": "Вы",
     "account": "Аккаунт",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Сменить аккаунт",
     "signIn": "Войти",
     "createAccount": "Создать аккаунт",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Запрошено письмо для подтверждения адреса {email}. Проверьте входящие и спам.",
     "signOut": "Выйти",
     "anonymousMode": "Гостевой режим",
     "notLoggedIn": "Вход не выполнен",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Не задано",
     "tierDirectHttp": "Прямой HTTP (Бесплатно)",
     "directHttpAddon": "URL бесплатного HTTP-аддона",
-    "urlRequired": "Пожалуйста, введите действительный URL-адрес перед сохранением."
+    "urlRequired": "Пожалуйста, введите действительный URL-адрес перед сохранением.",
+    "playbackSourcesMobile": "Источники воспроизведения"
   },
   "common": {
     "close": "Закрыть",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Введите ссылку на ваш IPTV плейлист (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Сохранить",
-    "clear": "Очистить"
+    "clear": "Очистить",
+    "playlistSettings": "Плейлисты прямого эфира"
   },
   "profiles": {
     "title": "Кто смотрит?",
@@ -603,6 +610,16 @@
     "cancel": "Отмена"
   },
   "login": {
+    "passwordLabel": "Пароль",
+    "passwordHint": "Не менее 8 символов",
+    "errorPasswordLength": "Введите пароль не менее чем из 8 символов.",
+    "forgotPassword": "Забыли пароль?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Если для {email} существует аккаунт, отправлено письмо для сброса пароля. Проверьте входящие и спам.",
+    "verificationSent": "Запрошено письмо для подтверждения адреса {email}. Проверьте входящие и спам.",
     "title": "Войдите в систему IVIDS",
     "signInTitle": "Войти",
     "registerTitle": "Зарегистрироваться",

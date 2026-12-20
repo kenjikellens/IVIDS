@@ -10,6 +10,7 @@
     "search": "Search",
     "settings": "Settings",
     "playlists": "Playlists",
+    "you": "Ви",
     "account": "Account",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Switch Account",
     "signIn": "Sign In",
     "createAccount": "Create Account",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Запитано лист для підтвердження адреси {email}. Перевірте вхідні та спам.",
     "signOut": "Sign Out",
     "anonymousMode": "Guest Mode",
     "notLoggedIn": "Not Signed In",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "Не задано",
     "tierDirectHttp": "Прямий HTTP (Безкоштовно)",
     "directHttpAddon": "URL безкоштовного HTTP-додатка",
-    "urlRequired": "Будь ласка, введіть дійсну URL-адресу перед збереженням."
+    "urlRequired": "Будь ласка, введіть дійсну URL-адресу перед збереженням.",
+    "playbackSourcesMobile": "Джерела відтворення"
   },
   "common": {
     "close": "Close",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Enter the URL of your IPTV playlist (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Save URL",
-    "clear": "Clear"
+    "clear": "Clear",
+    "playlistSettings": "Списки прямих телетрансляцій"
   },
   "profiles": {
     "title": "Who's watching?",
@@ -601,6 +608,16 @@
   "update_status_installing": "Installing Update...",
   "update_status_connecting": "Connecting to Server...",
   "login": {
+    "passwordLabel": "Пароль",
+    "passwordHint": "Щонайменше 8 символів",
+    "errorPasswordLength": "Введіть пароль із щонайменше 8 символів.",
+    "forgotPassword": "Забули пароль?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Якщо для {email} існує обліковий запис, надіслано лист для скидання пароля. Перевірте вхідні та спам.",
+    "verificationSent": "Запитано лист для підтвердження адреси {email}. Перевірте вхідні та спам.",
     "title": "Sign In to IVIDS",
     "signInTitle": "Sign In",
     "registerTitle": "Register",

@@ -10,6 +10,7 @@
     "search": "Søg",
     "settings": "Indstillinger",
     "playlists": "Playlister",
+    "you": "Dig",
     "account": "Konto",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Skift konto",
     "signIn": "Log ind",
     "createAccount": "Opret konto",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Der er anmodet om en bekræftelsesmail til {email}. Tjek din indbakke og spam.",
     "signOut": "Log ud",
     "anonymousMode": "Gæstetilstand",
     "notLoggedIn": "Ikke logget ind",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Ikke angivet",
     "tierDirectHttp": "Direkte HTTP (Gratis)",
     "directHttpAddon": "Gratis HTTP addon-URL",
-    "urlRequired": "Indtast venligst en gyldig URL før du gemmer."
+    "urlRequired": "Indtast venligst en gyldig URL før du gemmer.",
+    "playbackSourcesMobile": "Afspilningskilder"
   },
   "common": {
     "close": "Luk",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Indtast URL'en til din IPTV-playliste (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Gem URL",
-    "clear": "Ryd"
+    "clear": "Ryd",
+    "playlistSettings": "Live-tv-afspilningslister"
   },
   "profiles": {
     "title": "Hvem kigger med?",
@@ -603,6 +610,16 @@
     "cancel": "Annuller"
   },
   "login": {
+    "passwordLabel": "Adgangskode",
+    "passwordHint": "Mindst 8 tegn",
+    "errorPasswordLength": "Indtast en adgangskode på mindst 8 tegn.",
+    "forgotPassword": "Glemt adgangskode?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Hvis der findes en konto til {email}, er der sendt en mail til nulstilling af adgangskoden. Tjek din indbakke og spam.",
+    "verificationSent": "Der er anmodet om en bekræftelsesmail til {email}. Tjek din indbakke og spam.",
     "title": "Log ind på IVIDS",
     "signInTitle": "Log ind",
     "registerTitle": "Register",

@@ -10,6 +10,7 @@
     "search": "Search",
     "settings": "Settings",
     "playlists": "Playlists",
+    "you": "Te",
     "account": "Account",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Switch Account",
     "signIn": "Sign In",
     "createAccount": "Create Account",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Ellenőrző e-mailt igényeltél a(z) {email} címre. Ellenőrizd a beérkezett és spam mappát.",
     "signOut": "Sign Out",
     "anonymousMode": "Guest Mode",
     "notLoggedIn": "Not Signed In",
@@ -161,7 +166,8 @@
     "debridNotConfigured": "Nincs beállítva",
     "tierDirectHttp": "Közvetlen HTTP (Ingyenes)",
     "directHttpAddon": "Ingyenes HTTP kiegészítő URL",
-    "urlRequired": "Mentés előtt adjon meg egy érvényes URL-címet."
+    "urlRequired": "Mentés előtt adjon meg egy érvényes URL-címet.",
+    "playbackSourcesMobile": "Lejátszási források"
   },
   "common": {
     "close": "Close",
@@ -573,7 +579,8 @@
     "m3uUrlDesc": "Enter the URL of your IPTV playlist (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Save URL",
-    "clear": "Clear"
+    "clear": "Clear",
+    "playlistSettings": "Élő TV lejátszási listák"
   },
   "profiles": {
     "title": "Who's watching?",
@@ -601,6 +608,16 @@
   "update_status_installing": "Installing Update...",
   "update_status_connecting": "Connecting to Server...",
   "login": {
+    "passwordLabel": "Jelszó",
+    "passwordHint": "Legalább 8 karakter",
+    "errorPasswordLength": "Adjon meg legalább 8 karakterből álló jelszót.",
+    "forgotPassword": "Elfelejtette a jelszavát?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Ha létezik fiók a(z) {email} címmel, a jelszó-visszaállító e-mailt elküldtük. Ellenőrizd a beérkezett és spam mappát.",
+    "verificationSent": "Ellenőrző e-mailt igényeltél a(z) {email} címre. Ellenőrizd a beérkezett és spam mappát.",
     "title": "Sign In to IVIDS",
     "signInTitle": "Sign In",
     "registerTitle": "Register",

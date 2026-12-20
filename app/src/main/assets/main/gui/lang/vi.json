@@ -10,6 +10,7 @@
     "search": "Tìm kiếm",
     "settings": "Cài đặt",
     "playlists": "Danh sách phát",
+    "you": "Bạn",
     "account": "Tài khoản",
     "livetv": "Truyền hình trực tiếp",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Chuyển đổi tài khoản",
     "signIn": "Đăng nhập",
     "createAccount": "Tạo tài khoản",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Đã yêu cầu email xác minh cho {email}. Kiểm tra hộp thư đến và thư rác.",
     "signOut": "Đăng xuất",
     "anonymousMode": "Chế độ khách",
     "notLoggedIn": "Chưa đăng nhập",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Chưa đặt",
     "tierDirectHttp": "HTTP trực tiếp (Miễn phí)",
     "directHttpAddon": "URL tiện ích HTTP miễn phí",
-    "urlRequired": "Vui lòng nhập URL hợp lệ trước khi lưu."
+    "urlRequired": "Vui lòng nhập URL hợp lệ trước khi lưu.",
+    "playbackSourcesMobile": "Nguồn phát"
   },
   "common": {
     "close": "Đóng",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Nhập đường dẫn danh sách phát IPTV (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Lưu đường dẫn",
-    "clear": "Xóa"
+    "clear": "Xóa",
+    "playlistSettings": "Danh sách phát TV trực tiếp"
   },
   "profiles": {
     "title": "Ai đang xem?",
@@ -603,6 +610,16 @@
     "cancel": "Hủy"
   },
   "login": {
+    "passwordLabel": "Mật khẩu",
+    "passwordHint": "Ít nhất 8 ký tự",
+    "errorPasswordLength": "Nhập mật khẩu có ít nhất 8 ký tự.",
+    "forgotPassword": "Quên mật khẩu?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Nếu có tài khoản cho {email}, email đặt lại mật khẩu đã được gửi. Kiểm tra hộp thư đến và thư rác.",
+    "verificationSent": "Đã yêu cầu email xác minh cho {email}. Kiểm tra hộp thư đến và thư rác.",
     "title": "Đăng nhập vào IVIDS",
     "signInTitle": "Đăng nhập",
     "registerTitle": "Đăng ký",

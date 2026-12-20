@@ -23,13 +23,29 @@ if (process.versions.electron) {
     app.setPath('userData', process.env.IVIDS_SMOKE_PROFILE);
     app.commandLine.appendSwitch('remote-debugging-port', process.env.IVIDS_SMOKE_PORT);
     BrowserWindow.prototype.show = function hideFixtureWindow() {};
+    // No API/provider/updater calls leave this temporary test process. Exercise
+    // the real app protocol and allow only this generated fixture at the upstream adapter.
+    const unavailable = (_options, cb) => { queueMicrotask(() => cb(new Error('Offline test fixture'))); };
+    require('node:https').Agent.prototype.createConnection = unavailable;
+    require('node:http').Agent.prototype.createConnection = unavailable;
+    require('../desktop-stream-proxy.js').handleDesktopStreamRequest = async request => {
+        const url = new URL(request.url);
+        const remote = url.searchParams.get('url');
+        if (remote === 'https://fixture.invalid/tv/guide.m3u8') {
+            const segment = 'ivids://app/proxy?url=' + encodeURIComponent('https://fixture.invalid/tv/guide.ts');
+            return new Response('#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:0\n#EXTINF:4.000,\n' + segment + '\n#EXT-X-ENDLIST\n', {headers:{'Content-Type':'application/vnd.apple.mpegurl'}});
+        }
+        if(remote === 'https://fixture.invalid/tv/guide.ts')
+            return new Response(fs.readFileSync(path.join(__dirname,'fixtures','guide-test.ts')), {headers:{'Content-Type':'video/mp2t'}});
+        return new Response('Offline fixture',{status:404});
+    };
     require('../main.js');
     app.whenReady().then(() => {
         session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => callback({ cancel: true }));
     });
 } else {
     /** Exercises the actual application routes and focus logic through Chrome DevTools. */
-    async function run() {
+    async function run(size) {
         const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ivids-smoke-'));
         const port = 19000 + Math.floor(Math.random() * 1000);
         const electron = require('electron');
@@ -62,9 +78,11 @@ if (process.versions.electron) {
                 if (message.error) waiter.reject(new Error(message.error.message));
                 else waiter.resolve(message.result);
             });
+            socket.addEventListener('close',()=>{ for(const task of pending.values()) task.reject(new Error('Fixture window closed')); pending.clear(); });
             const command = (method, params) => new Promise((resolve, reject) => {
                 const id = ++requestId;
-                pending.set(id, { resolve, reject });
+                const timer = setTimeout(()=>{pending.delete(id);reject(new Error('Fixture timed out: '+method));},20000);
+                pending.set(id, {resolve:value=>{clearTimeout(timer);resolve(value);},reject:error=>{clearTimeout(timer);reject(error);}});
                 socket.send(JSON.stringify({ id, method, params }));
             });
             const evaluate = async expression => {
@@ -76,6 +94,33 @@ if (process.versions.electron) {
             await eventually(() => evaluate('Boolean(window.Router?.currentPage && !window.Router.isLoading)'));
             assert.equal(await evaluate('location.origin'), 'ivids://app');
             assert.equal(await evaluate('Boolean(window.ElectronAPI && window.isSecureContext)'), true);
+
+            if(size === 1000) {
+                const playback = await evaluate(`(async () => {
+                    const {LiveStreamEngine} = await import('../logic/livetv/core/live-stream-engine.js');
+                    const v = document.createElement('video'); v.muted = true; v.autoplay = true;
+                    document.body.append(v);
+                    const engine = new LiveStreamEngine(v,{isPreview:true});
+                    try {
+                        const started = await engine.loadChannel({id:'local-media',name:'Offline sample',url:'https://fixture.invalid/tv/guide.m3u8'});
+                        const until=Date.now()+5000;
+                        while (started && v.currentTime<0.1 && Date.now()<until) await new Promise(r=>setTimeout(r,25));
+                        const observed={started,width:v.videoWidth,height:v.videoHeight,advanced:v.currentTime>=0.1};
+                        engine.stop();
+                        observed.released = !engine.hls && !engine.activeChannel;
+                        return observed;
+                    } finally {engine.destroy();v.remove();}
+                })()`);
+                assert.deepEqual(playback,{started:true,width:160,height:90,advanced:true,released:true});
+                console.log('Decoded 160x90 generated HLS fixture, video clock advanced and engine released playback resources.');
+            }
+
+            const bootstrap = await evaluate(`(async () => {
+                const r=await fetch('/bootstrap');
+                return {csp:r.headers.get('Content-Security-Policy'),cache:r.headers.get('Cache-Control')};
+            })()`);
+            assert.match(bootstrap.csp,/default-src 'none'/);
+            assert.equal(bootstrap.cache,'no-store');
 
             const hero = await evaluate(`(async () => {
                 const { HeroSlider } = await import('./js/hero-slider.js');
@@ -99,7 +144,18 @@ if (process.versions.electron) {
                 const account = getNamespacedKey('settings');
                 const settings = { ...JSON.parse(PersistentStorage.getItem('ivids-settings') || '{}'), ...JSON.parse(PersistentStorage.getItem(account) || '{}') };
                 sourceManager.configureForAccount(settings, account);
-                const channels = Array.from({length: 10000}, (_, i) => new Channel({id:'fixture-'+i,name:'Fixture '+String(i).padStart(5,'0'),url:'http://127.0.0.1:1/'+i,group:'General'}));
+                const { LiveStreamEngine } = await import('../logic/livetv/core/live-stream-engine.js');
+                // Observe actual page request commits; substitute only the network/decoder.
+                // All HTTP requests remain blocked and no stream is decoded in this fixture.
+                window.fixtureLoads = [];
+                LiveStreamEngine.prototype.loadChannel = async function(channel) {
+                    fixtureLoads.push([this.isPreview ? 'guide' : 'fullscreen', channel.id]);
+                    this.activeChannel = channel;
+                    this.onLoading?.(channel);
+                    this.onPlaying?.(channel, 'fixture');
+                    return true;
+                };
+                const channels = Array.from({length: ${size}}, (_, i) => new Channel({id:'fixture-'+i,name:'Fixture '+String(i).padStart(5,'0'),url:'http://127.0.0.1:1/'+i,group:'General'}));
                 sourceManager.cachedChannels = channels;
                 sourceManager._rebuildCategoryIndex(channels, true);
                 sourceManager.isCacheComplete = true;
@@ -117,18 +173,115 @@ if (process.versions.electron) {
             })()`);
             assert.equal(navigation.focused, 'fixture-120');
             assert.ok(navigation.rows <= 90);
-            assert.ok(navigation.scrollHeight > 200000);
+            assert.ok(navigation.scrollHeight > size * 24);
             assert.equal(navigation.containsRawUrl, false);
 
-            await evaluate("document.querySelector('#channels-list .focused').click()");
+            // Simulate actual remote key cadence (25 Hz), then allow the final guide preview to settle.
+            await evaluate(`(async () => {
+                fixtureLoads.length = 0;
+                for(let i=0;i<8;i++){
+                    SpatialNav.handleKey({keyCode:40,key:'ArrowDown',preventDefault(){}});
+                    await new Promise(resolve => setTimeout(resolve,40));
+                }
+            })()`);
+            await eventually(() => evaluate("fixtureLoads.some(([mode])=>mode==='guide')"),8000);
+            const settled = await evaluate(`({
+                loads:fixtureLoads.slice(), selected:document.querySelector('#channels-list .is-selected')?.dataset.channelId,
+                focus:document.querySelector('#channels-list .focused')?.dataset.channelId,
+                playing:document.querySelector('#channels-list [aria-current=true]')?.dataset.channelId,
+                title:document.querySelector('#preview-channel-name')?.textContent
+            })`);
+            assert.equal(settled.playing, 'fixture-128', JSON.stringify(settled));
+            assert.deepEqual(await evaluate("fixtureLoads"), [['guide','fixture-128']]);
+            await evaluate(`(() => {
+                SpatialNav.handleKey({keyCode:40,key:'ArrowDown',preventDefault(){}});
+                document.querySelector('#channels-list .focused').click();
+            })()`);
             await eventually(() => evaluate("Router.currentPage === 'tv-player' && !Router.isLoading"));
+            await eventually(() => evaluate("fixtureLoads.some(([mode,id])=>mode==='fullscreen' && id==='fixture-129')"));
+            await evaluate(`(async () => {
+                for(let i=0;i<6;i++) { window.tvSwitchChannel(1); await new Promise(r=>setTimeout(r,40)); }
+            })()`);
+            await eventually(() => evaluate("window.liveTvState.lastPlayedIndex === 135"));
+            assert.deepEqual(await evaluate('fixtureLoads'), [['guide','fixture-128'],['fullscreen','fixture-129'],['fullscreen','fixture-135']]);
+            const layers=await evaluate(`(() => {
+                const back=repeat=>SpatialNav.handleKey({keyCode:27,key:'Escape',repeat,preventDefault(){}});
+                const drawer=document.querySelector('#tv-settings-panel');
+                window.tvShowOverlay();document.querySelector('#tv-settings-btn').click();
+                drawer.querySelector('[data-submenu=aspect]').click();
+                back(true);const repeatedStillInSubmenu=!drawer.querySelector('[data-submenu=aspect]');
+                back(false);const rootVisible=!drawer.classList.contains('hidden') && Boolean(drawer.querySelector('[data-submenu=aspect]'));
+                back(false);return {repeatedStillInSubmenu,rootVisible,closed:drawer.classList.contains('hidden'),
+                    focus:document.querySelector('.focused')?.id,player:Router.currentPage};
+            })()`);
+            assert.deepEqual(layers,{repeatedStillInSubmenu:true,rootVisible:true,closed:true,focus:'tv-settings-btn',player:'tv-player'});
             await evaluate("window.tvHideOverlay(); SpatialNav.handleKey({keyCode:27,key:'Escape',repeat:false,preventDefault(){}})");
             await eventually(() => evaluate("Router.currentPage === 'livetv' && !Router.isLoading"));
-            assert.equal(await evaluate("document.querySelector('#channels-list .focused')?.dataset.channelId"), 'fixture-120');
+            // Include delayed router focus and resize callbacks rather than testing only first paint.
+            await new Promise(resolve=>setTimeout(resolve,400));
+            assert.equal(await evaluate("document.querySelector('#channels-list .focused')?.dataset.channelId"), 'fixture-135');
 
-            console.log('Electron secure origin, hero, 10,000-channel virtualization and hidden-overlay Back passed.');
+            if (size === 1000) {
+                // A provider refreshed its URL while the player used a frozen selection.
+                for (const [mode,expected] of [['rotate','fixture-135'],['remove','fixture-136']]) {
+                    await evaluate("document.querySelector('#channels-list .focused').click()");
+                    await eventually(()=>evaluate("Router.currentPage==='tv-player' && !Router.isLoading"));
+                    await evaluate(`(async () => {
+                        const {sourceManager:m}=await import('../logic/livetv/core/source-manager.js');
+                        const {Channel}=await import('../logic/livetv/core/channel.js');
+                        const old=m.cachedChannels.find(c=>c.id==='fixture-135');
+                        m.cachedChannels = ${JSON.stringify(mode)}==='remove' ? m.cachedChannels.filter(c=>c.id!==old.id)
+                            : m.cachedChannels.map(c=>c.id===old.id?new Channel({...c,url:'https://fixture.invalid/rotated'}):c);
+                        m._rebuildCategoryIndex(m.cachedChannels,false);m.isCacheComplete=true;m.lastFetchTimestamp=Date.now();
+                        window.tvHideOverlay();SpatialNav.handleKey({keyCode:27,key:'Escape',repeat:false,preventDefault(){}});
+                    })()`);
+                    await eventually(()=>evaluate("Router.currentPage==='livetv' && !Router.isLoading"));
+                    await new Promise(resolve=>setTimeout(resolve,300));
+                    assert.equal(await evaluate("document.querySelector('#channels-list .focused')?.dataset.channelId"),expected);
+                }
+                console.log('Provider refresh: same-ID endpoint rotation restores original channel; removal restores nearest row.');
+                // Shared GUI layout fixtures, not a substitute for TV GPU or physical remote checks.
+                for (const [width,height] of [[1280,720],[1920,1080],[2560,1080],[375,812],[812,375]]) {
+                    await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
+                    for(const scale of [0.8,1,2]) {
+                        await evaluate("document.documentElement.style.setProperty('--ui-scale'," + JSON.stringify(String(scale)) + ")");
+                        await new Promise(resolve=>setTimeout(resolve,125));
+                        const geometry=await evaluate(`(() => {
+                            const rect=s=>document.querySelector(s).getBoundingClientRect();
+                            // At maximum zoom the outer guide may scroll vertically; make the
+                            // list visible the same way a keyboard/user can reach it.
+                            const panel=document.querySelector('.livetv-two-column-layout');
+                            const before=rect('#channels-list'), bounds=panel.getBoundingClientRect();
+                            if(before.bottom>bounds.bottom) panel.scrollTop+= (before.bottom-bounds.bottom)*panel.clientHeight/bounds.height;
+                            const channels=rect('#channels-list'),row=rect('.channel-list-item');
+                            const title=rect('#preview-channel-name'), grid=rect('.livetv-two-column-layout');
+                            const one=document.querySelector('.channel-list-item');
+                            const next=one.nextElementSibling;
+                            const actualPitch=next.getBoundingClientRect().top-one.getBoundingClientRect().top;
+                            const expectedPitch=one.getBoundingClientRect().height + (parseFloat(getComputedStyle(one.closest('#channels-list')).rowGap)||0)*one.getBoundingClientRect().height/one.offsetHeight;
+                            return {pitch:Math.round(actualPitch),expectedPitch:Math.round(expectedPitch),top:one.style.top,nextTop:next.style.top,h:Math.round(channels.height), row:Math.round(row.height), w:Math.round(channels.width),
+                                title:Math.round(title.width), gridLeft:Math.round(grid.left),gridRight:Math.round(grid.right),
+                                listBottom:Math.round(channels.bottom), viewport:[innerWidth,innerHeight] };
+                        })()`);
+                        if(process.argv.includes('--screenshot='+width+'x'+height) && scale===1) {
+                            const shot=await command('Page.captureScreenshot',{format:'png',fromSurface:true,clip:{x:0,y:0,width,height,scale:1},captureBeyondViewport:false});
+                            const dest=path.join(os.tmpdir(),'IVIDS-guide-fixture-'+width+'x'+height+'.png');
+                            fs.writeFileSync(dest,Buffer.from(shot.data,'base64'));
+                            console.log('Offline guide screenshot: '+dest);
+                        }
+                        const label=width+'x'+height+' @'+scale+' '+JSON.stringify(geometry);
+                        assert.ok(Math.abs(geometry.pitch-geometry.expectedPitch)<=3,label);
+                        assert.ok(geometry.w>25 && geometry.h>=geometry.row-1 && geometry.row>0,label);
+                        assert.ok(geometry.title>15 && geometry.listBottom<=height+3 && geometry.gridLeft>=-3 && geometry.gridRight<=width+3,label);
+                    }
+                }
+                console.log('Shared GUI: 5 desktop/mobile emulated viewports x 3 UI scales; visible selectable row and bounded panel width.');
+            }
+
+            console.log(`Electron: ${size} channels; ${navigation.rows} mounted rows after 120 D-pad presses; guide 128 after 25Hz input; OK 129; fullscreen zap 135; Back restored 135.`);
         } catch (error) {
-            console.error(output);
+            // Render errors can include provider request URLs: do not print URL values.
+            console.error(output.replace(/https?:\/\/[^\s)<>]+/gi, '[URL]'));
             throw error;
         } finally {
             socket?.close();
@@ -140,5 +293,5 @@ if (process.versions.electron) {
             if (path.basename(profile).startsWith('ivids-smoke-') && path.resolve(path.dirname(profile)) === path.resolve(os.tmpdir())) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
         }
     }
-    run().catch(error => { console.error(error); process.exitCode = 1; });
+    (async () => { for (const size of [1000, 10000, 50000]) await run(size); })().catch(error => { console.error(error); process.exitCode = 1; });
 }

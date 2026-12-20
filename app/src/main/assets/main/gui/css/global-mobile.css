@@ -599,7 +599,10 @@
 /* Full-width body container on stacked non-episode row cards. */
 .app-shell .card--row:not(.disney-episode-item):not(.disney-extra-item) .card__body { width: 100%; }
 /* Vertical mobile Live TV container stacking categories, preview, and channel list. */
-.app-shell .livetv-two-column-layout { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 10px var(--app-content-padding-x) calc(68px + env(safe-area-inset-bottom, 12px)); }
+/* The main viewport already reserves the header and bottom dock. Do not spend
+   that space twice. At large accessibility zoom, scroll the guide rather than
+   reducing the virtual channel list to zero height. */
+.app-shell .livetv-two-column-layout { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; overflow-y: auto; padding: 6px var(--app-content-padding-x); }
 /* Horizontally scrollable Live TV category strip container on mobile. */
 .app-shell .livetv-categories-column { flex-shrink: 0; height: auto; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; width: 100%; }
 /* Single horizontal flex strip holding Live TV category pills on mobile. */
@@ -609,11 +612,19 @@
 /* Highlights active Live TV category pill on mobile with green border and text. */
 .app-shell .category-list-item.active, .app-shell .category-list-item.is-selected { background: var(--mobile-border); border-color: var(--primary-color); color: var(--primary-color); }
 /* Expanding middle Live TV channel list pane below preview column on mobile. */
-.app-shell .livetv-list-column { flex: 1 1 auto; gap: 6px; height: auto; min-height: 0; order: 2; width: 100%; }
+.app-shell .livetv-list-column { flex: 1 0 108px; gap: 6px; height: auto; min-height: 108px; order: 2; width: 100%; }
 /* Top-ordered Live TV preview column above channel rows on mobile. */
-.app-shell .livetv-preview-column { flex-shrink: 0; height: auto; order: 1; width: 100%; }
+.app-shell .livetv-preview-column { flex: 0 1 auto; height: auto; min-height: 78px; order: 1; width: 100%; }
 /* Compact fixed-height Live TV channel preview card on mobile screens. */
-.app-shell .preview-card, .app-shell .preview-card-video { flex: 0 0 auto; height: 148px; max-height: none; min-height: 132px; }
+.app-shell .preview-card, .app-shell .preview-card-video { flex: 1 1 auto; height: clamp(46px, calc(18vh / var(--ui-scale, 1)), 148px); max-height: 148px; min-height: 28px; }
+/* A short phone in landscape cannot stack a full preview above the remote list.
+   Put the preview alongside the list and let the parent scroll at very high zoom. */
+@media (orientation: landscape) and (max-height: 500px) {
+    .app-shell .livetv-two-column-layout { display: grid; align-content: stretch; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: auto minmax(108px, 1fr); gap: 4px 8px; }
+    .app-shell .livetv-categories-column { grid-column: 1 / -1; grid-row: 1; }
+    .app-shell .livetv-list-column { grid-column: 1; grid-row: 2; }
+    .app-shell .livetv-preview-column { grid-column: 2; grid-row: 2; min-width: 0; overflow-y: auto; }
+}
 /* Touch-friendly 44px clear button inside Live TV mobile search input. */
 .app-shell .search-clear-btn { height: 44px; min-height: 44px; min-width: 44px; width: 44px; }
 /* Flush hairline stack for mobile Live TV channels matching settings list rows. */
@@ -702,8 +713,8 @@
 .app-shell .playlist-card:hover .playlist-card__media,
 .app-shell .playlist-card:focus .playlist-card__media,
 .app-shell .playlist-card.focused .playlist-card__media { border: none; box-shadow: none; }
-/* Keyboard focus outline around mobile playlist tile thumbnail. */
-.app-shell .playlist-card:focus-visible .playlist-card__media { outline: 1px solid var(--color-white); }
+/* Mobile touch and restored programmatic focus must not outline playlist artwork. */
+.app-shell .playlist-card:focus-visible .playlist-card__media { outline: none; }
 /* Subtle opacity dim when tapping a mobile playlist tile. */
 .app-shell .playlist-card:active .playlist-card__media { opacity: 0.8; }
 /* Smaller centered empty-playlist placeholder icon on mobile tiles. */
@@ -1505,6 +1516,13 @@ html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.foc
 .modal .settings-container .setting-item .edit-trigger::after,
 .modal.modal--grouped-list .setting-item .edit-trigger::after { background-color: var(--mobile-chevron); content: ""; display: inline-block; height: 14px; mask: url('../images/arrow.svg') no-repeat center / contain; -webkit-mask: url('../images/arrow.svg') no-repeat center / contain; width: 14px; }
 
+/* Keep the mobile Settings directory as a uniform list of full-width disclosure buttons. */
+.app-shell .settings-container .mobile-settings-menu .mobile-settings-entry { font: inherit; color: var(--mobile-text); min-height: 48px; gap: 12px; }
+.app-shell .settings-container .mobile-settings-entry .setting-label { flex: 1 1 auto; min-width: 0; }
+.mobile-settings-chevron { flex: 0 0 14px; width: 14px; height: 14px; background-color: var(--mobile-chevron); mask: url('../images/arrow.svg') no-repeat center / contain; -webkit-mask: url('../images/arrow.svg') no-repeat center / contain; }
+/* Direct entries have their own dialogs and are omitted from the grouped mobile submenus. */
+#advanced-settings-modal .setting-item:has(#edit-language-btn, #edit-delay-action-btn, #app-info-btn) { display: none; }
+
 /* Preserves inline flex alignment for mobile toggle and UI scale steppers. */
 .app-shell .settings-container .setting-control:has(.form-toggle),
 .app-shell .settings-container .setting-control.ui-scale-control { display: inline-flex; }
@@ -1615,6 +1633,121 @@ html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.foc
 .modal .select-options-list .chip--option.is-active,
 .modal .select-options-list .chip--option.active { background: transparent; border-color: var(--mobile-border); color: var(--primary-color); }
 
+/* Settings pickers use the same edge-to-edge header and rows as the mobile directory. */
+.modal.modal--settings-picker .modal__dialog {
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+}
+.modal.modal--settings-picker .modal__title {
+    align-items: center;
+    border-bottom: 1px solid var(--mobile-border);
+    display: flex;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.25;
+    margin: 0;
+    min-height: 56px;
+    padding: 8px 18px 8px 60px;
+    text-align: left;
+}
+.modal.modal--settings-picker .modal__back-btn { left: 8px; top: calc(env(safe-area-inset-top, 0px) + 6px); }
+.modal.modal--settings-picker .modal__body,
+.modal.modal--settings-picker .language-selection-grid { box-sizing: border-box; gap: 0; margin: 0; padding: 0; width: 100%; }
+.modal.modal--settings-picker .language-selection-grid { flex: 0 0 auto; overflow: visible; }
+.modal.modal--settings-picker.modal--language .modal__body { display: flex; flex-direction: column; overflow: hidden; }
+.modal.modal--settings-picker.modal--language .language-selection-grid { flex: 1 1 auto; overflow-y: auto; }
+.modal.modal--settings-picker .language-search-wrapper { padding: 12px 18px; }
+.modal.modal--settings-picker .language-search-wrapper .form-input { margin: 0; min-height: 44px; width: 100%; }
+.modal.modal--settings-picker .language-card {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--mobile-border);
+    border-radius: 0;
+    box-shadow: none;
+    flex: 0 0 auto;
+    gap: 12px;
+    margin: 0;
+    min-height: 48px;
+    outline: none;
+    padding: 11px 18px;
+    width: 100%;
+}
+.modal.modal--settings-picker .language-card:is(:focus, :focus-visible, .focused, .is-active) { background: transparent; border-bottom-color: var(--mobile-border); outline: none; }
+.modal.modal--settings-picker .language-card:active { background: var(--surface-overlay-soft); }
+.modal.modal--settings-picker .language-card__name { line-height: 1.3; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.modal.modal--settings-picker .language-card__flag { margin: 0; }
+.modal.modal--settings-picker .language-card .color-dot { margin: 0; }
+.modal.modal--settings-picker .language-card__check { flex: 0 0 18px; text-align: center; }
+.modal.modal--settings-picker #advanced-warning { box-sizing: border-box; margin: 12px 18px; }
+html:not(.is-keyboard-navigation) .modal.modal--settings-picker .modal__back-btn:focus-visible { background: transparent; outline: none; }
+html.is-keyboard-navigation .modal.modal--settings-picker .language-card:is(.focused, :focus-visible) { outline: 2px solid var(--color-white); outline-offset: -2px; }
+
+/* Playlist management uses compact touch controls and the same bottom action sheet as item options. */
+.app-shell .playlists-grid { gap: 20px 12px; }
+.app-shell .playlist-card__media { background: var(--mobile-surface-chip); }
+.app-shell .playlist-card__body { padding: 0; }
+.app-shell .playlist-cover-mosaic { background: var(--mobile-surface-chip); gap: 2px; }
+.app-shell .playlist-details-header { gap: 12px; margin-bottom: 12px; padding-bottom: 0; }
+.app-shell .playlist-details-header__meta { gap: 4px; }
+.app-shell .playlist-details-header__meta .page-title { overflow-wrap: anywhere; }
+.app-shell .playlist-details-header__count { font-size: var(--text-sm); font-weight: 500; }
+.app-shell .playlist-header-actions .btn { min-height: 44px; padding: 10px 12px; }
+.app-shell .playlists-container .empty-state {
+    background: transparent;
+    gap: 14px;
+    min-height: 200px;
+    padding: 32px 18px;
+}
+.app-shell .playlists-container .empty-state .btn { width: auto; min-width: 132px; }
+.app-shell #playlist-options-backdrop { background: var(--mobile-scrim); z-index: calc(var(--z-mobile-modal) - 1); }
+.app-shell #playlist-options-panel {
+    background: var(--mobile-panel);
+    border: 0;
+    border-top: 1px solid var(--mobile-border);
+    border-radius: var(--mobile-radius-sheet) var(--mobile-radius-sheet) 0 0;
+    bottom: 0;
+    gap: 0;
+    height: auto;
+    left: 0;
+    max-height: calc(75dvh / var(--ui-scale, 1));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 20px 0 calc(env(safe-area-inset-bottom, 0px) + 12px);
+    position: fixed;
+    right: 0;
+    top: auto;
+    width: 100%;
+    z-index: var(--z-mobile-modal);
+}
+.app-shell #playlist-options-panel::before {
+    background: rgba(255,255,255,0.28);
+    border-radius: var(--radius-pill);
+    content: '';
+    flex-shrink: 0;
+    height: 4px;
+    left: 50%;
+    position: absolute;
+    top: 8px;
+    transform: translateX(-50%);
+    width: 36px;
+}
+.app-shell #playlist-options-panel .tv-settings-header { border: 0; border-radius: 0; flex-shrink: 0; gap: 12px; min-height: 48px; padding: 10px 18px; }
+.app-shell #playlist-options-panel .tv-settings-header .btn__icon { height: 22px; width: 22px; }
+.app-shell #playlist-options-panel .tv-settings-options { flex: 0 0 auto; gap: 0; margin: 0; padding: 0; }
+.app-shell #playlist-options-panel .tv-opt-btn { border-radius: 0; flex-shrink: 0; min-height: 48px; padding: 11px 18px; }
+.app-shell #playlist-options-panel #delete-playlist-btn .tv-opt-label,
+.app-shell #playlist-options-panel #clear-playlist-btn .tv-opt-label { color: var(--mobile-danger-text); }
+html:not(.is-keyboard-navigation) .app-shell #playlist-options-panel :is(.tv-opt-btn, .tv-settings-header):is(:focus, :focus-visible, .focused) { background: transparent; border-bottom-color: var(--mobile-border); outline: none; }
+.app-shell #playlist-options-panel .tv-opt-btn:active { background: var(--surface-overlay-soft); }
+.modal.modal--playlist-dialog .modal__dialog { gap: 12px; max-height: calc(85dvh / var(--ui-scale, 1)); padding: 20px; }
+.modal.modal--playlist-dialog .modal__title { margin: 0; }
+.modal.modal--playlist-dialog .modal__body { gap: 6px; padding: 0; }
+.modal.modal--playlist-dialog .modal__desc { margin: 0; }
+.modal.modal--playlist-dialog .modal__footer { gap: 8px; margin: 0; padding: 0; }
+.modal.modal--playlist-dialog .form-input-counter { color: var(--mobile-muted); text-align: right; }
+.modal.modal--playlist-dialog .playlist-create-cancel { display: inline-flex; }
+html:not(.is-keyboard-navigation) .modal.modal--playlist-dialog .btn:focus-visible { outline: none; }
+
 /* Compact mobile Account view matching borderless top-bar header without duplicate title noise. */
 .app-shell .account-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }
 /* Hides duplicate in-page Account heading and section label covered by MobileTopHeader. */
@@ -1636,6 +1769,20 @@ html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.foc
 .app-shell .profile-actions { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; margin-top: 6px; width: 100%; }
 /* Slim horizontal button sizing inside compact mobile Account action strip. */
 .app-shell .profile-actions .btn { flex: 1 1 120px; min-height: 40px; min-width: 0; padding: 8px 14px; }
+
+/* You combines the profile strip and existing library on compact layouts. */
+.app-shell .you-container .you-account-section { display: block; margin: 0 0 18px; }
+.app-shell .you-container .profile-display { align-items: center; flex-direction: column; gap: 8px; padding: 8px 0 16px; text-align: center; user-select: none; }
+.app-shell .you-container .profile-avatar.large { flex: 0 0 48px; height: 48px; width: 48px; }
+.app-shell .you-container .profile-avatar.hidden { display: none; }
+.app-shell .you-container .profile-details { align-items: center; width: 100%; }
+.app-shell .you-container .profile-name-text { max-width: 100%; text-align: center; }
+.app-shell .you-container .profile-actions { display: flex; justify-content: center; margin-top: 8px; max-width: 220px; width: 100%; }
+.app-shell .you-container .profile-actions .btn { min-height: 44px; padding: 8px 12px; width: 100%; }
+.app-shell .you-container .playlists-header { margin-bottom: 12px; }
+.app-shell .you-container .playlist-card--history { align-items: center; display: flex; flex-direction: row; gap: 12px; grid-column: 1 / -1; }
+.app-shell .you-container .playlist-card--history .playlist-card__media { flex: 0 0 38%; max-width: 144px; width: 38%; }
+.app-shell .you-container .playlist-card--history .playlist-card__body { flex: 1 1 0; min-width: 0; }
 
 /* Full-screen OLED Login screen layout bounded inside phone safe areas. */
 .app-shell .login-page-wrapper { align-items: flex-start; background: var(--mobile-surface); box-sizing: border-box; justify-content: center; min-height: 100dvh; overflow-y: auto; padding: calc(36px + env(safe-area-inset-top, 0px)) 22px calc(28px + env(safe-area-inset-bottom, 0px)); }
@@ -1712,3 +1859,7 @@ html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.foc
 
 /* Removes default WebView tap highlight box across interactive elements. */
 html, body, button, a, .universal-onclick { -webkit-tap-highlight-color: transparent; }
+
+.app-shell .you-container .profile-email-status { text-align: center; max-width: 280px; }
+.app-shell .you-container #account-resend-verification-btn { flex-basis: 100%; white-space: normal; }
+.app-shell .login-forgot-link { min-height: 44px; }

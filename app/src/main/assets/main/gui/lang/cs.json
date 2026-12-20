@@ -10,6 +10,7 @@
     "search": "Hledat",
     "settings": "Nastavení",
     "playlists": "Playlisty",
+    "you": "Ty",
     "account": "Účet",
     "livetv": "Živé TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Přepnout účet",
     "signIn": "Přihlásit se",
     "createAccount": "Vytvořit účet",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "Byl vyžádán ověřovací e-mail na {email}. Zkontrolujte doručenou poštu a spam.",
     "signOut": "Odhlásit se",
     "anonymousMode": "Režim hosta",
     "notLoggedIn": "Nepřihlášen",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "Nenastaveno",
     "tierDirectHttp": "Přímý HTTP (Zdarma)",
     "directHttpAddon": "URL bezplatného HTTP doplňku",
-    "urlRequired": "Před uložením zadejte platnou adresu URL."
+    "urlRequired": "Před uložením zadejte platnou adresu URL.",
+    "playbackSourcesMobile": "Zdroje přehrávání"
   },
   "common": {
     "close": "Zavřít",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "Zadejte URL vašeho IPTV playlistu (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "Uložit URL",
-    "clear": "Vymazat"
+    "clear": "Vymazat",
+    "playlistSettings": "Seznamy živého vysílání"
   },
   "profiles": {
     "title": "Kdo se dívá?",
@@ -603,6 +610,16 @@
     "cancel": "Zrušit"
   },
   "login": {
+    "passwordLabel": "Heslo",
+    "passwordHint": "Alespoň 8 znaků",
+    "errorPasswordLength": "Zadejte heslo o alespoň 8 znacích.",
+    "forgotPassword": "Zapomenuté heslo?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "Pokud pro {email} existuje účet, byl odeslán e-mail pro obnovení hesla. Zkontrolujte doručenou poštu a spam.",
+    "verificationSent": "Byl vyžádán ověřovací e-mail na {email}. Zkontrolujte doručenou poštu a spam.",
     "title": "Přihlaste se do IVIDS",
     "signInTitle": "Přihlaste se",
     "registerTitle": "Rejstřík",

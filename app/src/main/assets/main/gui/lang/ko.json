@@ -10,6 +10,7 @@
     "search": "검색",
     "settings": "설정",
     "playlists": "플레이리스트",
+    "you": "나",
     "account": "계정",
     "livetv": "라이브 TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "계정 전환",
     "signIn": "로그인",
     "createAccount": "계정 생성",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "{email} 주소로 인증 이메일을 요청했습니다. 받은편지함과 스팸함을 확인하세요.",
     "signOut": "로그아웃",
     "anonymousMode": "게스트 모드",
     "notLoggedIn": "로그인되지 않음",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "미설정",
     "tierDirectHttp": "직접 HTTP (무료)",
     "directHttpAddon": "무료 HTTP 애드온 URL",
-    "urlRequired": "저장하기 전에 유효한 URL을 입력하세요."
+    "urlRequired": "저장하기 전에 유효한 URL을 입력하세요.",
+    "playbackSourcesMobile": "재생 소스"
   },
   "common": {
     "close": "닫기",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "IPTV 플레이리스트 URL(.m3u)을 입력하세요",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "URL 저장",
-    "clear": "지우기"
+    "clear": "지우기",
+    "playlistSettings": "실시간 TV 재생목록"
   },
   "profiles": {
     "title": "누가 시청하고 있나요?",
@@ -603,6 +610,16 @@
     "cancel": "취소"
   },
   "login": {
+    "passwordLabel": "비밀번호",
+    "passwordHint": "8자 이상",
+    "errorPasswordLength": "8자 이상의 비밀번호를 입력하세요.",
+    "forgotPassword": "비밀번호를 잊으셨나요?",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "{email}에 해당하는 계정이 있으면 비밀번호 재설정 이메일이 전송되었습니다. 받은편지함과 스팸함을 확인하세요.",
+    "verificationSent": "{email} 주소로 인증 이메일을 요청했습니다. 받은편지함과 스팸함을 확인하세요.",
     "title": "IVIDS에 로그인",
     "signInTitle": "로그인",
     "registerTitle": "등록하다",

@@ -3,6 +3,7 @@
  * Uses iptv-org guide metadata to lazily fetch only the guide files needed by
  * the channel currently being viewed.
  */
+import { GuideDownloadBudget, indexGuide } from './guide-work.js';
 import { proxyUrl } from '../../gui/js/utils/proxy.js';
 import { fetchLiveResponse, readLiveText } from './fetch-response.js';
 
@@ -31,6 +32,7 @@ export class EpgManager {
     static MAX_DECOMPRESSED_BYTES_LOW_RAM = 8 * 1024 * 1024;
     static guideController = null;
     static guideNativeSession = null;
+    static guideBudget = new GuideDownloadBudget();
     static guideSessionCounter = 0;
 
     /**
@@ -365,11 +367,13 @@ export class EpgManager {
             const guide = this.resolveGuide(normalizedTvgId);
             if (!guide) return [];
 
-            const xml = await this.fetchGuideXml(guide.urls, signal);
-            if (!xml || signal.aborted) return [];
+            const record = await this.fetchGuideRecord(guide.urls, signal);
+            if (!record || signal.aborted) return [];
 
             const candidateIds = this.getCandidateChannelIds(normalizedTvgId, guide);
-            const programs = await this.parsePrograms(xml, candidateIds, signal);
+            const index = await this.indexRecord(record, signal);
+            if (signal.aborted) return [];
+            const programs = await this.parsePrograms(record.xml, candidateIds, signal, index);
             if (signal.aborted) return [];
             programs.sort((a, b) => a.startDate - b.startDate);
             this._setBoundedCache(this.channelProgramCache, normalizedTvgId, { programs, timestamp: Date.now() }, this.MAX_CHANNEL_PROGRAM_CACHE);
@@ -407,11 +411,19 @@ export class EpgManager {
      * @returns {Promise<string>}
      */
     static async fetchGuideXml(urlOrUrls, signal = this.getGuideSignal()) {
+        return (await this.fetchGuideRecord(urlOrUrls, signal))?.xml || '';
+    }
+
+    /** Keep each index tied to its source cache entry, not a second XML string cache. */
+    static async fetchGuideRecord(urlOrUrls, signal) {
         const urls = Array.isArray(urlOrUrls) ? urlOrUrls : [urlOrUrls];
         for (const url of urls.filter(Boolean)) {
             if (signal.aborted) return '';
             const xml = await this.fetchSingleGuideXml(url, signal);
-            if (xml) return xml;
+            if (xml && !signal.aborted) {
+                const record = this.guideCache.get(url);
+                return record?.xml === xml ? record : { xml };
+            }
         }
         return '';
     }
@@ -439,7 +451,9 @@ export class EpgManager {
             return this.guideFetchPromises.get(url);
         }
 
-        const request = fetchLiveResponse(proxyUrl(url, this.guideNativeSession), response => this.readResponseBody(response, url), this.FETCH_TIMEOUT_MS, signal)
+        const session = this.guideNativeSession;
+        const request = this.guideBudget.run(signal, this.isLowRamDevice() ? 1 : 2, () =>
+            fetchLiveResponse(proxyUrl(url, session), response => this.readResponseBody(response, url), this.FETCH_TIMEOUT_MS, signal))
             .then(xml => {
                 if (signal.aborted) return '';
                 if (!xml) {
@@ -644,13 +658,31 @@ export class EpgManager {
             .replace(/&apos;/g, "'")
             .replace(/&#(\d+);/g, (_, num) => {
                 const code = Number.parseInt(num, 10);
-                return Number.isFinite(code) ? String.fromCodePoint(code) : _;
+                return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : _;
             })
             .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => {
                 const code = Number.parseInt(hex, 16);
-                return Number.isFinite(code) ? String.fromCodePoint(code) : _;
+                return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : _;
             })
             .replace(/&amp;/g, '&');
+    }
+
+    /** Share one index per source document; cancelled owners cannot commit partial work. */
+    static async indexRecord(record, signal) {
+        if ('index' in record) return record.index;
+        if (record.job && record.owner === signal) return record.job;
+        const low = this.isLowRamDevice();
+        const job = indexGuide(record.xml, tag =>
+            this.normalizeTvgId(this._decodeXmlEntities(this._extractAttr(tag, 'channel'))),
+            signal, low ? 24000 : 80000, low ? 4000 : 12000);
+        record.job = job; record.owner = signal;
+        try {
+            const index = await job;
+            if (!signal.aborted) record.index = index; // null: bounded streaming fallback
+            return index;
+        } finally {
+            if (record.job === job) { delete record.job; delete record.owner; }
+        }
     }
 
     /**
@@ -660,25 +692,39 @@ export class EpgManager {
      *
      * @param {string} xml - XMLTV document string.
      * @param {Set<string>} candidateIds - Normalized candidate channel IDs.
-     * @returns {Array} Parsed programme entries for matching channels.
+     * @param {AbortSignal} [signal] - Cancels work for a retired selection.
+     * @param {Map|null} [index] - Optional channel-to-range index; null uses a bounded sequential scan.
+     * @returns {Promise<Array>} Parsed programme entries for matching channels.
      */
-    static async parsePrograms(xml, candidateIds, signal) {
+    static async parsePrograms(xml, candidateIds, signal, index = null) {
         if (!xml || !candidateIds || candidateIds.size === 0) return [];
 
         const parsedPrograms = [];
-        const len = xml.length;
-        let pos = 0;
+        const spans = [];
+        if (index) {
+            for (const id of candidateIds) {
+                const offsets = index.get(id);
+                if (offsets) {
+                    for (let i = 0; i < offsets.length; i += 2) spans.push([offsets[i], offsets[i + 1]]);
+                }
+            }
+            spans.sort((a, b) => a[0] - b[0]); // retain guide order for equal timestamps
+        } else spans.push([0, xml.length]);
+        let span = 0, pos = spans[0]?.[0] || 0;
         let iterations = 0;
         let sliceStart = performance.now();
 
-        while (pos < len) {
+        while (span < spans.length) {
+            if (pos >= spans[span][1]) { ++span; pos = spans[span]?.[0] || 0; continue; }
             if (signal?.aborted) return [];
             if (++iterations % 128 === 0 && performance.now() - sliceStart >= 8) {
                 await new Promise(resolve => setTimeout(resolve, 0));
                 sliceStart = performance.now();
             }
             const progStart = xml.indexOf('<programme', pos);
-            if (progStart === -1) break;
+            if (progStart === -1 || progStart >= spans[span][1]) {
+                ++span; pos = spans[span]?.[0] || 0; continue;
+            }
 
             const nextChar = xml[progStart + 10];
             if (nextChar !== ' ' && nextChar !== '\t' && nextChar !== '\r' && nextChar !== '\n') {

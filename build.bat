@@ -85,7 +85,7 @@ echo [4/5] Moving APK...
 
 set "APK_SRC="
 if "%BUILD_TYPE%"=="release" (
-    for %%f in (app\build\outputs\apk\release\app-release*.apk) do set "APK_SRC=%%f"
+    set "APK_SRC=app\build\outputs\apk\release\app-release.apk"
 ) else (
     set "APK_SRC=app\build\outputs\apk\debug\app-debug.apk"
 )

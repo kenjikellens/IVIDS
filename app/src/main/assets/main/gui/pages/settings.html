@@ -3,62 +3,44 @@
         <h1 class="page-title" data-i18n="settings.title">Settings</h1>
     </div>
 
-    <!-- Mobile YouTube-Style Category Menu -->
-    <div class="settings-section">
-        <div class="setting-item setting-item--mobile-only universal-onclick" data-category-section="appearance-settings-section">
-            <div class="setting-info">
-                <div class="setting-label" data-i18n="settings.appearanceInput">General &amp; Appearance</div>
-            </div>
-            <div class="setting-control">
-                <button class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="General &amp; Appearance" type="button">
-                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                </button>
-            </div>
-        </div>
-
-        <div class="setting-item setting-item--mobile-only universal-onclick" data-category-section="content-settings-section">
-            <div class="setting-info">
-                <div class="setting-label" data-i18n="settings.contentData">Content &amp; Data</div>
-            </div>
-            <div class="setting-control">
-                <button class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Content &amp; Data" type="button">
-                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                </button>
-            </div>
-        </div>
-
-        <div class="setting-item setting-item--mobile-only universal-onclick" data-category-section="player-settings-section">
-            <div class="setting-info">
-                <div class="setting-label" data-i18n="settings.playbackSources">Playback &amp; Sources</div>
-            </div>
-            <div class="setting-control">
-                <button class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Playback &amp; Sources" type="button">
-                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                </button>
-            </div>
-        </div>
-
-        <div class="setting-item setting-item--mobile-only universal-onclick" data-category-section="livetv-settings-section">
-            <div class="setting-info">
-                <div class="setting-label" data-i18n="nav.livetv">Live TV</div>
-            </div>
-            <div class="setting-control">
-                <button class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Live TV" type="button">
-                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                </button>
-            </div>
-        </div>
-
-        <div class="setting-item setting-item--mobile-only universal-onclick" data-category-section="updates-info-settings-section">
-            <div class="setting-info">
-                <div class="setting-label" data-i18n="settings.updatesAbout">Updates &amp; About</div>
-            </div>
-            <div class="setting-control">
-                <button class="btn btn--secondary btn--square edit-trigger focusable universal-onclick" title="Updates &amp; About" type="button">
-                    <img src="images/arrow.svg" class="setting-edit-icon" alt="">
-                </button>
-            </div>
-        </div>
+    <!-- Mobile Settings menu -->
+    <div class="settings-section mobile-settings-menu">
+        <button type="button" class="setting-item setting-item--mobile-only mobile-settings-entry focusable universal-onclick" data-settings-modal="language-modal">
+            <span class="setting-label" data-i18n="settings.language">Language</span>
+            <span class="mobile-settings-chevron" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="setting-item setting-item--mobile-only mobile-settings-entry focusable universal-onclick" data-category-section="appearance-settings-section">
+            <span class="setting-label" data-i18n="settings.appearance">Appearance</span>
+            <span class="mobile-settings-chevron" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="setting-item setting-item--mobile-only mobile-settings-entry focusable universal-onclick" data-settings-modal="delay-action-modal">
+            <span class="setting-label" data-i18n="settings.delayAction">Response Delay</span>
+            <span class="mobile-settings-chevron" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="setting-item setting-item--mobile-only mobile-settings-entry focusable universal-onclick" data-settings-modal="adult-content-modal">
+            <span class="setting-label" data-i18n="settings.adultContent">Adult Content</span>
+            <span class="mobile-settings-chevron" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="setting-item setting-item--mobile-only mobile-settings-entry focusable universal-onclick" data-settings-modal="data-saver-modal">
+            <span class="setting-label" data-i18n="settings.dataSaver">Data Saver / Slow Internet</span>
+            <span class="mobile-settings-chevron" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="setting-item setting-item--mobile-only mobile-settings-entry focusable universal-onclick" data-category-section="player-settings-section">
+            <span class="setting-label" data-i18n="settings.playbackSourcesMobile">Playback Sources</span>
+            <span class="mobile-settings-chevron" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="setting-item setting-item--mobile-only mobile-settings-entry focusable universal-onclick" data-settings-modal="m3u-modal">
+            <span class="setting-label" data-i18n="settings_livetv.playlistSettings">Live TV Playlists</span>
+            <span class="mobile-settings-chevron" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="setting-item setting-item--mobile-only mobile-settings-entry focusable universal-onclick" data-category-section="updates-info-settings-section">
+            <span class="setting-label" data-i18n="settings.updates">App Updates</span>
+            <span class="mobile-settings-chevron" aria-hidden="true"></span>
+        </button>
+        <button type="button" class="setting-item setting-item--mobile-only mobile-settings-entry focusable universal-onclick" data-settings-modal="app-info-modal">
+            <span class="setting-label" data-i18n="settings.appInfo">App Info</span>
+            <span class="mobile-settings-chevron" aria-hidden="true"></span>
+        </button>
     </div>
 
     <!-- Category 1: General & Appearance -->
@@ -207,7 +189,7 @@
 
         <div class="setting-item universal-onclick">
             <div class="setting-info">
-                <div class="setting-label" data-i18n="settings_livetv.m3uUrl">M3U Playlist URL</div>
+                <div class="setting-label" data-i18n="settings_livetv.playlistSettings">Live TV Playlists</div>
                 <div class="setting-description" data-i18n="settings_livetv.m3uUrlDesc">Enter the URL for your IPTV playlist (.m3u)</div>
             </div>
             <div class="setting-control">
@@ -265,7 +247,7 @@
 </div>
 
 <!-- Language Modal -->
-<div id="language-modal" class="modal modal--language modal--auto-apply" role="dialog" aria-modal="true">
+<div id="language-modal" class="modal modal--settings-picker modal--language modal--auto-apply" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <div class="language-modal__heading">
             <button type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
@@ -298,7 +280,7 @@
 </div>
 
 <!-- Color Modal -->
-<div id="color-modal" class="modal modal--auto-apply" role="dialog" aria-modal="true">
+<div id="color-modal" class="modal modal--settings-picker modal--auto-apply" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
             <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -347,7 +329,7 @@
 
 
 <!-- Update Mode Modal -->
-<div id="update-mode-modal" class="modal modal--auto-apply" role="dialog" aria-modal="true">
+<div id="update-mode-modal" class="modal modal--settings-picker modal--auto-apply" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
             <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -518,7 +500,7 @@
 </div>
 
 <!-- Shared Mobile Settings Category Submenu Modal -->
-<div id="advanced-settings-modal" class="modal modal--grouped-list" role="dialog" aria-modal="true">
+<div id="advanced-settings-modal" class="modal modal--settings-picker modal--grouped-list" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back" type="button">
             <img src="images/back.svg" class="btn__icon" alt="Back">
@@ -528,8 +510,46 @@
     </div>
 </div>
 
+<div id="adult-content-modal" class="modal modal--settings-picker modal--auto-apply" role="dialog" aria-modal="true">
+    <div class="modal__dialog modal__dialog--md">
+        <button class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back" type="button">
+            <img src="images/back.svg" class="btn__icon" alt="Back">
+        </button>
+        <h2 class="modal__title" data-i18n="settings.adultContent">Adult Content</h2>
+        <div class="modal__body modal__body--scroll">
+            <div class="language-selection-grid">
+                <button type="button" class="language-card focusable universal-onclick" data-value="false"><span class="language-card__name" data-i18n="settings.adultContentOff">Off</span><span class="language-card__check" aria-hidden="true">✓</span></button>
+                <button type="button" class="language-card focusable universal-onclick" data-value="true"><span class="language-card__name" data-i18n="settings.adultContentOn">On</span><span class="language-card__check" aria-hidden="true">✓</span></button>
+            </div>
+        </div>
+        <div class="modal__footer btn-group btn-group--end">
+            <button type="button" class="btn btn--secondary focusable universal-onclick" data-i18n="common.cancel">Cancel</button>
+            <button type="button" class="btn btn--primary focusable universal-onclick" data-i18n="common.apply">Apply</button>
+        </div>
+    </div>
+</div>
+
+<div id="data-saver-modal" class="modal modal--settings-picker modal--auto-apply" role="dialog" aria-modal="true">
+    <div class="modal__dialog modal__dialog--md">
+        <button class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back" type="button">
+            <img src="images/back.svg" class="btn__icon" alt="Back">
+        </button>
+        <h2 class="modal__title" data-i18n="settings.dataSaver">Data Saver / Slow Internet</h2>
+        <div class="modal__body modal__body--scroll">
+            <div class="language-selection-grid">
+                <button type="button" class="language-card focusable universal-onclick" data-value="false"><span class="language-card__name" data-i18n="settings.adultContentOff">Off</span><span class="language-card__check" aria-hidden="true">✓</span></button>
+                <button type="button" class="language-card focusable universal-onclick" data-value="true"><span class="language-card__name" data-i18n="settings.adultContentOn">On</span><span class="language-card__check" aria-hidden="true">✓</span></button>
+            </div>
+        </div>
+        <div class="modal__footer btn-group btn-group--end">
+            <button type="button" class="btn btn--secondary focusable universal-onclick" data-i18n="common.cancel">Cancel</button>
+            <button type="button" class="btn btn--primary focusable universal-onclick" data-i18n="common.apply">Apply</button>
+        </div>
+    </div>
+</div>
+
 <!-- Response Delay Modal -->
-<div id="delay-action-modal" class="modal modal--auto-apply" role="dialog" aria-modal="true">
+<div id="delay-action-modal" class="modal modal--settings-picker modal--auto-apply" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
         <button class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back" type="button">
             <img src="images/back.svg" class="btn__icon" alt="Back">

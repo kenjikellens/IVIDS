@@ -14,11 +14,14 @@
             </div>
             <div class="profile-details">
                 <h3 id="current-profile-name" class="profile-name-text"></h3>
+                <p id="account-email-address" class="profile-email-status hidden" dir="ltr"></p>
+                <p id="account-email-status" class="profile-email-status hidden" role="status" aria-live="polite"></p>
                 <div class="profile-actions btn-group">
                     <button type="button" id="account-sign-in-btn" class="btn btn--primary btn--lg btn--fixed-min focusable hidden universal-onclick"
                         data-i18n="account.signIn">Sign In</button>
                     <button type="button" id="account-create-acc-btn" class="btn btn--secondary btn--lg btn--fixed-min focusable hidden universal-onclick"
                         data-i18n="account.createAccount">Create Account</button>
+                    <button type="button" id="account-resend-verification-btn" class="btn btn--secondary btn--lg focusable hidden universal-onclick" data-i18n="account.resendVerification">Resend verification email</button>
                     <button type="button" id="account-sign-out-btn" class="btn btn--danger btn--lg btn--fixed-min focusable hidden universal-onclick"
                         data-i18n="account.signOut">Sign Out</button>
                 </div>

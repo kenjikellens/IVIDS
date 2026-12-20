@@ -57,7 +57,7 @@ class I18n {
         }
 
         try {
-            const response = await fetch(`lang/${lang}.json?v=20261116`);
+            const response = await fetch(`lang/${lang}.json?v=20261219-email-address`);
             if (!response.ok) throw new Error(`Failed to load ${lang}.json`);
 
             this.translations = await response.json();
@@ -150,6 +150,15 @@ class I18n {
                     }
                 }
             });
+            for (const attribute of ['aria-label', 'title']) {
+                const dataAttribute = `data-i18n-${attribute}`;
+                const translatedElements = Array.from(rootElement.querySelectorAll(`[${dataAttribute}]`));
+                if (rootElement.hasAttribute?.(dataAttribute)) translatedElements.push(rootElement);
+                for (const element of translatedElements) {
+                    const translation = this.getTranslation(element.getAttribute(dataAttribute));
+                    if (translation) element.setAttribute(attribute, translation);
+                }
+            }
         } catch (e) {
             console.error('Error applying translations:', e);
         }

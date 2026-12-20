@@ -68,8 +68,60 @@ Verified VOD source/probe deadlines, interruption, native autoplay recovery, HLS
 - [x] Record findings, priorities, architecture and verification targets in the [IVIDS upgrade plan](https://chatgpt.com/space/page_efdbd038aad881918567e9b18d986943).
 - [x] Confirm the desired preview behavior when rapidly navigating the channel guide: automatically start the final channel preview after a short pause. Cancel pending previews when focus moves or fullscreen playback starts.
 - [x] Remove the hero position counter, previous/next arrows, and pause button from the shared browse banner. Keep the primary Play action, autoplay and touch swipes.
-- [ ] Implement the approved security, channel selection, cancellation, virtualization and Back/focus changes.
-- [ ] Measure input latency, DOM bounds and playback resource cleanup with large synthetic channel lists on desktop and Android TV.
-- [ ] Verify runtime dependencies, trusted provider/update boundaries, responsive layouts and device playback before release.
+- [x] Continue from the existing EPG changes: cache bounded per-guide indices and cap/cancel guide downloads.
+- [x] Resolve stale D-pad preview, delayed Back focus, updated/removed channels and incorrect virtual row spacing.
+- [x] Check real offline HLS decode/stop separately from request-count fixtures (1k/10k/50k channels).
+- [x] Fix the collapsed mobile list and verify the actual row pitch across five viewport sizes and three UI scales.
+- [x] Convert packaged channel health to opaque IDs across the scanner, devserver and shared app; no live endpoints contacted.
+- [ ] Physical Android TV frame timing, remote/input, memory, native/network cleanup and real permitted playback.
+- [ ] Production Firebase policy and historical-secret decisions by owner, installed package/updater checks, physical visual QA.
 
-The audit identifies potential stale stream/EPG callbacks, an unstable channel index during provider refresh, virtual-list growth, unreliable Back and focus restoration, unsafe native trust boundaries and updater validation, and unsupported Electron dependencies. The findings are based on source inspection. Actual device performance and production Firebase permissions have not been verified.
+## Mobile Settings navigation
+
+- [x] Make Language, Response Delay, Adult Content, Data Saver, Live TV Playlists and App Info directly accessible from the mobile Settings page.
+- [x] Keep Appearance, Playback Sources and Updates grouped, while retaining the existing desktop/TV settings sections and localized labels.
+- [x] Verify all nine menu entries, three submenus, four direct dialogs (including Back), two toggles, and desktop restoration in Electron at 390 × 844.
+
+See [Live TV verification and remaining release gates](docs/livetv-verificatie.md) for precise scope and repeatable commands.
+
+- [x] Unify all nine mobile entries as full-width disclosure buttons, put Adult Content and Data Saver behind On/Off selection dialogs, and verify equal row sizes, submenu navigation, both choices and desktop display in Electron.
+
+- [x] Remove the mobile playlist thumbnail outline on programmatic/touch focus and verify keyboard/desktop focus remains visible in Electron.
+
+## Mobile Settings and Playlists polish
+
+- [x] Align the language, On/Off, delay, color and update pickers with the full-width mobile Settings directory, keeping the selected checkmark and keyboard focus.
+- [x] Present playlist options as a bottom sheet on mobile, unify playlist dialog spacing and cancel behavior, and improve playlist covers and empty states.
+- [x] Verify picker geometry and Back navigation, the playlist create/cancel/rename/delete workflow, and desktop options behavior in Electron at 390 × 844 and 320 × 640 (including increased UI scale).
+
+## Mobile You tab
+
+- [x] Present the mobile Playlists route as You with profile actions, Recently Watched, custom playlists and Settings access; retain distinct desktop Account and Playlists routes.
+- [x] Localize the You navigation label in 37 languages and retain the existing playlist links, detail routes and per-account storage isolation.
+- [x] Verify guest and locally simulated signed-in account states, account-specific playlists, sign-out, login/registration entry routes, Settings and Playlist Details Back, translation and desktop restoration in Electron.
+
+- [x] Simplify the mobile You guest profile into a centered Guest Mode label and a single Sign In button, with registration available on the sign-in screen; verify signed-in and desktop account behavior.
+
+## Firebase account setup
+
+- [x] Confirm the current IVIDS Realtime Database belongs to the existing Firebase project and that its data root is empty; the project uses Spark.
+- [x] Enable Email/Password authentication and set the project's public-facing app name to IVIDS.
+- [x] Prepare owner-only rules for users/UID and simulate owner reads/writes, restricted anonymous reads and another user's reads/writes in Firebase Rules Playground.
+- [x] Publish the owner-only Realtime Database rules after explicit approval. Firebase confirmed publication; an actual unauthenticated GET returned HTTP 401 on a fictitious account path.
+- [x] Replace the custom PIN client with official Firebase email/password authentication, owner-scoped HTTPS requests, refresh sessions, verification and reset email requests. Validate an invalid test token against the actual auth endpoint and exercise account/session and mobile login flows using offline fixtures.
+- [ ] Verify real registration/login with an authorized test account, and implement conflict-safe automatic synchronization of playlists, history and selected personal settings.
+
+- [x] Correct Android Enter vs desktop B key handling, preserve editable input on repeated focus, and verify password typing on desktop/mobile and remote Enter behavior in Electron.
+
+- [x] Separate physical Backspace from dedicated remote Back globally, restore readonly or temporarily unfocused text editing, retain native delete/caret/selection/IME handling, and verify login, search, playlist modal, all native text input types, textarea, contenteditable, and mobile/remote Back in Electron.
+
+- [x] Add a dedicated password recovery route shared by mobile, desktop and TV, with contextual Back and remote focus navigation; verify the reset form and email request in isolated Electron fixtures.
+- [x] Show Firebase verification status and allow manually resending verification email from Account and mobile You, with a cooldown and refresh after returning to the app; validate unverified and verified states using mocked Firebase and Electron fixtures.
+- [x] Display the registered address in Account/You and include the actual recipient in verification and conditional password-recovery confirmation messages. Update and validate the three messages in all 37 locales; verify address display in three isolated Electron fixtures.
+
+## Android APK signing
+
+- [x] Repair the unsigned v0.6.6 APK using the original IVIDS release keystore and verify the same signing certificate as the previous published APK.
+- [x] Persist signing credentials in ignored local keystore.properties, enforce the published certificate for debug and release builds, and select only the signed release APK in build.bat.
+- [x] Verify Gradle signingReport for both debug and release against the original certificate and verify the repaired APK with apksigner and zipalign.
+- [ ] Verify installation on a connected Android device (none connected).

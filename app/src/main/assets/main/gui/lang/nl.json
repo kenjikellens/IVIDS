@@ -10,6 +10,7 @@
     "search": "Zoeken",
     "settings": "Instellingen",
     "playlists": "Afspeellijsten",
+    "you": "Jij",
     "account": "Account",
     "livetv": "Live TV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "Account wisselen",
     "signIn": "Inloggen",
     "createAccount": "Account aanmaken",
+    "emailVerified": "E-mailadres geverifieerd",
+    "emailUnverified": "E-mailadres niet geverifieerd",
+    "resendVerification": "Verificatiemail opnieuw versturen",
+    "verificationRequested": "Verificatiemail aangevraagd voor {email}. Controleer je inbox en spam.",
     "signOut": "Uitloggen",
     "anonymousMode": "Gastmodus",
     "notLoggedIn": "Niet ingelogd",
@@ -162,7 +167,8 @@
     "debridNotConfigured": "Niet ingesteld",
     "tierDirectHttp": "Direct HTTP (Gratis)",
     "directHttpAddon": "Gratis HTTP Addon-URL",
-    "urlRequired": "Voer een geldige URL in voordat u opslaat."
+    "urlRequired": "Voer een geldige URL in voordat u opslaat.",
+    "playbackSourcesMobile": "Afspeelbronnen"
   },
   "common": {
     "close": "Sluiten",
@@ -564,7 +570,8 @@
     "m3uUrlDesc": "Voer de URL in van je IPTV afspeellijst (.m3u)",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "URL Opslaan",
-    "clear": "Wissen"
+    "clear": "Wissen",
+    "playlistSettings": "Live TV-afspeellijsten"
   },
   "profiles": {
     "title": "Wie kijkt er?",
@@ -598,6 +605,16 @@
     "cancel": "Annuleren"
   },
   "login": {
+    "passwordLabel": "Wachtwoord",
+    "passwordHint": "Minstens 8 tekens",
+    "errorPasswordLength": "Voer een wachtwoord van minstens 8 tekens in.",
+    "forgotPassword": "Wachtwoord vergeten?",
+    "resetTitle": "Wachtwoord herstellen",
+    "resetSubtitle": "Voer je e-mailadres in om een herstellink te ontvangen.",
+    "sendResetEmail": "Herstelmail versturen",
+    "backToSignIn": "Terug naar inloggen",
+    "passwordResetSent": "Als er een account bestaat voor {email}, is een herstelmail verstuurd. Controleer je inbox en spam.",
+    "verificationSent": "Verificatiemail aangevraagd voor {email}. Controleer je inbox en spam.",
     "title": "Inloggen bij IVIDS",
     "signInTitle": "Inloggen",
     "registerTitle": "Registreren",

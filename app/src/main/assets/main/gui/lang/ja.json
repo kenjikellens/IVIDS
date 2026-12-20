@@ -10,6 +10,7 @@
     "search": "検索",
     "settings": "設定",
     "playlists": "プレイリスト",
+    "you": "あなた",
     "account": "アカウント",
     "livetv": "ライブTV",
     "collections": "Collections",
@@ -23,6 +24,10 @@
     "switchAccount": "アカウントを切り替える",
     "signIn": "サインイン",
     "createAccount": "アカウントを作成",
+    "emailVerified": "Email verified",
+    "emailUnverified": "Email not verified",
+    "resendVerification": "Resend verification email",
+    "verificationRequested": "{email} 宛ての確認メールをリクエストしました。受信トレイと迷惑メールを確認してください。",
     "signOut": "サインアウト",
     "anonymousMode": "ゲストモード",
     "notLoggedIn": "サインインしていません",
@@ -167,7 +172,8 @@
     "debridNotConfigured": "未設定",
     "tierDirectHttp": "ダイレクトHTTP（無料）",
     "directHttpAddon": "無料HTTPアドオンURL",
-    "urlRequired": "保存する前に有効なURLを入力してください。"
+    "urlRequired": "保存する前に有効なURLを入力してください。",
+    "playbackSourcesMobile": "再生ソース"
   },
   "common": {
     "close": "閉じる",
@@ -569,7 +575,8 @@
     "m3uUrlDesc": "IPTVプレイリストのURL（.m3u）を入力してください",
     "placeholder": "https://example.com/playlist.m3u",
     "save": "URLを保存",
-    "clear": "クリア"
+    "clear": "クリア",
+    "playlistSettings": "ライブTVプレイリスト"
   },
   "profiles": {
     "title": "誰が視聴しますか？",
@@ -603,6 +610,16 @@
     "cancel": "キャンセル"
   },
   "login": {
+    "passwordLabel": "パスワード",
+    "passwordHint": "8文字以上",
+    "errorPasswordLength": "8文字以上のパスワードを入力してください。",
+    "forgotPassword": "パスワードをお忘れですか？",
+    "resetTitle": "Reset password",
+    "resetSubtitle": "Enter your email to receive a reset link.",
+    "sendResetEmail": "Send reset email",
+    "backToSignIn": "Back to sign in",
+    "passwordResetSent": "{email} のアカウントが存在する場合、パスワード再設定メールが送信されています。受信トレイと迷惑メールを確認してください。",
+    "verificationSent": "{email} 宛ての確認メールをリクエストしました。受信トレイと迷惑メールを確認してください。",
     "title": "IVIDS にサインインする",
     "signInTitle": "サインイン",
     "registerTitle": "登録する",
