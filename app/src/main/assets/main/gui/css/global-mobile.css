@@ -1102,16 +1102,14 @@
 
 /* Centered floating 24px GlassSurface dialog layout matching IVIDS Music confirmation dialogs. */
 .modal.modal--dialog,
-.modal.modal--danger,
-.modal.modal--app-info {
+.modal.modal--danger {
     align-items: center;
     justify-content: center;
     padding: 20px;
 }
 /* Rounded 24px dialog card surface replacing fullscreen slide sheets for alerts and confirms. */
 .modal.modal--dialog .modal__dialog,
-.modal.modal--danger .modal__dialog,
-.modal.modal--app-info .modal__dialog {
+.modal.modal--danger .modal__dialog {
     background: var(--mobile-panel);
     border: 0;
     border-radius: var(--mobile-radius-dialog);
@@ -1127,19 +1125,16 @@
 }
 /* Scales open floating 24px mobile dialogs cleanly into rest state. */
 .modal.modal--dialog:is(.is-open, .show) .modal__dialog,
-.modal.modal--danger:is(.is-open, .show) .modal__dialog,
-.modal.modal--app-info:is(.is-open, .show) .modal__dialog { transform: scale(1); }
+.modal.modal--danger:is(.is-open, .show) .modal__dialog { transform: scale(1); }
 /* Borderless centered dialog heading and helper copy inside 24px floating dialogs. */
 .modal.modal--dialog .modal__title,
-.modal.modal--danger .modal__title,
-.modal.modal--app-info .modal__title { border-bottom: 0; font-size: 18px; margin: 0 0 10px; padding: 0; text-align: center; }
+.modal.modal--danger .modal__title { border-bottom: 0; font-size: 18px; margin: 0 0 10px; padding: 0; text-align: center; }
 /* Muted explanatory paragraph text inside floating 24px confirmation dialogs. */
 .modal.modal--dialog .modal__desc,
 .modal.modal--danger .modal__desc { color: var(--mobile-muted); font-size: var(--text-sm); line-height: 1.45; margin: 0 0 18px; text-align: center; }
 /* Clean borderless action footer inside floating 24px mobile dialogs. */
 .modal.modal--dialog .modal__footer,
-.modal.modal--danger .modal__footer,
-.modal.modal--app-info .modal__footer { border-top: 0; padding-top: 8px; }
+.modal.modal--danger .modal__footer { border-top: 0; padding-top: 8px; }
 /* Hides duplicate top corner back trigger inside compact floating confirmation dialogs. */
 .modal.modal--dialog .modal__back-btn { display: none; }
 
@@ -1513,32 +1508,31 @@ html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.foc
 /* Compact 18px status glyph inside floating mobile network pill. */
 .network-status-overlay .network-status-icon { height: 18px; width: 18px; }
 
-/* Vertical modal dialog padding inside mobile App Info dialog. */
-.modal.modal--app-info .modal__dialog {
-    display: flex;
-    flex-direction: column;
-    padding: 24px 20px 20px;
-}
-/* Full-width body container inside mobile App Info dialog. */
+/* Full-width body container inside mobile App Info sub-page. */
 .modal.modal--app-info .app-info-body {
-    padding: 4px 0 12px;
+    padding: 24px 0 16px;
     width: 100%;
 }
-/* Centered 56px application emblem inside mobile App Info dialog. */
+/* Centered brand header spacing inside mobile App Info sub-page. */
+.modal.modal--app-info .app-info-header {
+    margin: 0 0 12px;
+    padding: 0 18px;
+}
+/* Centered 56px application emblem inside mobile App Info sub-page. */
 .modal.modal--app-info .app-info-logo {
     height: 56px;
     margin-bottom: 2px;
     width: 56px;
 }
-/* Borderless edge-to-edge metadata stack inside mobile App Info dialog. */
+/* Borderless edge-to-edge metadata stack inside mobile App Info sub-page. */
 .modal.modal--app-info .app-info-details {
     display: flex;
     flex-direction: column;
-    margin: 8px 0 16px;
+    margin: 8px 0 0;
     width: 100%;
 }
-/* Compact vertical row padding inside mobile App Info metadata table. */
-.modal.modal--app-info .app-info-row { padding: 12px 4px; }
+/* Edge-to-edge static metadata row padding inside mobile App Info sub-page. */
+.modal.modal--app-info .app-info-row { cursor: default; padding: 14px 18px; }
 /* Muted field label typography in mobile App Info metadata rows. */
 .modal.modal--app-info .app-info-label {
     color: rgba(255, 255, 255, 0.7);
@@ -1564,11 +1558,14 @@ html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.foc
 .modal .select-options-list .chip--option.is-active,
 .modal .select-options-list .chip--option.active { background: transparent; border-color: var(--mobile-border); color: var(--primary-color); }
 
-/* Settings pickers use the same edge-to-edge header and rows as the mobile directory. */
-.modal.modal--settings-picker .modal__dialog {
+/* Settings pickers and App Info use the same edge-to-edge header and rows as the mobile directory. */
+.modal.modal--settings-picker .modal__dialog,
+.modal.modal--app-info .modal__dialog {
     padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
 }
-.modal.modal--settings-picker .modal__title {
+/* Left-aligned unified mobile sub-page header title beside back button. */
+.modal.modal--settings-picker .modal__title,
+.modal.modal--app-info .modal__title {
     align-items: center;
     border-bottom: 1px solid var(--mobile-border);
     display: flex;
@@ -1580,7 +1577,9 @@ html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.foc
     padding: 8px 18px 8px 60px;
     text-align: left;
 }
-.modal.modal--settings-picker .modal__back-btn { left: 8px; top: calc(env(safe-area-inset-top, 0px) + 6px); }
+/* Top-left back button alignment inside unified mobile sub-page header. */
+.modal.modal--settings-picker .modal__back-btn,
+.modal.modal--app-info .modal__back-btn { left: 8px; top: calc(env(safe-area-inset-top, 0px) + 6px); }
 .modal.modal--settings-picker .modal__body,
 .modal.modal--settings-picker .language-selection-grid { box-sizing: border-box; gap: 0; margin: 0; padding: 0; width: 100%; }
 .modal.modal--settings-picker .language-selection-grid { flex: 0 0 auto; overflow: visible; }
