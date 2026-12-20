@@ -242,7 +242,7 @@ export class UpdateView {
         section.setAttribute('aria-labelledby', 'update-view-title');
         section.innerHTML = `
             <header class="page-header">
-                <button id="update-back-btn" class="btn btn--ghost btn--circle focusable universal-onclick" type="button" data-i18n-aria-label="common.back">
+                <button id="update-back-btn" class="app-back-btn btn btn--ghost btn--circle focusable universal-onclick" type="button" data-i18n-aria-label="common.back">
                     <img src="images/back.svg" class="btn__icon" alt="" aria-hidden="true">
                 </button>
                 <h1 class="page-title" id="update-view-title" data-i18n="settings.updates"></h1>

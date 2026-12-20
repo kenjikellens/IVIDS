@@ -786,7 +786,7 @@
     max-height: 100%;
     max-width: 100%;
     overflow: hidden;
-    padding: calc(env(safe-area-inset-top, 44px) + 16px) 20px calc(env(safe-area-inset-bottom, 28px) + 16px);
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
     position: relative;
     text-align: left;
     transform: translateX(100%);
@@ -800,18 +800,22 @@
     transform: translateX(0);
 }
 
-/* Centered mobile sub-page header title padded clear of corner back and refresh buttons. */
+/* Unified mobile sub-page header title aligned beside the shared top-left back button. */
 .modal .modal__title {
-    border-bottom: 1px solid var(--border-subtle);
+    align-items: center;
+    border-bottom: 1px solid var(--mobile-border);
     box-sizing: border-box;
     color: var(--color-white);
+    display: flex;
     flex-shrink: 0;
-    font-size: 20px;
-    font-weight: 800;
+    font-size: 18px;
+    font-weight: 700;
     letter-spacing: -0.01em;
-    margin: 0 0 16px;
-    padding: 0 52px 16px;
-    text-align: center;
+    line-height: 1.25;
+    margin: 0;
+    min-height: 56px;
+    padding: 8px 18px 8px 60px;
+    text-align: left;
     width: 100%;
 }
 /* Positioned circular close button offset below safe top status bar inset. */
@@ -823,37 +827,51 @@
     z-index: var(--z-raised);
 }
 
-/* Top corner circular navigation buttons inside mobile sub-page modals. */
-.modal .modal__back-btn,
+/* Unified mobile header back button - Identical top-left 44px transparent position across all pages and modals. */
+.app-shell .app-back-btn,
+.modal .app-back-btn,
 .modal .modal__refresh-btn {
     align-items: center;
     background: transparent;
-    border: none;
+    border: 0;
     border-radius: 50%;
     box-shadow: none;
     cursor: pointer;
     display: inline-flex;
     height: 44px;
     justify-content: center;
+    left: 8px;
     min-height: 44px;
     min-width: 44px;
     padding: 0;
     position: absolute;
-    top: calc(env(safe-area-inset-top, 44px) + 8px);
+    top: calc(env(safe-area-inset-top, 0px) + 6px);
     transition: background-color 140ms ease, opacity 140ms ease;
     width: 44px;
     z-index: var(--z-overlay);
 }
-/* Pins mobile modal back trigger to top-left header corner. */
-.modal .modal__back-btn { left: 12px; }
 /* Pins mobile modal refresh trigger to top-right header corner. */
-.modal .modal__refresh-btn { left: auto; right: 12px; }
-/* Subtle translucent circle feedback when tapping mobile modal header icons. */
-.modal .modal__back-btn:active, .modal .modal__refresh-btn:active { background: var(--surface-overlay-strong); opacity: 0.85; transform: none; }
-/* Visible focus highlight on mobile modal corner icon triggers. */
-.modal .modal__back-btn:focus-visible, .modal .modal__refresh-btn:focus-visible { background: rgba(255, 255, 255, 0.16); outline: none; }
-/* Sized icon glyphs inside mobile modal corner header buttons. */
-.modal .modal__back-btn .btn__icon, .modal .modal__refresh-btn .btn__icon { height: 22px; width: 22px; }
+.modal .modal__refresh-btn { left: auto; right: 8px; }
+/* Unified mobile header icon sizing for back and refresh actions. */
+.app-shell .app-back-btn .btn__icon,
+.modal .app-back-btn .btn__icon,
+.modal .modal__refresh-btn .btn__icon { height: 22px; width: 22px; }
+/* Keeps mobile back buttons transparent on touch hover and focus without background circles. */
+.app-shell .app-back-btn:is(:hover, :focus, :focus-visible, .focused),
+.modal .app-back-btn:is(:hover, :focus, :focus-visible, .focused) {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    outline: none;
+}
+/* Subtle translucent circle feedback only while actively pressing header back or refresh buttons. */
+.app-shell .app-back-btn:active,
+.modal .app-back-btn:active,
+.modal .modal__refresh-btn:active { background: var(--surface-overlay-strong); opacity: 0.85; transform: none; }
+/* Visible focus ring on mobile header back buttons only during keyboard or D-pad navigation. */
+html.is-keyboard-navigation .app-shell .app-back-btn:is(:focus-visible, .focused),
+html.is-keyboard-navigation .modal .app-back-btn:is(:focus-visible, .focused),
+.modal .modal__refresh-btn:focus-visible { outline: 2px solid var(--color-white); outline-offset: -2px; }
 
 /* Fluid touch-scrollable modal content region filling remaining screen height. */
 .modal .modal__body,
@@ -867,7 +885,7 @@
     overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 8px 4px 16px;
+    padding: 16px 18px;
     touch-action: pan-y;
     width: 100%;
 }
@@ -881,7 +899,7 @@
     flex-shrink: 0;
     gap: 10px;
     margin-top: auto;
-    padding: 16px 0 0;
+    padding: 16px 18px;
     width: 100%;
 }
 /* Full-width action buttons stacked vertically inside mobile modal footer. */
@@ -1329,12 +1347,12 @@ html, body, .app-shell { background-color: var(--mobile-surface); }
 /* Keyboard accessibility outline on mobile toggle controls. */
 .app-shell .form-toggle:focus-visible { outline: 2px solid var(--color-white); outline-offset: 2px; }
 
-/* Settings page edge-to-edge scrolling container. */
-.app-shell .settings-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }
-/* In-page Settings title and Back control, aligned with the content. */
-.app-shell .settings-header { align-items: center; border: 0; display: flex; gap: 8px; margin: 0; padding: 8px 16px; }
-/* Reveals the in-page Back control on compact layouts. */
-.app-shell .settings-header > .btn { flex: 0 0 44px; display: inline-flex; }
+/* Settings page edge-to-edge scrolling container aligned with mobile sub-page modals. */
+.app-shell .settings-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: env(safe-area-inset-top, 0px) 0 calc(84px + env(safe-area-inset-bottom, 0px)); position: relative; width: 100%; }
+/* Unified 56px mobile header bar for Settings matching sub-page modals and Update view. */
+.app-shell .settings-header { align-items: center; border-bottom: 1px solid var(--mobile-border); box-sizing: border-box; display: flex; margin: 0; min-height: 56px; padding: 8px 18px 8px 60px; width: 100%; }
+/* Uniform 18px title inside mobile Settings header matching sub-page modals. */
+.app-shell .settings-header .page-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; margin: 0; }
 /* Hide desktop-only helper text from compact Settings. */
 .app-shell .settings-header p { display: none; }
 
@@ -1561,28 +1579,8 @@ html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.foc
 .modal .select-options-list .chip--option.is-active,
 .modal .select-options-list .chip--option.active { background: transparent; border-color: var(--mobile-border); color: var(--primary-color); }
 
-/* Settings pickers and App Info use the same edge-to-edge header and rows as the mobile directory. */
-.modal.modal--settings-picker .modal__dialog,
-.modal.modal--app-info .modal__dialog {
-    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
-}
-/* Left-aligned unified mobile sub-page header title beside back button. */
-.modal.modal--settings-picker .modal__title,
-.modal.modal--app-info .modal__title {
-    align-items: center;
-    border-bottom: 1px solid var(--mobile-border);
-    display: flex;
-    font-size: 18px;
-    font-weight: 700;
-    line-height: 1.25;
-    margin: 0;
-    min-height: 56px;
-    padding: 8px 18px 8px 60px;
-    text-align: left;
-}
-/* Top-left back button alignment inside unified mobile sub-page header. */
-.modal.modal--settings-picker .modal__back-btn,
-.modal.modal--app-info .modal__back-btn { left: 8px; top: calc(env(safe-area-inset-top, 0px) + 6px); }
+/* Settings pickers and App Info reuse full-bleed modal body for edge-to-edge rows. */
+.modal.modal--app-info .modal__body { padding: 0; width: 100%; }
 .modal.modal--settings-picker .modal__body,
 .modal.modal--settings-picker .language-selection-grid { box-sizing: border-box; gap: 0; margin: 0; padding: 0; width: 100%; }
 .modal.modal--settings-picker .language-selection-grid { flex: 0 0 auto; overflow: visible; }
@@ -1612,7 +1610,7 @@ html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.foc
 .modal.modal--settings-picker .language-card .color-dot { margin: 0; }
 .modal.modal--settings-picker .language-card__check { flex: 0 0 18px; text-align: center; }
 .modal.modal--settings-picker #advanced-warning { box-sizing: border-box; margin: 12px 18px; }
-html:not(.is-keyboard-navigation) .modal.modal--settings-picker .modal__back-btn:focus-visible { background: transparent; outline: none; }
+
 html.is-keyboard-navigation .modal.modal--settings-picker .language-card:is(.focused, :focus-visible) { outline: 2px solid var(--color-white); outline-offset: -2px; }
 
 /* Playlist management uses compact touch controls and the same bottom action sheet as item options. */
@@ -1797,10 +1795,14 @@ html, body, button, a, .universal-onclick { -webkit-tap-highlight-color: transpa
 .app-shell .you-container #account-resend-verification-btn { flex-basis: 100%; white-space: normal; }
 .app-shell .login-forgot-link { min-height: 44px; }
 
-/* In-app update content fills the compact viewport while keeping its header below the status bar. */
-.app-shell .settings-container.update-view { padding: calc(16px + env(safe-area-inset-top, 0px)) var(--app-content-padding-x) 32px; }
-/* Aligns the in-page Back control with the title without adding shell chrome. */
-.app-shell .update-view > .page-header { align-items: center; flex-direction: row; gap: 8px; margin-bottom: 12px; }
+/* In-app update content fills the compact viewport with the same edge-to-edge header as Settings. */
+.app-shell .settings-container.update-view { padding: env(safe-area-inset-top, 0px) 0 32px; }
+/* Unified 56px mobile header bar for Update view matching Settings and sub-page modals. */
+.app-shell .update-view > .page-header { align-items: center; border-bottom: 1px solid var(--mobile-border); box-sizing: border-box; flex-direction: row; margin: 0 0 12px; min-height: 56px; padding: 8px 18px 8px 60px; width: 100%; }
+/* Uniform 18px title inside mobile Update view header. */
+.app-shell .update-view > .page-header .page-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; margin: 0; }
+/* Horizontal gutter for Update view content sections below the edge-to-edge header. */
+.app-shell .update-view > :not(.page-header) { padding-left: var(--app-content-padding-x); padding-right: var(--app-content-padding-x); }
 /* Uses the flat, full-width mobile Settings rows and compact section spacing. */
 .app-shell .update-view > .settings-section { margin: 0 0 20px; }
 /* Update status and release section headings carry information that is otherwise unavailable. */
