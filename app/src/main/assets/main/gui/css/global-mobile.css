@@ -122,7 +122,7 @@
 /* Smoothly hides bottom navigation bar whenever a soft keyboard (IME) is open. */
 .app-shell.is-ime-open .sidebar-host { opacity: 0; pointer-events: none; transform: translateY(100%); }
 
-/* Mobile scrollable viewport container respecting the top safe area and bottom navigation dock. */
+/* Mobile scrollable viewport container allowing edge-to-edge hero artwork behind the top status bar. */
 .app-shell .main-viewport {
     box-sizing: border-box;
     height: 100%;
@@ -130,7 +130,7 @@
     overflow-x: hidden;
     overscroll-behavior-y: contain;
     padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: 0;
     scroll-padding-top: env(safe-area-inset-top, 0px);
     width: 100%;
 }
@@ -266,8 +266,10 @@
 /* Mobile bottom navigation fifth item slot for playlists. */
 .app-shell .nav-item[data-route="playlists"] { order: 5; }
 
-/* Let vertical drags scroll through the catalog while horizontal swipes change the title. */
-.app-shell .hero { --feature-height: clamp(232px, calc(36vh / var(--ui-scale)), 344px); --hero-inset: 20px; touch-action: pan-y pinch-zoom; }
+/* Let vertical drags scroll through the catalog while horizontal swipes change the title and keep text below the status bar. */
+.app-shell .hero { --feature-height: clamp(232px, calc(36vh / var(--ui-scale)), 344px); --hero-inset: 20px; min-height: calc(var(--feature-height) + env(safe-area-inset-top, 0px)); padding-top: calc(20px + env(safe-area-inset-top, 0px)); touch-action: pan-y pinch-zoom; }
+/* Keep catalog rows clear of the status bar when the hero banner is empty. */
+.app-shell .hero.is-empty { padding-top: env(safe-area-inset-top, 0px); }
 /* Mobile navigation uses swipes. Keep the title, year, score and Play action. */
 .app-shell .hero-desc { display: none; }
 /* Size mobile headlines independently of TV typography. */
@@ -307,8 +309,8 @@
 /* Preserve the shared row height calculation with compact handset padding. */
 .app-shell .media-rail, .app-shell .row-posters { align-items: flex-start; gap: 10px; padding: 6px var(--app-content-padding-x) 16px; }
 
-/* Search page container padding within the mobile viewport. */
-.app-shell .search-main { box-sizing: border-box; height: 100%; padding: 12px 4% 0; }
+/* Search page container padding keeping the search bar clear of the top status bar. */
+.app-shell .search-main { box-sizing: border-box; height: 100%; padding: calc(12px + env(safe-area-inset-top, 0px)) 4% 0; }
 /* Full-width search header wrapper with tight bottom spacing on mobile. */
 .app-shell .search-container-wrapper { margin: 0 0 10px; max-width: 100%; width: 100%; }
 /* Vertically stacked mobile search toolbar with full-width input and action row. */
@@ -353,14 +355,14 @@
 /* Match the country and genre grid to the available dialog width. */
 .modal--option-grid .chip-grid--3col { align-content: start; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); }
 
-/* Mobile details page container styled on the mobile canvas. */
+/* Mobile details page container keeping controls below the status bar while backdrop fills edge-to-edge. */
 .app-shell .details-page {
     background: var(--background-color);
     background-color: var(--background-color);
     box-sizing: border-box;
     min-height: 100vh;
     padding-bottom: calc(88px + env(safe-area-inset-bottom, 16px));
-    padding-top: 24px;
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
     position: relative;
 }
 /* Centered mobile details content column within comfortable reading width. */
@@ -553,7 +555,8 @@
 /* The main viewport already reserves the header and bottom dock. Do not spend
    that space twice. At large accessibility zoom, scroll the guide rather than
    reducing the virtual channel list to zero height. */
-.app-shell .livetv-two-column-layout { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; overflow-y: auto; padding: 6px var(--app-content-padding-x); }
+/* Mobile Live TV two-column layout keeping category chips clear of the top status bar. */
+.app-shell .livetv-two-column-layout { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; overflow-y: auto; padding: calc(6px + env(safe-area-inset-top, 0px)) var(--app-content-padding-x) 6px; }
 /* Horizontally scrollable Live TV category strip container on mobile. */
 .app-shell .livetv-categories-column { flex-shrink: 0; height: auto; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; width: 100%; }
 /* Single horizontal flex strip holding Live TV category pills on mobile. */
@@ -727,10 +730,10 @@
 /* Left-and-right cleared compact title inside mobile bottom sheet header. */
 .modal.modal--sheet .modal__title { border-bottom: 1px solid var(--mobile-border); font-size: var(--text-md); margin: 0 0 4px; padding: 0 48px 12px; }
 
-/* Unified mobile page container padding with space for bottom navigation. */
+/* Unified mobile page container padding clearing both top status bar and bottom navigation. */
 .app-shell .playlists-container, .app-shell .settings-container, .app-shell .account-container, .app-shell .page-container {
     box-sizing: border-box;
-    padding: 16px var(--app-content-padding-x) calc(72px + env(safe-area-inset-bottom, 16px));
+    padding: calc(16px + env(safe-area-inset-top, 0px)) var(--app-content-padding-x) calc(72px + env(safe-area-inset-bottom, 16px));
     width: 100%;
 }
 /* Prevents nested double container padding on Playlist Details page. */
@@ -1256,12 +1259,12 @@
         padding-left: env(safe-area-inset-left, 0px);
         padding-right: env(safe-area-inset-right, 0px);
     }
-    /* Reduces bottom nav offset and applies side notch padding in landscape phone mode. */
+    /* Reduces bottom nav offset and applies side notch padding in landscape phone mode while hero bleeds to top. */
     .app-shell .main-viewport {
         padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
         padding-left: env(safe-area-inset-left, 0px);
         padding-right: env(safe-area-inset-right, 0px);
-        padding-top: env(safe-area-inset-top, 0px);
+        padding-top: 0;
     }
     /* Removes bottom navigation padding when video or Live TV player occupies fullscreen landscape viewport. */
     .app-shell:has(.video-container) .main-viewport,
@@ -1678,11 +1681,11 @@ html:not(.is-keyboard-navigation) .app-shell #playlist-options-panel :is(.tv-opt
 .modal.modal--playlist-dialog .playlist-create-cancel { display: inline-flex; }
 html:not(.is-keyboard-navigation) .modal.modal--playlist-dialog .btn:focus-visible { outline: none; }
 
-/* Places the You profile Settings action within the page content. */
-.app-shell .you-account-section > .btn { margin: 12px auto 0; max-width: 220px; min-height: 44px; }
+/* Pins the You page Settings icon trigger to the top-right corner of the profile header. */
+.app-shell .you-account-section > .you-settings-btn { position: absolute; right: 0; top: 0; z-index: var(--z-raised); }
 
 /* Compact mobile Account view. */
-.app-shell .account-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }
+.app-shell .account-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: env(safe-area-inset-top, 0px) 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }
 /* Hides the separate Account heading and redundant profile section label on compact layouts. */
 .app-shell .account-header,
 .app-shell .account-section .section-title { display: none; }
@@ -1701,8 +1704,8 @@ html:not(.is-keyboard-navigation) .modal.modal--playlist-dialog .btn:focus-visib
 /* Slim horizontal button sizing inside compact mobile Account action strip. */
 .app-shell .profile-actions .btn { flex: 1 1 120px; min-height: 40px; min-width: 0; padding: 8px 14px; }
 
-/* You combines the profile strip and existing library on compact layouts. */
-.app-shell .you-container .you-account-section { display: block; margin: 0 0 18px; }
+/* You combines the profile strip and existing library on compact layouts with relative anchor for top-right Settings. */
+.app-shell .you-container .you-account-section { display: block; margin: 0 0 18px; position: relative; }
 .app-shell .you-container .profile-display { align-items: center; flex-direction: column; gap: 8px; padding: 8px 0 16px; text-align: center; user-select: none; }
 .app-shell .you-container .profile-avatar.large { flex: 0 0 48px; height: 48px; width: 48px; }
 .app-shell .you-container .profile-avatar.hidden { display: none; }
@@ -1794,8 +1797,8 @@ html, body, button, a, .universal-onclick { -webkit-tap-highlight-color: transpa
 .app-shell .you-container #account-resend-verification-btn { flex-basis: 100%; white-space: normal; }
 .app-shell .login-forgot-link { min-height: 44px; }
 
-/* In-app update content fills the compact viewport with the usual Settings spacing. */
-.app-shell .settings-container.update-view { padding: 16px var(--app-content-padding-x) 32px; }
+/* In-app update content fills the compact viewport while keeping its header below the status bar. */
+.app-shell .settings-container.update-view { padding: calc(16px + env(safe-area-inset-top, 0px)) var(--app-content-padding-x) 32px; }
 /* Aligns the in-page Back control with the title without adding shell chrome. */
 .app-shell .update-view > .page-header { align-items: center; flex-direction: row; gap: 8px; margin-bottom: 12px; }
 /* Uses the flat, full-width mobile Settings rows and compact section spacing. */
