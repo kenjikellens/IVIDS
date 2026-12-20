@@ -1488,6 +1488,10 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
 
 /* Centered overlay loader containers. */
 .loader-center-container { align-items: center; display: flex; inset: 0; justify-content: center; position: absolute; }
+/* Details episodes and extras panes - Anchor scoped overlay loaders inside their pane without stretching the page. */
+.details-list-pane { position: relative; }
+/* Details loading pane - Reserve compact minimum height while inline episodes or extras load. */
+.details-list-pane:has(.loader-center-container) { min-height: 160px; }
 /* Semi-transparent backdrop for the hero initial loading indicator. */
 .hero-loader { background: rgba(0, 0, 0, 0.22); z-index: 5; }
 .ivids-loader {
@@ -1918,7 +1922,10 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
 .upcoming-program-row { align-items: baseline; display: flex; gap: 10px; padding: 2px 0; }
 .upcoming-program-time { color: var(--text-muted); flex-shrink: 0; font-size: var(--text-sm); font-variant-numeric: tabular-nums; font-weight: 600; }
 .upcoming-program-title { color: rgba(255, 255, 255, 0.8); font-size: var(--text-sm); font-weight: 500; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+/* Centered grid loading placeholder container. */
 .loading-center { align-items: center; background: rgba(255, 255, 255, 0.03); border-radius: var(--radius-lg); color: var(--text-muted); display: flex; font-size: 17px; justify-content: center; min-height: 200px; width: 100%; }
+/* Compact inline loader modifier - Keep incremental pagination loading transparent and compact below content. */
+.loading-center--compact { background: transparent; min-height: 76px; }
 
 /* Live TV initial placeholder card shown before a channel preview starts. */
 .hero-placeholder-content { align-items: center; background: radial-gradient(circle at center, rgba(255, 255, 255, 0.04) 0%, rgba(16, 16, 16, 0.92) 100%); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: var(--radius-lg); box-sizing: border-box; display: flex; flex: 1; flex-direction: column; justify-content: center; padding: 8%; text-align: center; }
@@ -2033,7 +2040,10 @@ iframe, .native-video-player { background: var(--color-black); border: none; hei
 /* Trailing chevron indicator for full-width action buttons. */
 .btn__chevron { height: 16px; margin-left: auto; opacity: 0.7; width: 16px; }
 .setting-edit-icon { display: block; height: 16px; opacity: 0.85; pointer-events: none; width: 16px; }
+/* Inline loader container - Sizes inline spinner cleanly next to status text or headings. */
 .loader-inline-container { align-items: center; display: none; height: 34px; justify-content: center; width: 34px; }
+/* Compact inline loader modifier - Renders a 20px spinner inline without shifting surrounding rows. */
+.loader-inline-container--sm:not([hidden]) { display: inline-flex; flex: 0 0 20px; height: 20px; width: 20px; }
 
 /* Streaming providers and M3U playlists reorderable rows (surface, border, hover and focus inherited from shared row base). */
 .providers-list { display: flex; flex-direction: column; gap: 1.5%; margin-bottom: 2%; width: 100%; }
@@ -2092,8 +2102,23 @@ body > .modal[inert] { display: none; }
 .update-view > .page-header { justify-content: flex-start; }
 /* Groups update status, progress and current action below the version rows. */
 .update-state { border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 12px; padding-top: 18px; }
-/* Uses the existing application accent for download progress. */
-.update-state progress { accent-color: var(--primary-color); height: 12px; width: 100%; }
+/* Update status and section headers - Align inline spinner beside heading without vertical layout shift. */
+.update-status-row { align-items: center; display: flex; gap: 10px; min-height: 28px; width: 100%; }
+/* Update section header - Keeps version selection heading and inline spinner aligned on one fixed row. */
+.update-section-header { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin: 0 0 8px; min-height: 28px; width: 100%; }
+/* Update header titles - Remove extra bottom margin inside inline header flex rows. */
+.update-status-row .section-title,
+.update-section-header .section-title { margin: 0; }
+/* Update progress bar - Renders a compact themed download progress track matching the accent color. */
+.update-progress { appearance: none; -webkit-appearance: none; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: var(--radius-pill); height: 6px; overflow: hidden; width: 100%; }
+/* Update progress bar WebKit track - Styles the unfilled bar background inside WebKit/Chromium. */
+.update-progress::-webkit-progress-bar { background: rgba(255, 255, 255, 0.12); border-radius: var(--radius-pill); }
+/* Update progress bar WebKit value - Fills active download progress in primary brand color. */
+.update-progress::-webkit-progress-value { background: var(--primary-color); border-radius: var(--radius-pill); transition: width 150ms ease; }
+/* Update progress bar Moz value - Fills active download progress in primary brand color on Gecko. */
+.update-progress::-moz-progress-bar { background: var(--primary-color); border-radius: var(--radius-pill); }
+/* Version list action group - Adds clean spacing above the refresh action row. */
+.update-view .version-option-list ~ .btn-group { margin-top: 12px; }
 /* Reuses the setting row for developer release selection inside the page. */
 .update-view .version-option-list .setting-item { background: transparent; border: 2px solid transparent; border-radius: var(--radius-md); color: var(--text-color); min-height: 48px; text-align: start; width: 100%; }
 /* Gives desktop and TV version selection the same visible D-pad focus as other controls. */

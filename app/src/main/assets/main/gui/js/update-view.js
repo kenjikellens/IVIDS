@@ -257,9 +257,14 @@ export class UpdateView {
                     <span id="update-target-version" class="badge badge--outline"></span>
                 </div>
                 <div id="update-state" class="update-state" aria-live="polite">
-                    <h2 id="update-status-heading" class="section-title"></h2>
+                    <div class="update-status-row">
+                        <span id="update-state-loader" class="loader-inline-container loader-inline-container--sm" hidden aria-hidden="true">
+                            <span class="ivids-loader"><img src="svg/loader.svg" class="ivids-loader-svg" alt=""></span>
+                        </span>
+                        <h2 id="update-status-heading" class="section-title"></h2>
+                    </div>
                     <p id="update-status-description" class="section-subtitle" hidden></p>
-                    <progress id="update-progress" max="100" hidden aria-labelledby="update-status-heading"></progress>
+                    <progress id="update-progress" class="update-progress" max="100" hidden aria-labelledby="update-status-heading"></progress>
                     <div class="btn-group">
                         <button id="update-action-btn" class="btn btn--primary focusable universal-onclick" type="button" hidden></button>
                         <button id="update-versions-btn" class="btn btn--secondary focusable universal-onclick" type="button" data-i18n="settings.selectVersion" hidden></button>
@@ -278,10 +283,15 @@ export class UpdateView {
                 <div id="update-release-notes" class="markdown-body"></div>
             </div>
             <div id="update-version-list" class="settings-section" hidden>
-                <h2 class="section-title" data-i18n="settings.selectVersion"></h2>
+                <div class="update-section-header">
+                    <h2 class="section-title" data-i18n="settings.selectVersion"></h2>
+                    <span id="update-list-loader" class="loader-inline-container loader-inline-container--sm" role="status" hidden>
+                        <span class="ivids-loader"><img src="svg/loader.svg" class="ivids-loader-svg" alt=""></span>
+                    </span>
+                </div>
                 <div id="update-version-options" class="version-option-list"></div>
                 <p id="update-list-status" class="section-subtitle" role="status" hidden></p>
-                <button id="update-refresh-versions" class="btn btn--secondary focusable universal-onclick" type="button" data-i18n="settings.refresh"></button>
+                <div class="btn-group"><button id="update-refresh-versions" class="btn btn--secondary focusable universal-onclick" type="button" data-i18n="settings.refresh"></button></div>
             </div>
         `;
         this.element = section;
@@ -347,6 +357,7 @@ export class UpdateView {
         const root = this.element;
         const { phase, status, target, progress, checkPending, errorReason } = updateSession;
         const get = id => root.querySelector('#' + id);
+        get('update-state').hidden = this.selecting;
         get('update-version-list').hidden = !this.selecting;
         get('update-target-row').hidden = this.selecting || !target;
         get('update-target-version').textContent = target?.version || '';
@@ -361,6 +372,7 @@ export class UpdateView {
             this.renderedBody = target?.release?.body;
         }
         const heading = get('update-status-heading');
+        const stateLoader = get('update-state-loader');
         const desc = get('update-status-description');
         const bar = get('update-progress');
         const action = get('update-action-btn');
@@ -408,9 +420,10 @@ export class UpdateView {
 
         heading.textContent = t(headingKey);
         heading.hidden = this.selecting || ['available', 'ready', 'permission_required'].includes(phase);
+        stateLoader.hidden = this.selecting || phase !== 'checking';
         desc.textContent = descriptionKey ? t(descriptionKey) : '';
         desc.hidden = !descriptionKey;
-        bar.hidden = this.selecting || !['downloading', 'installing', 'checking'].includes(phase);
+        bar.hidden = this.selecting || !['downloading', 'installing'].includes(phase);
         if (phase === 'checking' || progress === null) bar.removeAttribute('value');
         else bar.value = progress;
         if (phase === 'downloading' && progress !== null && !this.selecting) heading.textContent += ' ' + progress + '%';
@@ -436,6 +449,7 @@ export class UpdateView {
         const root = this.element;
         const request = ++this.releaseRequest;
         const grid = root.querySelector('#update-version-options');
+        const listLoader = root.querySelector('#update-list-loader');
         const status = root.querySelector('#update-list-status');
         const extension = window.AndroidUpdate || /android/i.test(navigator.userAgent) ? '.apk'
             : window.ElectronAPI || /windows/i.test(navigator.userAgent) ? '.exe' : '.apk';
@@ -460,8 +474,9 @@ export class UpdateView {
         try { renderReleases(JSON.parse(localStorage.getItem('ivids_cached_github_releases') || '[]')); } catch { /* Refresh still proceeds if cached data is corrupt. */ }
         SpatialNav.ensureTabindex(grid);
         SpatialNav.setFocus(branchButton);
-        status.textContent = t('settings.updateStatus.fetching-releases');
-        status.hidden = false;
+        listLoader.setAttribute('aria-label', t('settings.updateStatus.fetching-releases'));
+        listLoader.hidden = false;
+        status.hidden = true;
         try {
             const response = await fetch(RELEASES_API);
             if (!response.ok) throw new Error('Release request failed');
@@ -472,12 +487,15 @@ export class UpdateView {
             if (count) {
                 try { localStorage.setItem('ivids_cached_github_releases', JSON.stringify(releases)); } catch { /* Browsing remains available when storage is full. */ }
             }
+            listLoader.hidden = true;
             status.hidden = count > 0;
             if (!count) status.textContent = t('settings.failedToFetchReleases');
             SpatialNav.ensureTabindex(grid);
         } catch (error) {
             if (this.element !== root || request !== this.releaseRequest || !this.selecting) return;
+            listLoader.hidden = true;
             status.textContent = t('settings.failedToFetchReleases');
+            status.hidden = false;
         }
     }
 

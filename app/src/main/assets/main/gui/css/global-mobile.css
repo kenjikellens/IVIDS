@@ -1802,12 +1802,15 @@ html, body, button, a, .universal-onclick { -webkit-tap-highlight-color: transpa
 .app-shell .update-view > .settings-section { margin: 0 0 20px; }
 /* Update status and release section headings carry information that is otherwise unavailable. */
 .app-shell .update-view .section-title { border: 0; color: var(--mobile-text); display: block; font-size: var(--text-md); letter-spacing: normal; margin: 0 0 8px; padding: 0; text-transform: none; }
+/* Mobile update header titles - Prevent bottom margin inside inline spinner header rows. */
+.app-shell .update-view .update-status-row .section-title,
+.app-shell .update-view .update-section-header .section-title { margin: 0; }
 /* Aligns updater messages and actions with mobile content rather than modal footers. */
 .app-shell .update-state { border-top: 0; gap: 12px; padding: 14px 0 0; }
-/* Stacks the current updater actions with comfortable touch targets. */
-.app-shell .update-state .btn-group { flex-direction: column; }
-/* Stretches the primary update actions across the available width. */
-.app-shell .update-state .btn { min-height: 44px; width: 100%; }
+/* Stacks updater action groups cleanly with comfortable touch targets. */
+.app-shell .update-view .btn-group { flex-direction: column; }
+/* Stretches updater action and refresh buttons cleanly across full mobile width. */
+.app-shell .update-view .btn-group .btn { min-height: 44px; width: 100%; }
 /* Keeps version selections in the matching edge-to-edge mobile row layout. */
 .app-shell .update-view .version-option-list { gap: 0; padding: 0; }
 /* Uses the standard mobile setting row for selecting a release. */

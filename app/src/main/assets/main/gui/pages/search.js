@@ -643,7 +643,7 @@ async function fetchResults(reset) {
             if (!pageLoader && grid && grid.parentElement) {
                 pageLoader = document.createElement('div');
                 pageLoader.id = 'search-pagination-loader';
-                pageLoader.className = 'loading-center';
+                pageLoader.className = 'loading-center loading-center--compact';
                 pageLoader.innerHTML = getLoaderHtml();
                 grid.parentElement.appendChild(pageLoader);
             }
