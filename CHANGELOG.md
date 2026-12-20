@@ -8,3 +8,4 @@
 [13:55 18-09-2026] app/build.gradle.kts - Bumped versionName to v0.6.4 and incremented versionCode to 97.
 [10:35 14-12-2026] app/build.gradle.kts - Bumped versionName to v0.6.5 and incremented versionCode to 117.
 [00:51 18-12-2026] app/build.gradle.kts - Bumped versionName to v0.6.6 and incremented versionCode to 120.
+[22:47 20-12-2026] app/build.gradle.kts - Bumped versionName to v0.6.7 and incremented versionCode to 124.
