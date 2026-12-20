@@ -78,6 +78,27 @@ function officialAssetTag(rawUrl) {
 
 /** Resolves the selected executable against trusted repository metadata before downloading it. */
 async function getVerifiedReleaseAsset(downloadUrl) {
+    if (downloadUrl === 'https://github.com/kenjikellens/IVIDS/raw/main/IVIDS.exe') {
+        // Pin the live branch to a commit and verify the executable against its Git LFS pointer.
+        const api = 'https://api.github.com/repos/kenjikellens/IVIDS';
+        const ref = await fetchJson(`${api}/git/ref/heads/main`);
+        const commit = ref.object?.sha;
+        if (!/^[a-f0-9]{40}$/i.test(commit || '')) throw new Error('Invalid branch commit.');
+        const metadata = await fetchJson(`${api}/contents/IVIDS.exe?ref=${commit}`);
+        const pointerSha = metadata.sha;
+        if (!/^[a-f0-9]{40}$/i.test(pointerSha || '')) throw new Error('Invalid branch executable metadata.');
+        const blob = await fetchJson(`${api}/git/blobs/${pointerSha}`);
+        if (blob.encoding !== 'base64' || typeof blob.content !== 'string' || blob.content.length > 1024) {
+            throw new Error('Invalid Git LFS pointer.');
+        }
+        const pointer = Buffer.from(blob.content, 'base64').toString('utf8');
+        const match = /^version https:\/\/git-lfs\.github\.com\/spec\/v1\r?\noid sha256:([a-f0-9]{64})\r?\nsize (\d+)\r?\n?$/i.exec(pointer);
+        const size = Number(match?.[2]);
+        if (!match || !Number.isSafeInteger(size) || size <= 0 || size > MAX_UPDATE_BYTES) {
+            throw new Error('Branch executable has no verified SHA-256 digest or valid size.');
+        }
+        return { url: `https://media.githubusercontent.com/media/kenjikellens/IVIDS/${commit}/IVIDS.exe`, size, digest: match[1].toLowerCase(), tag: 'Branch' };
+    }
     const tag = officialAssetTag(downloadUrl);
     if (!tag) throw new Error('Invalid official release asset URL.');
     const release = await fetchJson(`https://api.github.com/repos/kenjikellens/IVIDS/releases/tags/${encodeURIComponent(tag)}`);
@@ -283,7 +304,7 @@ async function downloadFile(asset, outputPath, onProgress) {
     const verifier = new Transform({
         transform(chunk, encoding, callback) {
             downloadedBytes += chunk.length;
-            if (downloadedBytes > asset.size) return callback(new Error('Update exceeds verified asset size.'));
+            if (downloadedBytes > asset.size) return callback(Object.assign(new Error('Update exceeds verified asset size.'), { code: 'UPDATE_INTEGRITY' }));
             hash.update(chunk);
             onProgress?.(Math.min(99, Math.round(downloadedBytes * 100 / asset.size)));
             callback(null, chunk);
@@ -291,7 +312,9 @@ async function downloadFile(asset, outputPath, onProgress) {
     });
     try {
         await pipeline(response, verifier, fs.createWriteStream(temporaryPath, { flags: 'wx' }));
-        if (downloadedBytes !== asset.size || hash.digest('hex') !== asset.digest) throw new Error('Update integrity check failed.');
+        if (downloadedBytes !== asset.size || hash.digest('hex') !== asset.digest) {
+            throw Object.assign(new Error('Update integrity check failed.'), { code: 'UPDATE_INTEGRITY' });
+        }
         await fs.promises.rename(temporaryPath, outputPath);
         onProgress?.(100);
         return outputPath;
@@ -625,7 +648,7 @@ ipcMain.handle('download-pc-update', async (event, downloadUrl, version) => {
         return { status: 'downloaded', filePath: outputPath };
     } catch (error) {
         console.error('Failed to download PC update', error);
-        return { status: 'error', message: error.message };
+        return { status: 'error', message: error.message, reason: error.code === 'UPDATE_INTEGRITY' ? 'package-verification' : 'network' };
     }
 });
 

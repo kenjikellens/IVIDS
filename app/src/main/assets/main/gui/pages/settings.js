@@ -1,19 +1,18 @@
 console.log('Settings.js: Script loaded');
 import { SpatialNav } from '../js/spatial-nav.js';
+import { Router } from '../js/router.js';
+import { UpdateView } from '../js/update-view.js';
 import { Toast } from '../js/toast.js';
 import { manageModal, applyAccentColorTheme } from '../js/utils/ui-helper.js';
 import { parseMarkdown } from '../js/utils/markdown-parser.js';
-import { createLoaderElement } from '../js/loader.js';
 import { getActiveAccountId, getNamespacedKey } from '../../logic/account-helper.js';
 import { Api, DEFAULT_PLAYBACK_SOURCE_ORDER, DEFAULT_DEBRID_CONFIG, getDefaultPlaybackSourceOrder } from '../../logic/api.js';
 import { RealDebridClient } from '../../logic/vod/real-debrid-client.js';
 import { PersistentStorage } from '../../logic/persistent-storage.js';
 import { VersionManager } from '../js/version-manager.js';
-import { escapeHtml } from '../js/utils/sanitize.js';
 import { SourceListEditor } from '../js/utils/source-list-editor.js';
 import { SettingsCategoryNavigator } from '../js/utils/settings-category-navigator.js?v=20261219-settings4';
 import { FlagEmojiPolyfill } from '../js/flag-emoji-polyfill.js';
-import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
 
 
 let settingsManagerInstance = null;
@@ -77,6 +76,8 @@ export async function init() {
     }
     settingsManagerInstance = new SettingsManager();
     window.settingsInstance = settingsManagerInstance;
+    const backBtn = document.getElementById('settings-back-btn');
+    if (backBtn) backBtn.onclick = () => Router.goBack('playlists');
 }
 
 /**
@@ -92,17 +93,6 @@ export function destroy() {
     }
 }
 
-// Register specific handlers on global window to be called by app.js when settings page is active.
-// Explanations:
-// - window.settingsUpdateStatusHandler: Maps status message events from native side into the settings text element.
-// - window.settingsUpdateFoundHandler: Maps found versions to settings buttons, changing "Check Now" to "Install Now".
-// - window.settingsNoUpdateHandler: Maps normal exit/up-to-date events.
-// - window.settingsUpdateErrorHandler: Maps error states and restores check controls.
-window.settingsUpdateStatusHandler = (statusKey) => settingsManagerInstance?.handleUpdateStatus(statusKey);
-window.settingsUpdateFoundHandler = (version) => settingsManagerInstance?.handleUpdateFound(version);
-window.settingsNoUpdateHandler = () => settingsManagerInstance?.handleNoUpdateFound();
-window.settingsUpdateErrorHandler = () => settingsManagerInstance?.handleUpdateError();
-
 /**
  * SettingsManager Class
  * Handles settings state loading, UI rendering, programmatic button click mapping,
@@ -115,7 +105,6 @@ class SettingsManager {
         this.currentModal = null;
         this.languageModalCopyCache = new Map();
         this.languageModalPreviewToken = 0;
-        this.isCheckingUpdates = false;
         this.movingProviderId = null;
         this.movingM3uId = null;
         this.movingSourceOrderId = null;
@@ -497,16 +486,6 @@ class SettingsManager {
             }
         }
 
-        const updateCloseX = document.getElementById('update-modal-close-x');
-        if (updateCloseX) {
-            updateCloseX.onclick = () => this.closeModal();
-        }
-
-        const cancelBtn = document.getElementById('cancel-update-btn');
-        if (cancelBtn) {
-            cancelBtn.onclick = () => this.handleCancelUpdate();
-        }
-
         // Intercept ArrowUp and ArrowDown globally in capturing phase when actively reordering items on TV
         this._boundMovingKeydownHandler = (e) => {
             if (e.defaultPrevented || e.isComposing || e.key === 'Backspace' || window.SpatialNav?.getTextInputTarget(e)) return;
@@ -536,6 +515,7 @@ class SettingsManager {
      * Releases key listeners and restores any mounted mobile category section before leaving Settings.
      */
     destroy() {
+        while (this.closeModalFn) this.closeModal(false);
         if (this.categoryNavigator) {
             this.categoryNavigator.destroy();
             this.categoryNavigator = null;
@@ -598,135 +578,6 @@ class SettingsManager {
         }
     }
 
-
-    /**
-     * Executes the update check action, opening the developer version selector or checking for general updates.
-     * It updates checking state and handles the visibility of trigger buttons and loaders.
-     */
-    handleMainUpdateAction() {
-        if (this.settings.updateMode === 'advanced') {
-            this.openVersionSelector();
-            return;
-        }
-
-        this.isCheckingUpdates = true;
-
-        const checkBtn = document.getElementById('check-updates-btn');
-        if (checkBtn) checkBtn.style.display = 'none';
-
-        const cancelBtn = document.getElementById('cancel-update-btn');
-        if (cancelBtn) cancelBtn.style.display = 'inline-block';
-
-        const modalHeading = document.getElementById('update-modal-status-heading');
-        const modalDesc = document.getElementById('update-modal-status-desc');
-        const modalSpinner = document.getElementById('update-modal-spinner');
-        const modalBadge = document.getElementById('update-modal-version-badge');
-        const installBtn = document.getElementById('update-modal-install-btn');
-        const backBtn = document.getElementById('update-modal-back-btn');
-
-        if (modalSpinner) modalSpinner.style.display = 'flex';
-        if (modalHeading) modalHeading.textContent = window.i18n?.t('settings.checking') || 'Searching...';
-        if (modalDesc) modalDesc.textContent = '';
-        if (modalBadge) modalBadge.classList.add('hidden');
-        if (installBtn) installBtn.classList.add('hidden');
-        if (backBtn) backBtn.innerHTML = '✕ ' + (window.i18n?.t('common.cancel') || 'Cancel');
-
-        const statusText = document.getElementById('update-status-text');
-        if (statusText) {
-            statusText.style.display = 'inline-block';
-            statusText.textContent = window.i18n?.t('settings.updateStatus.connecting-api') || 'Connecting...';
-        }
-
-        let loaderContainer = document.getElementById('update-loader-container');
-        if (loaderContainer) {
-            loaderContainer.style.display = 'flex';
-            loaderContainer.innerHTML = '<div class="ivids-loader"></div>';
-            if (window.LoaderManager && window.LoaderManager.createLoader) {
-                const loaderEl = loaderContainer.querySelector('.ivids-loader');
-                window.LoaderManager.createLoader(loaderEl);
-            }
-        }
-
-        import('../js/updater.js').then(({ Updater }) => {
-            Updater.checkForUpdates(true);
-        }).catch(err => {
-            console.error('Settings: Failed to load updater', err);
-            this.handleUpdateError();
-        });
-    }
-
-    /**
-     * Cancels active checker connection.
-     */
-    handleCancelUpdate() {
-        console.log('Cancelling update check');
-        this.isCheckingUpdates = false;
-
-        const checkBtn = document.getElementById('check-updates-btn');
-        if (checkBtn) checkBtn.style.display = 'inline-block';
-
-        const cancelBtn = document.getElementById('cancel-update-btn');
-        if (cancelBtn) cancelBtn.style.display = 'none';
-
-        const statusText = document.getElementById('update-status-text');
-        if (statusText) statusText.style.display = 'none';
-
-        const loaderContainer = document.getElementById('update-loader-container');
-        if (loaderContainer) loaderContainer.style.display = 'none';
-
-        SpatialNav.refocus();
-    }
-
-    /**
-     * Opens the dedicated YouTube-style update check modal and initiates an update probe.
-     */
-    openUpdateCheckModal() {
-        this.openModal('update-check-modal');
-        this.startModalUpdateCheck();
-    }
-
-    /**
-     * Runs the update checker inside the modal with animated loader and dynamic response states.
-     */
-    startModalUpdateCheck() {
-        this.isCheckingUpdates = true;
-        const heading = document.getElementById('update-modal-status-heading');
-        const desc = document.getElementById('update-modal-status-desc');
-        const spinner = document.getElementById('update-modal-spinner');
-        const installBtn = document.getElementById('update-modal-install-btn');
-        const retryBtn = document.getElementById('update-modal-retry-btn');
-        const backBtn = document.getElementById('update-modal-back-btn');
-        const badge = document.getElementById('update-modal-version-badge');
-
-        if (heading) heading.textContent = window.i18n?.t('settings.updateStatus.connecting-api') || 'Connecting...';
-        if (desc) desc.textContent = '';
-        if (badge) badge.classList.add('hidden');
-        if (installBtn) installBtn.classList.add('hidden');
-        if (retryBtn) retryBtn.classList.add('hidden');
-        if (backBtn) {
-            backBtn.innerHTML = '✕ ' + (window.i18n?.t('common.cancel') || 'Cancel');
-            backBtn.onclick = () => this.closeModal();
-            if (window.SpatialNav && typeof window.SpatialNav.setFocus === 'function') {
-                window.SpatialNav.setFocus(backBtn);
-            }
-        }
-
-        if (spinner) {
-            spinner.style.display = 'flex';
-            spinner.innerHTML = '<div class="ivids-loader"></div>';
-            if (window.LoaderManager && window.LoaderManager.createLoader) {
-                const loaderEl = spinner.querySelector('.ivids-loader');
-                window.LoaderManager.createLoader(loaderEl);
-            }
-        }
-
-        import('../js/updater.js').then(({ Updater }) => {
-            Updater.checkForUpdates(true);
-        }).catch(err => {
-            console.error('Settings: Failed to load updater', err);
-            this.handleUpdateError();
-        });
-    }
 
     /**
      * Synchronizes main settings UI elements showing saved counts and values.
@@ -853,285 +704,13 @@ class SettingsManager {
      * @param {Event} [e] - Click event object.
      */
     handleCheckUpdatesClick(e) {
-        if (e) e.stopPropagation();
-        if (this.settings.updateMode === 'advanced') {
-            this.openVersionSelector();
-        } else {
-            this.openUpdateCheckModal();
-        }
+        e?.stopPropagation();
+        UpdateView.open(document.getElementById('check-updates-btn'), this.settings.updateMode === 'advanced');
     }
 
-    /**
-     * Opens the version selector modal and populates it with live releases and branch build.
-     * Sets focus to the first card and wires the refresh button.
-     */
-    async openVersionSelector() {
-        console.log('Settings: Opening version selector modal');
-        this.triggeringButton = document.getElementById('check-updates-btn');
-        this.openModal('version-selector-modal');
-
-        const refreshBtn = document.getElementById('version-selector-refresh-btn');
-        if (refreshBtn) {
-            refreshBtn.onclick = (e) => {
-                e.stopPropagation();
-                this.refreshVersionSelector();
-            };
-        }
-
-        await this.populateVersionSelector();
-    }
-
-    /**
-     * Refreshes the version selector modal by re-fetching live releases and branch info from GitHub.
-     * Displays spinning animation on the refresh icon while re-fetching.
-     */
-    async refreshVersionSelector() {
-        console.log('Settings: Refreshing version selector modal');
-        const refreshBtn = document.getElementById('version-selector-refresh-btn');
-        const refreshIcon = refreshBtn ? refreshBtn.querySelector('.modal-action-icon, img') : null;
-        if (refreshIcon) refreshIcon.classList.add('spinning');
-        if (refreshBtn) refreshBtn.disabled = true;
-
-        try {
-            await this.populateVersionSelector();
-        } finally {
-            if (refreshIcon) refreshIcon.classList.remove('spinning');
-            if (refreshBtn) refreshBtn.disabled = false;
-        }
-    }
-
-    /**
-     * Fetches all available releases from the GitHub API and renders them in the version selector grid.
-     * Preserves the top Live Branch Build card, caches release data locally, and displays error notices non-destructively.
-     */
-    async populateVersionSelector() {
-        const loader = document.getElementById('version-list-loader');
-        const grid = document.getElementById('version-options');
-
-        if (!grid) return;
-
-        grid.style.display = 'flex';
-        grid.innerHTML = '';
-
-        // Resolve target platform binary (.exe on Windows/Electron/Python web, .apk on Android)
-        const isAndroid = !!window.AndroidUpdate || /android/i.test(navigator.userAgent);
-        const isWindows = !isAndroid && (!!window.ElectronAPI || /windows/i.test(navigator.userAgent) || /win/i.test(navigator.platform || ''));
-        const branchDownloadUrl = isWindows
-            ? 'https://github.com/kenjikellens/IVIDS/raw/main/IVIDS.exe'
-            : 'https://github.com/kenjikellens/IVIDS/raw/main/IVIDS.apk';
-        const branchFallbackDesc = isWindows
-            ? 'Direct main branch IVIDS.exe build'
-            : 'Direct main branch IVIDS.apk build';
-
-        // Add the top chip: Active Branch Build (Main Branch)
-        const branchCard = document.createElement('button');
-        branchCard.type = 'button';
-        branchCard.className = 'language-card focusable universal-onclick';
-        branchCard.dataset.value = 'branch';
-        branchCard.innerHTML = `
-            <div class="version-chip-content">
-                <span class="language-card__name">${escapeHtml(window.i18n?.t('settings.branchBuild') || 'Live Branch Build')}</span>
-                <div class="version-chip-desc">${escapeHtml(window.i18n?.t('settings.branchBuildDesc') || branchFallbackDesc)}</div>
-            </div>
-            <span class="language-card__check" aria-hidden="true">✓</span>
-        `;
-
-        /**
-         * Selects the live GitHub main branch APK and launches UpdatePrompt confirmation cleanly.
-         */
-        branchCard.onclick = () => {
-            const anchor = this.triggeringButton || document.getElementById('check-updates-btn');
-            const vModal = document.getElementById('version-selector-modal');
-            if (vModal) {
-                vModal.classList.remove('show', 'is-open', 'active');
-                vModal.classList.add('hidden');
-            }
-            this.closeModal(false);
-            console.log('Settings: Selected branch build');
-            if (window.AndroidUpdate && typeof window.AndroidUpdate.clearCachedApk === 'function') {
-                window.AndroidUpdate.clearCachedApk();
-            }
-            window.latestUpdateDownloadUrl = branchDownloadUrl;
-            window.latestUpdateVersion = 'Branch';
-            window.latestRelease = {
-                tag_name: 'Branch',
-                name: window.i18n?.t('settings.branchBuild') || 'Live Branch Build',
-                body: window.i18n?.t('settings.branchBuildDesc') || `${branchFallbackDesc}.`
-            };
-            import('../js/update-prompt.js').then(({ UpdatePrompt }) => {
-                UpdatePrompt.show('Branch', anchor, { isManualSelection: true, isBranch: true });
-            }).catch(err => {
-                console.error('Settings: Failed to load update-prompt.js', err);
-                if (window.AndroidUpdate) {
-                    window.AndroidUpdate.downloadFromRepo();
-                } else {
-                    window.open('https://github.com/kenjikellens/IVIDS/releases', '_blank', 'noopener,noreferrer');
-                }
-            });
-        };
-
-        grid.appendChild(branchCard);
-
-        // Add section header for GitHub Releases
-        const sectionHeader = document.createElement('div');
-        sectionHeader.className = 'version-section-header';
-        sectionHeader.textContent = window.i18n?.t('settings.devOfficialReleases') || 'Officiële releases';
-        grid.appendChild(sectionHeader);
-
-        // Container holding the GitHub release cards
-        const releasesContainer = document.createElement('div');
-        releasesContainer.className = 'language-selection-grid version-releases-container';
-        grid.appendChild(releasesContainer);
-
-        // Helper to render releases into the container
-        const renderReleases = (releasesList, currentVersion) => {
-            releasesContainer.innerHTML = '';
-            let count = 0;
-            releasesList.forEach((rel) => {
-                const targetExt = isWindows ? '.exe' : '.apk';
-                const targetAsset = Array.isArray(rel?.assets) && rel.assets.find(asset =>
-                    asset?.name?.toLowerCase().endsWith(targetExt) && UrlSecurityPolicy.isAllowedReleaseUrl(asset.browser_download_url));
-                if (!targetAsset || !rel.tag_name) return;
-                const downloadUrl = targetAsset.browser_download_url;
-
-                count++;
-                const date = rel.published_at ? new Date(rel.published_at).toLocaleDateString() : '';
-                const isInstalled = currentVersion && currentVersion.replace(/^v/i, '') === rel.tag_name.replace(/^v/i, '');
-
-                const relCard = document.createElement('button');
-                relCard.type = 'button';
-                relCard.className = 'language-card focusable universal-onclick' + (isInstalled ? ' is-active' : '');
-                relCard.dataset.value = rel.tag_name;
-                relCard.innerHTML = `
-                    <div class="version-chip-content">
-                        <div class="version-chip-header">
-                            <span class="version-date-label">${escapeHtml(rel.tag_name)}${date ? ' • ' + escapeHtml(date) : ''}</span>
-                        </div>
-                        <span class="language-card__name">${escapeHtml(rel.name || rel.tag_name)}</span>
-                    </div>
-                    <span class="language-card__check" aria-hidden="true">✓</span>
-                `;
-
-                /**
-                 * Validates the selected release download URL and triggers either UpdatePrompt
-                 * or native fallback installer without injecting inline CSS !important rules.
-                 */
-                relCard.onclick = () => {
-                    const anchor = this.triggeringButton || document.getElementById('check-updates-btn');
-                    const vModal = document.getElementById('version-selector-modal');
-                    if (vModal) {
-                        vModal.classList.remove('show', 'is-open', 'active');
-                        vModal.classList.add('hidden');
-                    }
-                    this.closeModal(false);
-                    if (!UrlSecurityPolicy.isAllowedReleaseUrl(downloadUrl)) {
-                        console.warn('Settings: Rejected untrusted release URL:', UrlSecurityPolicy.redactUrlSecrets(downloadUrl));
-                        return;
-                    }
-                    console.log(`Settings: Selected version ${rel.tag_name} via ${UrlSecurityPolicy.redactUrlSecrets(downloadUrl)}`);
-                    window.latestUpdateDownloadUrl = downloadUrl;
-                    window.latestUpdateVersion = rel.tag_name;
-                    window.latestRelease = rel;
-                    import('../js/update-prompt.js').then(({ UpdatePrompt }) => {
-                        UpdatePrompt.show(rel.tag_name, anchor, { isManualSelection: true, isBranch: false });
-                    }).catch(err => {
-                        console.error('Settings: Failed to load update-prompt.js', err);
-                        if (window.AndroidUpdate) {
-                            if (typeof window.AndroidUpdate.downloadAndInstallForUrlAndVersion === 'function') {
-                                window.AndroidUpdate.downloadAndInstallForUrlAndVersion(downloadUrl, rel.tag_name);
-                            } else {
-                                window.AndroidUpdate.downloadAndInstallForUrl(downloadUrl);
-                            }
-                        } else {
-                            window.open(downloadUrl, '_blank', 'noopener,noreferrer');
-                        }
-                    });
-                };
-
-                releasesContainer.appendChild(relCard);
-            });
-            return count;
-        };
-
-        // Show only previously fetched GitHub releases while the live request is pending.
-        let cachedReleases = null;
-        try {
-            const rawCached = localStorage.getItem('ivids_cached_github_releases');
-            if (rawCached) {
-                cachedReleases = JSON.parse(rawCached);
-            }
-        } catch (e) {
-            console.warn('Settings: Failed to read cached releases', e);
-        }
-
-        // Get current installed version
-        let currentInstalledVersion = '';
-        try {
-            currentInstalledVersion = await VersionManager.getInstance().getVersion();
-        } catch (e) {
-            console.warn('Settings: Could not retrieve current version', e);
-        }
-
-        // Render cached releases immediately
-        if (Array.isArray(cachedReleases) && cachedReleases.length > 0) {
-            renderReleases(cachedReleases, currentInstalledVersion);
-        }
-
-        if (window.SpatialNav) {
-            window.SpatialNav.setFocusTrap(document.getElementById('version-selector-modal'));
-            window.SpatialNav.setFocus(branchCard);
-        }
-
-        if (loader) {
-            loader.style.display = 'flex';
-        }
-
-        try {
-            console.log('Settings: Fetching fresh releases list from GitHub');
-            const res = await fetch(`https://api.github.com/repos/kenjikellens/IVIDS/releases?t=${Date.now()}`);
-            if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-            
-            const releases = await res.json();
-            console.log(`Settings: Retreived ${releases.length} releases successfully`);
-
-            if (Array.isArray(releases) && releases.length > 0) {
-                try {
-                    localStorage.setItem('ivids_cached_github_releases', JSON.stringify(releases));
-                } catch (e) {
-                    console.warn('Settings: Could not cache releases', e);
-                }
-                if (!renderReleases(releases, currentInstalledVersion)) {
-                    throw new Error('No compatible release assets');
-                }
-            } else {
-                throw new Error('No releases available');
-            }
-        } catch (err) {
-            console.error('Settings: Failed to load fresh releases from GitHub', err);
-            if (!releasesContainer.children.length) {
-                releasesContainer.innerHTML = `
-                    <div class="empty-state empty-state--plain">
-                        <p class="empty-state__text">
-                            ${window.i18n?.t('settings.failedToFetchReleases') || 'Failed to fetch releases. Please check your internet connection.'}
-                        </p>
-                        <button id="version-retry-btn" class="btn btn--primary btn--fixed-min focusable universal-onclick" type="button">
-                            ${window.i18n?.t('error.retry') || 'Retry'}
-                        </button>
-                    </div>
-                `;
-                const retryBtn = releasesContainer.querySelector('#version-retry-btn');
-                if (retryBtn) {
-                    retryBtn.onclick = () => {
-                        this.populateVersionSelector();
-                    };
-                    if (window.SpatialNav) {
-                        window.SpatialNav.setFocus(retryBtn);
-                    }
-                }
-            }
-        } finally {
-            if (loader) loader.style.display = 'none';
-        }
+    /** Opens the inline developer version selection from an automatic notification. */
+    openVersionSelector() {
+        UpdateView.open(document.getElementById('check-updates-btn'), true);
     }
 
     /**
@@ -1360,8 +939,6 @@ class SettingsManager {
             focusTarget = modal.querySelector('.modal__footer .btn--secondary, .modal-footer .btn--secondary');
         } else if (modalId === 'changes-modal') {
             focusTarget = modal.querySelector('.modal__footer .btn--secondary, .modal-footer .btn--secondary') || modal.querySelector('.modal__close, .modal-close-x');
-        } else if (modalId === 'update-check-modal') {
-            focusTarget = document.getElementById('update-modal-back-btn') || document.getElementById('update-modal-close-x') || modal.querySelector('.modal__back-btn');
         }
 
         const innerClose = manageModal(modal, focusTarget, () => this.closeModal());
@@ -1375,9 +952,6 @@ class SettingsManager {
                     this.applySettings();
                     this.applySettingsGlobally();
                 }
-            }
-            if (modalId === 'version-selector-modal') {
-                this.handleCancelUpdate();
             }
             this.movingProviderId = null;
             this.movingM3uId = null;
@@ -1857,189 +1431,4 @@ class SettingsManager {
         }
     }
 
-    /**
-     * WebView update notifications receiver.
-     */
-    handleUpdateStatus(statusKey) {
-        if (!this.isCheckingUpdates) return;
-        console.log('Update Status:', statusKey);
-        const translated = window.i18n?.t(`settings.updateStatus.${statusKey}`) || statusKey;
-        const statusText = document.getElementById('update-status-text');
-        if (statusText) {
-            statusText.textContent = translated;
-        }
-        const modalHeading = document.getElementById('update-modal-status-heading');
-        if (modalHeading) modalHeading.textContent = translated;
-    }
-
-    /**
-     * Handles the event when an update is found.
-     * Updates the UI states and binds the click action to trigger downloading and installing.
-     * @param {string} version - The version string of the found update.
-     */
-    handleUpdateFound(version) {
-        if (!this.isCheckingUpdates) return;
-        this.isCheckingUpdates = false;
-        console.log('Update Found:', version);
-        const statusText = document.getElementById('update-status-text');
-        const loaderContainer = document.getElementById('update-loader-container');
-        const checkBtn = document.getElementById('check-updates-btn');
-        const cancelBtn = document.getElementById('cancel-update-btn');
-
-        if (statusText) statusText.textContent = (window.i18n?.t('settings.updateFound') || 'Update Found') + ': ' + version;
-        if (loaderContainer) loaderContainer.style.display = 'none';
-        if (cancelBtn) cancelBtn.style.display = 'inline-block';
-
-        const modalHeading = document.getElementById('update-modal-status-heading');
-        const modalDesc = document.getElementById('update-modal-status-desc');
-        const modalSpinner = document.getElementById('update-modal-spinner');
-        const modalBadge = document.getElementById('update-modal-version-badge');
-        const installBtn = document.getElementById('update-modal-install-btn');
-        const backBtn = document.getElementById('update-modal-back-btn');
-
-        if (modalSpinner) modalSpinner.style.display = 'none';
-        if (modalHeading) modalHeading.textContent = window.i18n?.t('settings.updateFound') || 'Update Found';
-        if (modalDesc) modalDesc.textContent = window.i18n?.t('settings.updateNotification') || 'New Version Available!';
-        if (modalBadge) {
-            modalBadge.textContent = version;
-            modalBadge.classList.remove('hidden');
-        }
-        if (installBtn) {
-            installBtn.classList.remove('hidden');
-            installBtn.onclick = () => {
-                this.closeModal();
-                import('../js/update-prompt.js').then(({ UpdatePrompt }) => {
-                    UpdatePrompt.show(version);
-                }).catch(err => {
-                    console.error('Settings: Failed to load update-prompt.js', err);
-                    if (window.AndroidUpdate) {
-                        window.AndroidUpdate.downloadAndInstall();
-                    } else if (window.latestUpdateDownloadUrl) {
-                        window.open(window.latestUpdateDownloadUrl, '_blank');
-                    }
-                });
-            };
-            if (window.SpatialNav && typeof window.SpatialNav.setFocus === 'function') {
-                window.SpatialNav.setFocus(installBtn);
-            }
-        }
-        if (backBtn) {
-            backBtn.innerHTML = '✕ ' + (window.i18n?.t('common.close') || 'Close');
-            backBtn.onclick = () => this.closeModal();
-        }
-
-        if (checkBtn) {
-            checkBtn.style.display = 'inline-block';
-            checkBtn.textContent = window.i18n?.t('settings.updateNow') || 'Install Now';
-            checkBtn.onclick = () => {
-                import('../js/update-prompt.js').then(({ UpdatePrompt }) => {
-                    this.handleCancelUpdate();
-                    UpdatePrompt.show(version);
-                }).catch(err => {
-                    console.error('Settings: Failed to load update-prompt.js', err);
-                    if (window.AndroidUpdate) {
-                        window.AndroidUpdate.downloadAndInstall();
-                    } else if (window.latestUpdateDownloadUrl) {
-                        window.open(window.latestUpdateDownloadUrl, '_blank');
-                    }
-                });
-            };
-        }
-    }
-
-    /**
-     * WebView update notifications receiver.
-     */
-    handleNoUpdateFound() {
-        if (!this.isCheckingUpdates) return;
-        this.isCheckingUpdates = false;
-
-        console.log('No update found');
-        const statusText = document.getElementById('update-status-text');
-        const loaderContainer = document.getElementById('update-loader-container');
-        const checkBtn = document.getElementById('check-updates-btn');
-        const cancelBtn = document.getElementById('cancel-update-btn');
-
-        if (statusText) statusText.textContent = window.i18n?.t('settings.noUpdate') || 'Up to date';
-        const noUpHeading = document.getElementById('update-modal-status-heading');
-        const noUpDesc = document.getElementById('update-modal-status-desc');
-        const noUpSpinner = document.getElementById('update-modal-spinner');
-        const noUpBadge = document.getElementById('update-modal-version-badge');
-        const noUpBackBtn = document.getElementById('update-modal-back-btn');
-        const noUpRetryBtn = document.getElementById('update-modal-retry-btn');
-        if (noUpSpinner) noUpSpinner.style.display = 'none';
-        if (noUpBadge) noUpBadge.classList.add('hidden');
-        if (noUpHeading) noUpHeading.textContent = window.i18n?.t('settings.noUpdate') || 'Up to date';
-        if (noUpDesc) noUpDesc.textContent = window.i18n?.t('settings.noUpdateDesc') || 'You are running the latest version of IVIDS.';
-        if (noUpRetryBtn) {
-            noUpRetryBtn.classList.remove('hidden');
-            noUpRetryBtn.onclick = () => this.startModalUpdateCheck();
-            if (window.SpatialNav && typeof window.SpatialNav.setFocus === 'function') {
-                window.SpatialNav.setFocus(noUpRetryBtn);
-            }
-        }
-        if (noUpBackBtn) {
-            noUpBackBtn.innerHTML = '✕ ' + (window.i18n?.t('common.close') || 'Close');
-            noUpBackBtn.onclick = () => this.closeModal();
-            if (!noUpRetryBtn && window.SpatialNav && typeof window.SpatialNav.setFocus === 'function') {
-                window.SpatialNav.setFocus(noUpBackBtn);
-            }
-        }
-        if (loaderContainer) loaderContainer.style.display = 'none';
-        if (cancelBtn) cancelBtn.style.display = 'none';
-
-        setTimeout(() => {
-            if (checkBtn) {
-                checkBtn.style.display = 'inline-block';
-                // Reset inline status
-                this.initializeUI();
-            }
-            if (statusText) statusText.style.display = 'none';
-        }, 3000);
-    }
-
-    /**
-     * WebView update notifications receiver.
-     */
-    handleUpdateError() {
-        if (!this.isCheckingUpdates) return;
-        this.isCheckingUpdates = false;
-
-        console.error('Update check error');
-        const statusText = document.getElementById('update-status-text');
-        const loaderContainer = document.getElementById('update-loader-container');
-        const checkBtn = document.getElementById('check-updates-btn');
-        const cancelBtn = document.getElementById('cancel-update-btn');
-
-        if (statusText) statusText.textContent = window.i18n?.t('settings.updateError') || 'Error checking';
-        const errHeading = document.getElementById('update-modal-status-heading');
-        const errDesc = document.getElementById('update-modal-status-desc');
-        const errSpinner = document.getElementById('update-modal-spinner');
-        const errRetryBtn = document.getElementById('update-modal-retry-btn');
-        const errBackBtn = document.getElementById('update-modal-back-btn');
-        if (errSpinner) errSpinner.style.display = 'none';
-        if (errHeading) errHeading.textContent = window.i18n?.t('settings.updateError') || 'Error checking';
-        if (errDesc) errDesc.textContent = window.i18n?.t('settings.updateErrorDesc') || 'Could not reach update server. Check your connection.';
-        if (errRetryBtn) {
-            errRetryBtn.classList.remove('hidden');
-            errRetryBtn.onclick = () => this.startModalUpdateCheck();
-            if (window.SpatialNav && typeof window.SpatialNav.setFocus === 'function') {
-                window.SpatialNav.setFocus(errRetryBtn);
-            }
-        }
-        if (errBackBtn) {
-            errBackBtn.innerHTML = '✕ ' + (window.i18n?.t('common.close') || 'Close');
-            errBackBtn.onclick = () => this.closeModal();
-        }
-        if (loaderContainer) loaderContainer.style.display = 'none';
-        if (cancelBtn) cancelBtn.style.display = 'none';
-
-        setTimeout(() => {
-            if (checkBtn) {
-                checkBtn.style.display = 'inline-block';
-                this.initializeUI();
-            }
-            if (statusText) statusText.style.display = 'none';
-        }, 3000);
-    }
 }

@@ -80,33 +80,6 @@
         <!-- Navigation Bar (Loaded Dynamically) -->
         <div id="sidebar-container" class="sidebar-host"></div>
 
-        <!-- Mobile Top Header (Hidden on Desktop/TV; toggled by MobileShellController) -->
-        <header id="mobile-top-header" class="mobile-top-header hidden" aria-label="Mobile Header">
-            <div id="mobile-header-root-group" class="mobile-top-header__group mobile-top-header__group--root hidden">
-                <div class="mobile-top-header__brand">
-                    <img src="images/icon.svg" class="mobile-top-header__logo" alt="IVIDS">
-                    <span class="mobile-top-header__brand-name">IVIDS</span>
-                </div>
-                <span id="mobile-header-you-title" class="mobile-top-header__title hidden" data-i18n="nav.you">You</span>
-                <div class="mobile-top-header__actions">
-                    <button type="button" id="mobile-header-settings-btn" class="mobile-top-header__icon-btn focusable universal-onclick" data-i18n-aria-label="nav.settings" aria-label="Settings">
-                        <span class="mobile-top-header__icon mobile-top-header__icon--settings" aria-hidden="true"></span>
-                    </button>
-                </div>
-            </div>
-            <div id="mobile-header-subpage-group" class="mobile-top-header__group mobile-top-header__group--subpage hidden">
-                <button type="button" id="mobile-top-back-btn" class="mobile-top-header__back-btn focusable universal-onclick" data-i18n-aria-label="common.back" aria-label="Back">
-                    <svg class="mobile-top-header__back-svg" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </button>
-                <span id="mobile-top-header-title" class="mobile-top-header__title"></span>
-                <button type="button" id="mobile-subpage-settings-btn" class="mobile-top-header__icon-btn hidden focusable universal-onclick" data-i18n-aria-label="nav.settings" aria-label="Settings">
-                    <span class="mobile-top-header__icon mobile-top-header__icon--settings" aria-hidden="true"></span>
-                </button>
-            </div>
-        </header>
-
         <!-- Mobile Inline Offline Banner (Shown on compact layouts when network is unavailable) -->
         <div id="mobile-offline-strip" class="mobile-offline-strip hidden" role="status" aria-live="polite">
             <span class="mobile-offline-strip__dot" aria-hidden="true"></span>

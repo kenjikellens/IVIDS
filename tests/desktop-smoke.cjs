@@ -28,6 +28,36 @@ if (process.versions.electron) {
     const unavailable = (_options, cb) => { queueMicrotask(() => cb(new Error('Offline test fixture'))); };
     require('node:https').Agent.prototype.createConnection = unavailable;
     require('node:http').Agent.prototype.createConnection = unavailable;
+    if (process.env.IVIDS_SMOKE_UPDATER === '1') {
+        const https = require('node:https');
+        const { Readable } = require('node:stream');
+        const { EventEmitter } = require('node:events');
+        const bytes = Buffer.from('Offline IVIDS desktop update fixture');
+        const digest = require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+        const commit = 'a'.repeat(40);
+        const blob = 'b'.repeat(40);
+        const pointer = `version https://git-lfs.github.com/spec/v1\noid sha256:${digest}\nsize ${bytes.length}\n`;
+        const api = 'https://api.github.com/repos/kenjikellens/IVIDS';
+        const responses = new Map([
+            [`${api}/git/ref/heads/main`, JSON.stringify({ object: { sha: commit } })],
+            [`${api}/contents/IVIDS.exe?ref=${commit}`, JSON.stringify({ sha: blob })],
+            [`${api}/git/blobs/${blob}`, JSON.stringify({ encoding: 'base64', content: Buffer.from(pointer).toString('base64') })],
+            [`https://media.githubusercontent.com/media/kenjikellens/IVIDS/${commit}/IVIDS.exe`, bytes]
+        ]);
+        const originalGet = https.get;
+        https.get = (url, options, callback) => {
+            if (!responses.has(url)) return originalGet(url, options, callback);
+            const request = new EventEmitter();
+            request.setTimeout = () => request;
+            queueMicrotask(() => {
+                const response = Readable.from([responses.get(url)]);
+                response.statusCode = 200;
+                response.headers = {};
+                callback(response);
+            });
+            return request;
+        };
+    }
     require('../desktop-stream-proxy.js').handleDesktopStreamRequest = async request => {
         const url = new URL(request.url);
         const remote = url.searchParams.get('url');
@@ -40,6 +70,18 @@ if (process.versions.electron) {
         return new Response('Offline fixture',{status:404});
     };
     require('../main.js');
+    if (process.env.IVIDS_SMOKE_UPDATER === '1') {
+        // The real downloader verifies the synthetic Git LFS pointer. Never execute the test file.
+        const { ipcMain } = require('electron');
+        ipcMain.removeHandler('install-pc-update');
+        ipcMain.handle('install-pc-update', (_event, filePath) => {
+            const relative = path.relative(process.env.IVIDS_SMOKE_PROFILE, filePath);
+            assert.ok(relative && !relative.startsWith('..') && !path.isAbsolute(relative));
+            assert.equal(fs.readFileSync(filePath, 'utf8'), 'Offline IVIDS desktop update fixture');
+            fs.writeFileSync(path.join(process.env.IVIDS_SMOKE_PROFILE, 'updater-installer-verified'), 'verified');
+            return { status: 'launching' };
+        });
+    }
     app.whenReady().then(() => {
         session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => callback({ cancel: true }));
     });
@@ -51,7 +93,7 @@ if (process.versions.electron) {
         const electron = require('electron');
         const child = spawn(electron, [__filename, '--disable-gpu'], {
             windowsHide: true,
-            env: { ...process.env, IVIDS_SMOKE_PROFILE: profile, IVIDS_SMOKE_PORT: String(port) },
+            env: { ...process.env, IVIDS_SMOKE_PROFILE: profile, IVIDS_SMOKE_PORT: String(port), IVIDS_SMOKE_UPDATER: process.argv.includes('--updater-only') ? '1' : '0' },
             stdio: ['ignore', 'pipe', 'pipe']
         });
         let output = '';
@@ -94,6 +136,117 @@ if (process.versions.electron) {
             await eventually(() => evaluate('Boolean(window.Router?.currentPage && !window.Router.isLoading)'));
             assert.equal(await evaluate('location.origin'), 'ivids://app');
             assert.equal(await evaluate('Boolean(window.ElectronAPI && window.isSecureContext)'), true);
+
+            if (process.argv.includes('--updater-only')) {
+                await eventually(() => evaluate("import('./js/update-view.js').then(m=>!m.updateSession.checkPending)"));
+                await evaluate(`(async () => {
+                    window.fixtureUpdate = { downloads: [], retries: 0, cached: false };
+                    window.AndroidUpdate = {
+                        getCurrentVersion: () => 'v0.6.6',
+                        checkForUpdates: () => window.onUpdateStatus('fetching-releases'),
+                        downloadAndInstallForUrlAndVersion: (url, version) => window.fixtureUpdate.downloads.push({url, version}),
+                        installExistingApkForVersion: () => {
+                            window.fixtureUpdate.retries++;
+                            if (!window.fixtureUpdate.cached) return false;
+                            window.onUpdateStatus('installing');
+                            return true;
+                        },
+                        clearCachedApk: () => { window.fixtureUpdate.cached = false; }
+                    };
+                    await Router.loadPage('settings');
+                })()`);
+                await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+                await eventually(() => evaluate("Router.currentPage==='settings' && !Router.isLoading && matchMedia('(max-aspect-ratio: 1/1)').matches"));
+                await evaluate("document.querySelector('[data-category-section=updates-info-settings-section]').click(); document.querySelector('#check-updates-btn').click();");
+                await eventually(() => evaluate("!!document.querySelector('#update-view')"));
+                assert.equal(await evaluate("document.querySelector('#update-view').parentElement.id"), 'main-view');
+                assert.equal(await evaluate("[...document.querySelectorAll('.modal.is-open')].every(m=>!m.getClientRects().length)"), true);
+                assert.equal(await evaluate("document.querySelector('#update-progress').getClientRects().length>0"), true);
+                assert.equal(await evaluate("document.querySelector('#update-status-heading').getClientRects().length>0"), true);
+                await evaluate("window.onUpdateFound('v9.0.0', {tag_name:'v9.0.0', body:'## Changes\\n- Offline fixture'}, 'https://github.com/kenjikellens/IVIDS/releases/download/v9.0.0/IVIDS.apk')");
+                assert.match(await evaluate("document.querySelector('#update-release-notes').textContent"), /Offline fixture/);
+                assert.equal(await evaluate("document.querySelector('#update-notes').getClientRects().length>0"), true);
+                if (process.argv.includes('--updater-screenshot')) {
+                    const shot = await command('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false });
+                    const destination = path.join(os.tmpdir(), 'IVIDS-updater-preview.png');
+                    fs.writeFileSync(destination, Buffer.from(shot.data, 'base64'));
+                    console.log('Updater screenshot: ' + destination);
+                }
+                await evaluate("document.querySelector('#update-action-btn').click(); window.onUpdateProgress(47)");
+                assert.equal(await evaluate("document.querySelector('#update-progress').value"), 47);
+                assert.match(await evaluate("document.querySelector('#update-status-heading').innerText"), /47%/);
+                assert.equal(await evaluate("window.fixtureUpdate.downloads[0].version"), 'v9.0.0');
+                await evaluate("document.querySelector('#update-back-btn').click()");
+                assert.equal(await evaluate("!!document.querySelector('#update-view')"), false);
+                await evaluate("window.onUpdateProgress(74); document.querySelector('#check-updates-btn').click()");
+                assert.equal(await evaluate("document.querySelector('#update-progress').value"), 74);
+                await evaluate("window.fixtureUpdate.cached=true; window.onUpdateStatus('permission_required')");
+                assert.equal(await evaluate("document.querySelector('#update-action-btn').getClientRects().length>0"), true);
+                await evaluate("document.querySelector('#update-action-btn').click(); window.onAppResume()");
+                assert.equal(await evaluate("window.fixtureUpdate.downloads.length"), 1);
+                assert.equal(await evaluate("import('./js/update-view.js').then(m=>m.updateSession.phase)"), 'ready');
+                await evaluate("window.onUpdateCheckError('package-verification')");
+                assert.equal(await evaluate("document.querySelector('#update-status-description').textContent===i18n.t('settings.updatePackageError')"), true);
+                await evaluate("document.querySelector('#update-back-btn').click()");
+                await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+                await evaluate("Router.loadPage('home')");
+                await eventually(() => evaluate("Router.currentPage==='home' && !Router.isLoading"));
+                await evaluate("import('./js/update-view.js').then(({UpdateView})=>{UpdateView.open();UpdateView.check();window.onNoUpdateFound()})");
+                assert.equal(await evaluate("import('./js/update-view.js').then(m=>m.updateSession.phase)"), 'up-to-date');
+                await evaluate("document.querySelector('#update-action-btn').click();window.onUpdateCheckError()");
+                assert.equal(await evaluate("import('./js/update-view.js').then(m=>m.updateSession.phase)"), 'check-error');
+                await evaluate("import('./js/update-view.js').then(({UpdateView})=>UpdateView.open(null,true))");
+                await eventually(() => evaluate("!!document.querySelector('#update-version-options button')"));
+                await evaluate("document.querySelector('#update-version-options button').click()");
+                assert.equal(await evaluate("document.querySelector('#update-warning').getClientRects().length>0"), true);
+                await evaluate("SpatialNav.back()");
+                assert.equal(await evaluate("!document.querySelector('#update-view') && Router.currentPage==='home'"), true);
+                await evaluate("delete window.AndroidUpdate; import('./js/update-view.js').then(({UpdateView})=>UpdateView.open(null,true))");
+                await eventually(() => evaluate("!!document.querySelector('#update-version-options button')"));
+                await evaluate("document.querySelector('#update-version-options button').click();document.querySelector('#update-action-btn').click()");
+                await eventually(() => fs.existsSync(path.join(profile, 'updater-installer-verified')));
+                assert.equal(await evaluate("import('./js/update-view.js').then(m=>m.updateSession.phase)"), 'installing');
+                console.log('Updater: mobile in-page check, release notes, retained progress, cached APK retry, permission resume, desktop no-update/error and developer branch selection passed.');
+                console.log('Electron: the pinned branch executable passed size and SHA-256 verification; installer dispatch was intercepted safely.');
+                return;
+            }
+
+            if (process.argv.includes('--mobile-shell-only')) {
+                await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
+                await eventually(() => evaluate("matchMedia('(max-aspect-ratio: 1/1)').matches"));
+                for (const route of ['home', 'movies', 'series', 'search', 'playlists']) {
+                    await evaluate(`Router.loadPage('${route}')`);
+                    await eventually(() => evaluate(`Router.currentPage==='${route}' && !Router.isLoading`));
+                    const state = await evaluate(`({
+                        header: !!document.querySelector('#mobile-top-header'),
+                        settings: !!document.querySelector('#account-settings-btn')?.getClientRects().length,
+                        padding: parseFloat(getComputedStyle(document.querySelector('#main-view')).paddingTop)
+                    })`);
+                    assert.deepEqual(state, { header: false, settings: route === 'playlists', padding: 0 }, route);
+                }
+                await evaluate("document.querySelector('#account-settings-btn').click()");
+                await eventually(() => evaluate("Router.currentPage==='settings' && !Router.isLoading"));
+                assert.equal(await evaluate("!!document.querySelector('#settings-back-btn').getClientRects().length"), true);
+                await evaluate("document.querySelector('#settings-back-btn').click()");
+                await eventually(() => evaluate("Router.currentPage==='playlists' && !Router.isLoading"));
+                await evaluate("document.querySelector('#account-sign-in-btn').click()");
+                await eventually(() => evaluate("Router.currentPage==='login' && !Router.isLoading"));
+                assert.equal(await evaluate("!!document.querySelector('#login-circle-back').getClientRects().length"), true);
+                await evaluate("document.querySelector('#login-circle-back').click()");
+                await eventually(() => evaluate("Router.currentPage==='playlists' && !Router.isLoading"));
+                await evaluate("Router.loadPage('playlist-details', {id:'history'})");
+                await eventually(() => evaluate("Router.currentPage==='playlist-details' && !Router.isLoading"));
+                assert.equal(await evaluate("!!document.querySelector('#back-btn').getClientRects().length"), true);
+                await evaluate("document.querySelector('#back-btn').click()");
+                await eventually(() => evaluate("Router.currentPage==='playlists' && !Router.isLoading"));
+                await command('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+                await eventually(() => evaluate("!matchMedia('(max-aspect-ratio: 1/1)').matches && !document.querySelector('#account-settings-btn').getClientRects().length"));
+                await evaluate("Router.loadPage('settings')");
+                await eventually(() => evaluate("Router.currentPage==='settings' && !Router.isLoading"));
+                assert.equal(await evaluate("!!document.querySelector('#settings-back-btn').getClientRects().length"), false);
+                console.log('Mobile: no top bar on root tabs; Settings only in You; Settings, Login and Playlist Details Back return to You; desktop controls hidden.');
+                return;
+            }
 
             if(size === 1000) {
                 const playback = await evaluate(`(async () => {
@@ -293,5 +446,5 @@ if (process.versions.electron) {
             if (path.basename(profile).startsWith('ivids-smoke-') && path.resolve(path.dirname(profile)) === path.resolve(os.tmpdir())) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
         }
     }
-    (async () => { for (const size of [1000, 10000, 50000]) await run(size); })().catch(error => { console.error(error); process.exitCode = 1; });
+    (async () => { for (const size of process.argv.includes('--mobile-shell-only') || process.argv.includes('--updater-only') ? [1000] : [1000, 10000, 50000]) await run(size); })().catch(error => { console.error(error); process.exitCode = 1; });
 }

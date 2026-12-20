@@ -61,6 +61,8 @@ export async function checkForUpdates(force = false) {
         }
     }
 
+    // Both startup and manual checks share one update operation.
+    if (window.onUpdateCheckStarted && !window.onUpdateCheckStarted(force)) return;
     // Save last check timestamp
     localStorage.setItem('iv_last_update_check', String(Date.now()));
 
@@ -69,7 +71,12 @@ export async function checkForUpdates(force = false) {
         if (typeof window.onUpdateStatus === 'function') {
             window.onUpdateStatus('connecting-api');
         }
-        window.AndroidUpdate.checkForUpdates();
+        try {
+            window.AndroidUpdate.checkForUpdates();
+        } catch (error) {
+            console.error('Updater: native update check failed', error);
+            window.onUpdateCheckError?.();
+        }
     } else if (window.ElectronAPI) {
         console.log('Updater: Routing update check to Electron IPC');
         if (typeof window.onUpdateStatus === 'function') {
@@ -96,7 +103,7 @@ export async function checkForUpdates(force = false) {
                         window.latestUpdateVersion = remoteVersion;
                         window.latestRelease = release;
                         if (typeof window.onUpdateFound === 'function') {
-                            window.onUpdateFound(remoteVersion);
+                            window.onUpdateFound(remoteVersion, release, exeAsset.browser_download_url);
                         }
                     } else {
                         console.warn('Updater (Electron): No EXE asset found in latest release');
@@ -183,7 +190,7 @@ export async function checkForUpdates(force = false) {
                     window.latestUpdateVersion = remoteVersion;
                     window.latestRelease = release;
                     if (typeof window.onUpdateFound === 'function') {
-                        window.onUpdateFound(remoteVersion);
+                        window.onUpdateFound(remoteVersion, release, downloadUrl);
                     }
                 } else {
                     console.warn(`Updater: No ${isWindows ? 'EXE' : 'APK'} asset found in the latest release`);

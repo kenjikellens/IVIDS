@@ -59,9 +59,15 @@ export const Router = {
     _browserBackPending: false,
     _pendingBack: null,
     _shellController: null,
+    _temporaryViewClose: null,
+
+    /** Registers the close action for a view mounted inside the current route. */
+    setTemporaryView(close) {
+        this._temporaryViewClose = close;
+    },
 
     /**
-     * Registers the MobileShellController instance used to sync top headers and route animations.
+     * Registers the MobileShellController instance used to synchronize mobile connectivity and navigation chrome.
      * Decouples shell chrome updates from router module imports.
      *
      * @param {object|null} controller - MobileShellController instance.
@@ -273,7 +279,7 @@ export const Router = {
 
     /**
      * Loads page HTML templates, JS controllers, and spatial navigation rules, updating viewport layout and sidebar display status.
-     * Affects page loading state, route history stack, active sidebar visibility/display style, mobile chrome header, and focus target.
+     * Affects page loading state, route history stack, active sidebar visibility, mobile connectivity status, and focus target.
      * @param {string} pageName - The ID of the page to load.
      * @param {Object} params - Route parameter mapping.
      * @param {boolean} addToHistory - Whether to push the previous route onto the history stack.
@@ -282,6 +288,7 @@ export const Router = {
      */
     async loadPage(pageName, params = {}, addToHistory = true, targetFocus = null, isBackTransition = false, restoreScrollTop = null) {
         if (this.isLoading) return; // Prevent double loading
+        this._temporaryViewClose?.();
         if (!VALID_ROUTES.has(pageName)) pageName = 'home';
         if (pageName === 'account' && window.matchMedia?.('(max-aspect-ratio: 1/1), (max-height: 500px) and (pointer: coarse), (max-width: 950px) and (max-height: 500px)').matches) {
             pageName = 'playlists';
@@ -449,7 +456,7 @@ export const Router = {
             const transitionDirection = _transitionCoordinator.resolveDirection(previousPage, pageName, isBackTransition);
             _transitionCoordinator.playTransition(mainView, transitionDirection, isMobile);
             if (this._shellController) {
-                this._shellController.syncRoute(pageName, this.history.length);
+                this._shellController.syncRoute(pageName);
             }
 
             // Apply translations immediately and synchronously to prevent visual glitching of default English texts
@@ -648,6 +655,10 @@ export const Router = {
      * @param {Object} [fallbackParams={}] - Parameters for fallback destination.
      */
     goBack(fallbackPage = null, fallbackParams = {}) {
+        if (this._temporaryViewClose) {
+            this._temporaryViewClose();
+            return;
+        }
         if (this._browserBackPending) return;
         if (this.isLoading) {
             this._pendingBack = { page: fallbackPage, params: fallbackParams };

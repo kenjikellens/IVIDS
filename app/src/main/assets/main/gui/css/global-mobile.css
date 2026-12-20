@@ -46,7 +46,7 @@
     --mobile-radius-hero: 16px;
     --mobile-radius-sheet: 18px;
     --mobile-radius-dialog: 24px;
-    --z-mobile-header: 2900;
+    --z-mobile-offline-strip: 2899;
     --z-mobile-nav: 3000;
     --z-mobile-modal: 100000;
     --z-mobile-net-banner: calc(var(--z-mobile-modal) - 1);
@@ -56,53 +56,7 @@
 /* Mobile shell root container switched from horizontal rail flex to vertical block canvas. */
 .app-shell { container-type: size; display: block; height: 100%; position: relative; width: 100%; }
 
-/* Sticky 56px mobile top header bar anchored safely below OS status bar cutouts. */
-.mobile-top-header {
-    background: var(--mobile-surface);
-    border-bottom: 1px solid var(--mobile-border);
-    box-sizing: border-box;
-    left: 0;
-    padding: env(safe-area-inset-top, 0px) 16px 0;
-    position: fixed;
-    right: 0;
-    top: 0;
-    width: 100%;
-    z-index: var(--z-mobile-header);
-}
-/* Reveals mobile top header when visible on non-player mobile routes. */
-.mobile-top-header:not(.hidden) { display: block; }
-/* Shared 56px inner row layout for mobile root and subpage headers. */
-.mobile-top-header__group { align-items: center; display: flex; height: 56px; justify-content: space-between; width: 100%; }
-/* Left-aligned Back arrow and title spacing on subpage mobile headers. */
-.mobile-top-header__group--subpage { gap: 8px; justify-content: flex-start; margin-left: -8px; }
-/* Inline IVIDS brand mark and title container inside root mobile header. */
-.mobile-top-header__brand { align-items: center; display: inline-flex; gap: 10px; min-width: 0; }
-/* Compact 26px application emblem inside mobile root header. */
-.mobile-top-header__logo { display: block; flex: 0 0 26px; height: 26px; object-fit: contain; width: 26px; }
-/* Crisp white ExtraBold wordmark inside mobile root header. */
-.mobile-top-header__brand-name { color: var(--color-white); font-size: 18px; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
-/* Right-aligned circular Account and Settings quick action buttons. */
-.mobile-top-header__actions { align-items: center; display: inline-flex; flex-shrink: 0; gap: 8px; }
-/* Borderless transparent 40px icon trigger matching YouTube mobile top bar icons without pill circles. */
-.mobile-top-header__icon-btn { -webkit-tap-highlight-color: transparent; align-items: center; background: transparent; border: 0; border-radius: 50%; color: var(--color-white); cursor: pointer; display: inline-flex; height: 40px; justify-content: center; padding: 0; transition: opacity 140ms ease, transform 120ms ease; width: 40px; }
-/* Masked Account and Settings icons rendered crisply inside header buttons. */
-.mobile-top-header__icon { background-color: currentColor; display: block; height: 22px; -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; -webkit-mask-size: contain; mask-position: center; mask-repeat: no-repeat; mask-size: contain; width: 22px; }
-/* Mask SVG source for mobile header Account quick shortcut. */
-.mobile-top-header__icon--account { -webkit-mask-image: url('../images/account.svg'); mask-image: url('../images/account.svg'); }
-/* Mask SVG source for mobile header Settings quick shortcut. */
-.mobile-top-header__icon--settings { -webkit-mask-image: url('../images/settings.svg'); mask-image: url('../images/settings.svg'); }
-/* Touch-sized 44px circular Back trigger on mobile subpage headers. */
-.mobile-top-header__back-btn { -webkit-tap-highlight-color: transparent; align-items: center; background: transparent; border: 0; border-radius: 50%; color: var(--color-white); cursor: pointer; display: inline-flex; flex: 0 0 44px; height: 44px; justify-content: center; padding: 0; transition: background-color 140ms ease, transform 120ms ease; width: 44px; }
-/* Crisp 24px vector chevron SVG inside mobile subpage Back button. */
-.mobile-top-header__back-svg { display: block; height: 24px; width: 24px; }
-/* Truncating 18px title label inside mobile subpage top bar. */
-.mobile-top-header__title { color: var(--color-white); flex: 1 1 auto; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Approved by user: IVIDS Music mobile press micro-scale on top header triggers without background circles. */
-.mobile-top-header__icon-btn:active { background: transparent; opacity: 0.7; transform: scale(0.965); }
-/* Approved by user: subtle translucent highlight on top back chevron press. */
-.mobile-top-header__back-btn:active { background: rgba(255, 255, 255, 0.14); transform: scale(0.965); }
-
-/* Inline non-blocking offline status strip docked cleanly below MobileTopHeader. */
+/* Inline non-blocking offline status strip positioned below the device safe area. */
 .mobile-offline-strip {
     align-items: center;
     background: var(--mobile-panel);
@@ -119,14 +73,14 @@
     padding: 6px 16px;
     position: fixed;
     right: 0;
-    top: calc(56px + env(safe-area-inset-top, 0px));
+    top: env(safe-area-inset-top, 0px);
     width: 100%;
-    z-index: calc(var(--z-mobile-header) - 1);
+    z-index: var(--z-mobile-offline-strip);
 }
 /* Status dot indicator in DangerCoral hue inside offline status banner. */
 .mobile-offline-strip__dot { background: var(--mobile-danger); border-radius: 50%; flex: 0 0 7px; height: 7px; width: 7px; }
-/* Keeps hidden utility authoritative on offline strip and top header bars. */
-.mobile-offline-strip.hidden, .mobile-top-header.hidden { display: none; }
+/* Keeps the offline strip hidden when connectivity is available. */
+.mobile-offline-strip.hidden { display: none; }
 
 /* Route forward slide transition matching IVIDS Music push navigation feel. */
 @keyframes ividsMobileRoutePush {
@@ -168,7 +122,7 @@
 /* Smoothly hides bottom navigation bar whenever a soft keyboard (IME) is open. */
 .app-shell.is-ime-open .sidebar-host { opacity: 0; pointer-events: none; transform: translateY(100%); }
 
-/* Mobile scrollable viewport container clearing top bar and bottom AbyssRail dock. */
+/* Mobile scrollable viewport container respecting the top safe area and bottom navigation dock. */
 .app-shell .main-viewport {
     box-sizing: border-box;
     height: 100%;
@@ -176,13 +130,15 @@
     overflow-x: hidden;
     overscroll-behavior-y: contain;
     padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
-    padding-top: calc(56px + env(safe-area-inset-top, 0px));
-    scroll-padding-top: calc(64px + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+    scroll-padding-top: env(safe-area-inset-top, 0px);
     width: 100%;
 }
+/* Reserves space for the conditional offline status strip. */
+.app-shell:has(.mobile-offline-strip:not(.hidden)) .main-viewport { padding-top: calc(32px + env(safe-area-inset-top, 0px)); }
 /* Clears bottom navigation offset while keyboard (IME) hides bottom dock. */
 .app-shell.is-ime-open .main-viewport { padding-bottom: 12px; }
-/* Removes mobile top header spacing on fullscreen Login, VOD Player, or Live TV Player viewports. */
+/* Removes viewport spacing on fullscreen Login, VOD Player, or Live TV Player viewports. */
 .app-shell:has(.login-page-wrapper) .main-viewport,
 .app-shell:has(.video-container) .main-viewport,
 .app-shell:has(.tv-player-container) .main-viewport { padding-bottom: 0; padding-top: 0; }
@@ -331,8 +287,6 @@
     .app-shell .hero-buttons { --button-min-width: 148px; justify-content: center; }
     /* Preserve space for enlarged text on narrow phones. */
     @container (max-width: 244px) {
-        /* Keep the logo distinct from the account and settings controls. */
-        .mobile-top-header__brand-name { display: none; }
         /* Keep all five navigation icons inside their cells. */
         .app-shell .nav-item__icon-pill { max-width: 100%; }
         /* Preserve the accessible route name if only the icon fits. */
@@ -353,7 +307,7 @@
 /* Preserve the shared row height calculation with compact handset padding. */
 .app-shell .media-rail, .app-shell .row-posters { align-items: flex-start; gap: 10px; padding: 6px var(--app-content-padding-x) 16px; }
 
-/* Search page container padding below sticky MobileTopHeader. */
+/* Search page container padding within the mobile viewport. */
 .app-shell .search-main { box-sizing: border-box; height: 100%; padding: 12px 4% 0; }
 /* Full-width search header wrapper with tight bottom spacing on mobile. */
 .app-shell .search-container-wrapper { margin: 0 0 10px; max-width: 100%; width: 100%; }
@@ -399,7 +353,7 @@
 /* Match the country and genre grid to the available dialog width. */
 .modal--option-grid .chip-grid--3col { align-content: start; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr)); }
 
-/* Mobile details page container styled on ObsidianStage canvas below MobileTopHeader. */
+/* Mobile details page container styled on the mobile canvas. */
 .app-shell .details-page {
     background: var(--background-color);
     background-color: var(--background-color);
@@ -411,11 +365,8 @@
 }
 /* Centered mobile details content column within comfortable reading width. */
 .app-shell .details-layout { gap: 14px; margin: 0 auto; max-width: 600px; padding: 0 16px; position: relative; z-index: 1; }
-
-/* Hides duplicate floating details back button whenever MobileTopHeader provides back nav. */
-.app-shell.app-shell--mobile-subpage .details-back-btn,
-.app-shell.app-shell--mobile-subpage .playlist-details-page .tv-back-btn,
-.app-shell.app-shell--mobile-subpage .login-back-btn { display: none; }
+/* Restores the existing in-page Back control without using desktop rail offsets. */
+.app-shell .details-back-btn { inset-inline-start: auto; margin: 0 16px 8px; position: relative; top: auto; }
 
 /* LivingAlbumHero atmospheric backdrop scrim blending softly into ObsidianStage background. */
 .app-shell .details-backdrop {
@@ -776,7 +727,7 @@
 /* Left-and-right cleared compact title inside mobile bottom sheet header. */
 .modal.modal--sheet .modal__title { border-bottom: 1px solid var(--mobile-border); font-size: var(--text-md); margin: 0 0 4px; padding: 0 48px 12px; }
 
-/* Unified mobile page container padding below MobileTopHeader and clear of bottom AbyssRail. */
+/* Unified mobile page container padding with space for bottom navigation. */
 .app-shell .playlists-container, .app-shell .settings-container, .app-shell .account-container, .app-shell .page-container {
     box-sizing: border-box;
     padding: 16px var(--app-content-padding-x) calc(72px + env(safe-area-inset-bottom, 16px));
@@ -1146,19 +1097,12 @@
 .toast.visible { opacity: 1; transform: translateY(0); }
 /* Hidden resting offset sliding dismissed mobile toast above top edge. */
 .toast:not(.visible) { opacity: 0; transform: translateY(-120%); }
-/* Vertical option stacking inside mobile version selector list. */
-.modal .version-option-list { flex-direction: column; }
-/* Centered vertical badge layout inside mobile update changelog screen. */
-.version-badge-container { align-items: center; flex-direction: column; gap: 6px; }
-/* Rotates update comparison arrow downward for vertical mobile stacking. */
-.version-arrow { transform: rotate(90deg); }
 /* Full-width responsive profile buttons, Live TV search, and form inputs on mobile. */
 .app-shell .profile-actions .btn, .app-shell .livetv-top-bar .search-box, .form-input { width: 100%; }
 
 /* Centered floating 24px GlassSurface dialog layout matching IVIDS Music confirmation dialogs. */
 .modal.modal--dialog,
 .modal.modal--danger,
-.modal.modal--update-check,
 .modal.modal--app-info {
     align-items: center;
     justify-content: center;
@@ -1167,7 +1111,6 @@
 /* Rounded 24px dialog card surface replacing fullscreen slide sheets for alerts and confirms. */
 .modal.modal--dialog .modal__dialog,
 .modal.modal--danger .modal__dialog,
-.modal.modal--update-check .modal__dialog,
 .modal.modal--app-info .modal__dialog {
     background: var(--mobile-panel);
     border: 0;
@@ -1185,12 +1128,10 @@
 /* Scales open floating 24px mobile dialogs cleanly into rest state. */
 .modal.modal--dialog:is(.is-open, .show) .modal__dialog,
 .modal.modal--danger:is(.is-open, .show) .modal__dialog,
-.modal.modal--update-check:is(.is-open, .show) .modal__dialog,
 .modal.modal--app-info:is(.is-open, .show) .modal__dialog { transform: scale(1); }
 /* Borderless centered dialog heading and helper copy inside 24px floating dialogs. */
 .modal.modal--dialog .modal__title,
 .modal.modal--danger .modal__title,
-.modal.modal--update-check .modal__title,
 .modal.modal--app-info .modal__title { border-bottom: 0; font-size: 18px; margin: 0 0 10px; padding: 0; text-align: center; }
 /* Muted explanatory paragraph text inside floating 24px confirmation dialogs. */
 .modal.modal--dialog .modal__desc,
@@ -1198,11 +1139,9 @@
 /* Clean borderless action footer inside floating 24px mobile dialogs. */
 .modal.modal--dialog .modal__footer,
 .modal.modal--danger .modal__footer,
-.modal.modal--update-check .modal__footer,
 .modal.modal--app-info .modal__footer { border-top: 0; padding-top: 8px; }
 /* Hides duplicate top corner back trigger inside compact floating confirmation dialogs. */
-.modal.modal--dialog .modal__back-btn,
-.modal.modal--update-check .modal__back-btn { display: none; }
+.modal.modal--dialog .modal__back-btn { display: none; }
 
 /* Capsule pill button geometry, typography, and IVIDS Music press micro-scale across mobile UI. */
 .app-shell .btn, .modal .btn { -webkit-tap-highlight-color: transparent; border-radius: var(--radius-pill); box-shadow: none; font-size: var(--text-base); font-weight: 700; gap: 8px; min-height: 44px; padding: 10px 20px; transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease, transform 120ms ease; user-select: none; }
@@ -1327,12 +1266,8 @@
         padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
         padding-left: env(safe-area-inset-left, 0px);
         padding-right: env(safe-area-inset-right, 0px);
-        padding-top: calc(48px + env(safe-area-inset-top, 0px));
+        padding-top: env(safe-area-inset-top, 0px);
     }
-    /* Compacts sticky mobile top header height to 48px on landscape phone screens. */
-    .mobile-top-header__group { height: 48px; }
-    /* Repositions mobile offline banner cleanly under compact 48px landscape top bar. */
-    .mobile-offline-strip { top: calc(48px + env(safe-area-inset-top, 0px)); }
     /* Removes bottom navigation padding when video or Live TV player occupies fullscreen landscape viewport. */
     .app-shell:has(.video-container) .main-viewport,
     .app-shell:has(.tv-player-container) .main-viewport {
@@ -1396,19 +1331,22 @@ html, body, .app-shell { background-color: var(--mobile-surface); }
 /* Keyboard accessibility outline on mobile toggle controls. */
 .app-shell .form-toggle:focus-visible { outline: 2px solid var(--color-white); outline-offset: 2px; }
 
-/* Settings page edge-to-edge scrolling container compacted cleanly below MobileTopHeader. */
+/* Settings page edge-to-edge scrolling container. */
 .app-shell .settings-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }
-/* Hides duplicate Settings H1 heading and desktop helper copy because MobileTopHeader shows route title. */
-.app-shell .settings-header,
+/* In-page Settings title and Back control, aligned with the content. */
+.app-shell .settings-header { align-items: center; border: 0; display: flex; gap: 8px; margin: 0; padding: 8px 16px; }
+/* Reveals the in-page Back control on compact layouts. */
+.app-shell .settings-header > .btn { flex: 0 0 44px; display: inline-flex; }
+/* Hide desktop-only helper text from compact Settings. */
 .app-shell .settings-header p { display: none; }
 
 /* Borderless mobile settings group container spanning edge-to-edge cleanly in page and modal views. */
 .app-shell .settings-section,
 .modal.modal--grouped-list .settings-section { background: transparent; border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0; }
 /* Reveals the mobile YouTube-style category directory wrapper hidden on Desktop/TV layouts. */
-.app-shell .settings-container > .settings-section:has(.setting-item--mobile-only) { display: block; }
+.app-shell .settings-container:not(.update-view) > .settings-section:has(.setting-item--mobile-only) { display: block; }
 /* Hides non-category desktop sections from top-level mobile Settings until mounted into submenu modal. */
-.app-shell .settings-container > .settings-section:not(:has(.setting-item--mobile-only)) { display: none; }
+.app-shell .settings-container:not(.update-view) > .settings-section:not(:has(.setting-item--mobile-only)) { display: none; }
 /* Hides redundant inner section titles on mobile category list and YouTube-style category submenu header. */
 .app-shell .settings-section .section-title,
 .modal.modal--grouped-list .section-title,
@@ -1574,13 +1512,6 @@ html.is-keyboard-navigation .app-shell .sidebar-host .nav-rail .nav-item:is(.foc
 }
 /* Compact 18px status glyph inside floating mobile network pill. */
 .network-status-overlay .network-status-icon { height: 18px; width: 18px; }
-
-/* Centered status content padding inside Update Check modal body. */
-.modal.modal--update-check .update-modal-body { align-items: center; display: flex; flex-direction: column; justify-content: center; padding: 28px 20px 20px; text-align: center; }
-/* Muted explanatory copy below Update Check status heading. */
-.modal.modal--update-check .update-modal-desc { color: var(--mobile-muted-alt); font-size: var(--text-sm); line-height: 1.45; margin: 0; }
-/* Top spacing separating version pill from Update Check status message. */
-.modal.modal--update-check .badge--pill { margin-top: 14px; }
 
 /* Vertical modal dialog padding inside mobile App Info dialog. */
 .modal.modal--app-info .modal__dialog {
@@ -1748,16 +1679,17 @@ html:not(.is-keyboard-navigation) .app-shell #playlist-options-panel :is(.tv-opt
 .modal.modal--playlist-dialog .playlist-create-cancel { display: inline-flex; }
 html:not(.is-keyboard-navigation) .modal.modal--playlist-dialog .btn:focus-visible { outline: none; }
 
-/* Compact mobile Account view matching borderless top-bar header without duplicate title noise. */
+/* Places the You profile Settings action within the page content. */
+.app-shell .you-account-section > .btn { margin: 12px auto 0; max-width: 220px; min-height: 44px; }
+
+/* Compact mobile Account view. */
 .app-shell .account-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: 0 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }
-/* Hides duplicate in-page Account heading and section label covered by MobileTopHeader. */
+/* Hides the separate Account heading and redundant profile section label on compact layouts. */
 .app-shell .account-header,
 .app-shell .account-section .section-title { display: none; }
-/* Renders mobile Account settings shortcut purely as a transparent icon when shown. */
-.app-shell .account-header__settings-btn { background: transparent; border: 0; display: inline-flex; flex: 0 0 40px; height: 40px; min-height: 40px; min-width: 40px; width: 40px; }
 /* Borderless Account section block spanning edge to edge on mobile. */
 .app-shell .account-section { background: transparent; border: 0; border-radius: 0; box-sizing: border-box; box-shadow: none; margin-bottom: 12px; padding: 0; width: 100%; }
-/* Compact user profile strip aligned under top header without subtitle headers or heavy padding. */
+/* Compact user profile strip without duplicate subtitle headers or heavy padding. */
 .app-shell .profile-display { align-items: center; border-bottom: 1px solid var(--mobile-border); border-top: 0; box-sizing: border-box; display: flex; gap: 12px; padding: 14px 18px; text-align: left; width: 100%; }
 /* Compact 44px flat avatar circle on mobile Account profile strip. */
 .app-shell .profile-avatar.large { align-items: center; background: var(--mobile-surface-chip); border: 1px solid var(--mobile-border-strong); border-radius: 50%; box-shadow: none; color: var(--color-white); display: flex; flex: 0 0 44px; font-size: 18px; font-weight: 700; height: 44px; justify-content: center; width: 44px; }
@@ -1829,11 +1761,10 @@ html:not(.is-keyboard-navigation) .modal.modal--playlist-dialog .btn:focus-visib
     .modal.modal--sheet .modal__dialog { transform: none; transition: none; }
     /* Disables state transitions on mobile buttons, cards, header icons, and tabs. */
     .app-shell .btn, .modal__footer .btn, .modal__back-btn, .modal .language-card, .app-shell .tab-bar .btn,
-    .app-shell .card--poster, .app-shell .poster-wrapper, .mobile-top-header__icon-btn, .mobile-top-header__back-btn { transition: none; }
+    .app-shell .card--poster, .app-shell .poster-wrapper { transition: none; }
     /* Prevents press scale offset on interactive cards, buttons, and header icons under reduced motion. */
     .app-shell .btn:active, .modal .btn:active, .modal__footer .btn:active, .modal__back-btn:active, .modal .language-card:active, .app-shell .tab-bar .btn:active,
     .app-shell .card--poster:active, .app-shell .poster-wrapper:active, .app-shell .playlist-card:active,
-    .mobile-top-header__icon-btn:active, .mobile-top-header__back-btn:active { transform: none; }
     /* Disables background color transition on mobile navigation items. */
     .app-shell .sidebar-host .nav-rail .nav-item { transition: none; }
     /* Removes transform offset on mobile navigation tap when reduced motion is enabled. */
@@ -1863,3 +1794,26 @@ html, body, button, a, .universal-onclick { -webkit-tap-highlight-color: transpa
 .app-shell .you-container .profile-email-status { text-align: center; max-width: 280px; }
 .app-shell .you-container #account-resend-verification-btn { flex-basis: 100%; white-space: normal; }
 .app-shell .login-forgot-link { min-height: 44px; }
+
+/* In-app update content fills the compact viewport with the usual Settings spacing. */
+.app-shell .settings-container.update-view { padding: 16px var(--app-content-padding-x) 32px; }
+/* Aligns the in-page Back control with the title without adding shell chrome. */
+.app-shell .update-view > .page-header { align-items: center; flex-direction: row; gap: 8px; margin-bottom: 12px; }
+/* Uses the flat, full-width mobile Settings rows and compact section spacing. */
+.app-shell .update-view > .settings-section { margin: 0 0 20px; }
+/* Update status and release section headings carry information that is otherwise unavailable. */
+.app-shell .update-view .section-title { border: 0; color: var(--mobile-text); display: block; font-size: var(--text-md); letter-spacing: normal; margin: 0 0 8px; padding: 0; text-transform: none; }
+/* Aligns updater messages and actions with mobile content rather than modal footers. */
+.app-shell .update-state { border-top: 0; gap: 12px; padding: 14px 0 0; }
+/* Stacks the current updater actions with comfortable touch targets. */
+.app-shell .update-state .btn-group { flex-direction: column; }
+/* Stretches the primary update actions across the available width. */
+.app-shell .update-state .btn { min-height: 44px; width: 100%; }
+/* Keeps version selections in the matching edge-to-edge mobile row layout. */
+.app-shell .update-view .version-option-list { gap: 0; padding: 0; }
+/* Uses the standard mobile setting row for selecting a release. */
+.app-shell .update-view .version-option-list .setting-item { border: 0; border-bottom: 1px solid var(--mobile-border); border-radius: 0; margin: 0; min-height: 48px; padding: 12px 0; text-align: start; }
+/* Preserves keyboard focus visibility for compact screens. */
+.app-shell .update-view .version-option-list .setting-item:focus-visible { outline: 2px solid #ffffff; outline-offset: -2px; }
+/* Hidden updater sections and prior modal content remain fully out of the layout. */
+.app-shell .update-view [hidden], body > .modal.modal[inert] { display: none; }

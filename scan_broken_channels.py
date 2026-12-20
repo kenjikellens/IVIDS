@@ -1,9 +1,8 @@
 """
 IVIDS Broken Channel Scanner
 =============================
-Standalone CLI tool that fetches all M3U playlists defined in sources.js,
-tests every unique stream URL with a HEAD request (falling back to a ranged GET),
-and writes opaque status IDs to broken-channels.json.
+Standalone CLI tool that fetches the application's regional source catalog,
+checks unique stream URLs with a bounded ranged GET, and writes opaque status IDs.
 
 Usage:
     python scan_broken_channels.py              # Full scan (all sources)
@@ -52,7 +51,7 @@ session.mount('https://', adapter)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ASSETS_DIR = os.path.join(SCRIPT_DIR, 'app', 'src', 'main', 'assets', 'main')
-SOURCES_JS = os.path.join(ASSETS_DIR, 'logic', 'livetv', 'sources.js')
+SOURCES_JS = os.path.join(ASSETS_DIR, 'logic', 'livetv', 'catalogs', 'regional-sources.js')
 BROKEN_DB  = os.path.join(ASSETS_DIR, 'logic', 'livetv', 'broken-channels.json')
 WORKING_DB = os.path.join(ASSETS_DIR, 'logic', 'livetv', 'working-channels.json')
 
@@ -61,20 +60,20 @@ WORKING_DB = os.path.join(ASSETS_DIR, 'logic', 'livetv', 'working-channels.json'
 
 def extract_source_urls():
     """
-    Parses sources.js to extract all M3U playlist URLs defined in the preset sources.
+    Parses the application's regional source catalog to extract its M3U playlist URLs.
     Returns a list of (name, url) tuples by scanning the source file content.
     """
     with open(SOURCES_JS, 'r', encoding='utf-8') as f:
         content = f.read()
 
     sources = []
-    # Match each source block: "key": { name: "...", url: "...", ... }
+    # The catalog uses single-quoted strings; accept double quotes as well.
     pattern = re.compile(
-        r'name:\s*"([^"]+)".*?url:\s*"([^"]+)"',
+        r"name:\s*(['\"])(.*?)\1.*?url:\s*(['\"])(.*?)\3",
         re.DOTALL
     )
     for match in pattern.finditer(content):
-        sources.append((match.group(1), match.group(2)))
+        sources.append((match.group(2), match.group(4)))
 
     return sources
 
@@ -128,26 +127,34 @@ def fetch_playlist(url):
 
 def check_stream(url, timeout):
     """
-    Tests a single stream URL using a direct ranged GET request (bytes=0-0) with stream=True.
-    Many IPTV servers reject HEAD requests, so performing a ranged GET directly avoids redundant handshakes.
-    Returns True if the stream is online, or False if the request fails or times out.
+    Tests a small portion of the stream with a ranged GET.
+    Returns True for a recognizable media response, False for a missing resource,
+    and None for an inconclusive result (timeouts, access restrictions, or unexpected content).
     """
     headers = {
         'User-Agent': 'Mozilla/5.0 (IVIDS Scanner)',
         'Accept': '*/*',
-        'Range': 'bytes=0-0'
+        'Range': 'bytes=0-4095'
     }
 
     try:
-        # Use stream=True to avoid buffering the stream body
-        response = session.get(url, headers=headers, timeout=timeout, stream=True)
-        if response.status_code < 400:
-            response.close() # Close to return connection to the pool
-            return True
+        with session.get(url, headers=headers, timeout=timeout, stream=True) as response:
+            if response.status_code in (404, 410):
+                return False
+            if response.status_code not in (200, 206):
+                return None
+            sample = next(response.iter_content(chunk_size=4096), b'')
+            if not sample:
+                return None
+            if sample.lstrip(b'\xef\xbb\xbf \r\n\t').startswith(b'#EXTM3U'):
+                return True if b'#EXT-X-' in sample or b'#EXTINF:' in sample else None
+            content_type = response.headers.get('Content-Type', '').lower()
+            if content_type.startswith(('video/', 'audio/')) and not sample.lstrip().startswith((b'<', b'{')):
+                return True
     except Exception:
         pass
 
-    return False
+    return None
 
 
 # ── Database I/O ─────────────────────────────────────────────────────────────
@@ -222,7 +229,7 @@ def run_scan(workers, timeout, clear, recheck=False):
 
     # Extract sources
     sources = extract_source_urls()
-    console_print(f"📡 Found {len(sources)} playlist sources in sources.js")
+    console_print(f"📡 Found {len(sources)} playlist sources in regional-sources.js")
     console_print()
 
     # Fetch all playlists and deduplicate
@@ -241,14 +248,14 @@ def run_scan(workers, timeout, clear, recheck=False):
     total_unique = len(all_channels)
     console_print()
     console_print(f"📊 Total unique streams to scan: {total_unique}")
+    if not total_unique:
+        console_print("No playlists could be loaded; existing status databases were preserved.")
+        return
 
     # Determine which URLs to check
     if recheck:
-        # Check all unique channels except those known to be broken (still skip broken to avoid spamming)
-        urls_to_check = [u for u in all_channels if health_id(u) not in broken_urls]
-        skipped = total_unique - len(urls_to_check)
-        if skipped > 0:
-            console_print(f"⏭  Skipping {skipped} already known broken channels (recheck enabled).")
+        # Also recheck previously broken streams so a recovered channel can return.
+        urls_to_check = list(all_channels)
     else:
         # Skip both broken and working
         already_checked = broken_urls | working_urls
@@ -264,6 +271,7 @@ def run_scan(workers, timeout, clear, recheck=False):
     checked = 0
     new_broken = 0
     online = 0
+    inconclusive = 0
     start_time = time.time()
 
     def process_url(url):
@@ -280,21 +288,22 @@ def run_scan(workers, timeout, clear, recheck=False):
             checked += 1
             try:
                 _, alive = future.result()
-                if alive:
+                if alive is True:
                     online += 1
                     working_urls.add(key)
                     broken_urls.discard(key)
                     status_icon = "✅"
-                else:
+                elif alive is False:
                     new_broken += 1
                     broken_urls.add(key)
                     working_urls.discard(key)
                     status_icon = "❌"
+                else:
+                    inconclusive += 1
+                    status_icon = "?"
             except Exception:
-                new_broken += 1
-                broken_urls.add(key)
-                working_urls.discard(key)
-                status_icon = "❌"
+                inconclusive += 1
+                status_icon = "?"
 
             # Progress line (overwrite in place)
             name = key[:16] # display names can contain provider URLs as well
@@ -330,6 +339,7 @@ def run_scan(workers, timeout, clear, recheck=False):
     console_print(f"  📊 Total checked:  {checked}")
     console_print(f"  ✅ Online:         {online}")
     console_print(f"  ❌ Newly broken:   {new_broken}")
+    console_print(f"  ? Inconclusive:   {inconclusive}")
     console_print(f"  📂 Total broken:   {len(broken_urls)}")
     console_print(f"  📂 Total working:  {len(working_urls)}")
     console_print(f"  💾 Saved to database files.")
@@ -362,7 +372,7 @@ if __name__ == '__main__':
     )
     parser.add_argument(
         '--recheck', action='store_true',
-        help='Force rechecking of already scanned working channels'
+        help='Recheck both previously working and broken channels'
     )
     args = parser.parse_args()
 

@@ -125,3 +125,23 @@ See [Live TV verification and remaining release gates](docs/livetv-verificatie.m
 - [x] Persist signing credentials in ignored local keystore.properties, enforce the published certificate for debug and release builds, and select only the signed release APK in build.bat.
 - [x] Verify Gradle signingReport for both debug and release against the original certificate and verify the repaired APK with apksigner and zipalign.
 - [ ] Verify installation on a connected Android device (none connected).
+
+## Mobile navigation and updater design
+
+- [x] Remove the shared mobile top header, brand and global shortcuts, and reclaim its viewport space.
+- [x] Place Settings in the mobile You profile and restore in-page Back controls for Settings, Login and Details.
+- [x] Verify the mobile shell and desktop view in the Electron fixture, including Settings, Login and Playlist Details Back navigation.
+- [x] Document the proposed unified in-app updater view in `docs/updater-in-app-plan.md`.
+- [x] Implement the shared in-app updater view for Settings, automatic notifications, and developer release selection. Keep downloads and permission state independent of the visible screen.
+- [x] Display localized package-verification, downgrade and installer errors in all 37 supported languages; preserve the original Android signing checks and verify Windows branch downloads against the pinned Git LFS digest.
+- [x] Verify mobile and desktop navigation, release notes, progress after Back, permission retry, update check results and developer selection in the isolated Electron fixture. Compile the native Android updater Java sources.
+- [ ] Verify a real update installation on Android and Windows after generating the next distributable build.
+
+## Live TV source refresh
+
+- [x] Fetch and validate all 44 existing public M3U feeds and compare 12,687 unique stream URLs with historical health IDs (5,922 previously working, 1,104 previously broken, 5,661 without a match).
+- [x] Verify additional public M3U sources and integrate FreeCastHub Public Broadcasters and IPTV-org International. Defer the full international catalog on low-memory devices and invalidate old catalog snapshots.
+- [x] Detect video streams in 8 of 10 representative public-channel probes with ffprobe. The remaining two were inconclusive; all eight detected streams already had working status IDs.
+- [x] Repair the scanner's obsolete source path; recheck previously broken streams when requested and preserve status on inconclusive probes. Verify scanner, channel health, and EPG tests.
+- [x] Correct virtual channel row spacing when compact viewport CSS changes; the full desktop playback and navigation fixture passed for 1,000, 10,000 and 50,000 synthetic channels. Live TV remains hidden in the mobile navigation.
+- [ ] Full current stream-by-stream playback verification on the target network and physical TV remains outstanding.

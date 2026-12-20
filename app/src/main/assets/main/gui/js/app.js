@@ -17,6 +17,8 @@ import { ActionDelayManager } from './action-delay.js';
 import { TizenBridge } from './tizen-bridge.js';
 import { FlagEmojiPolyfill } from './flag-emoji-polyfill.js';
 import { MobileShellController } from './mobile/mobile-shell-controller.js';
+import { UpdateView, updateSession } from './update-view.js';
+import { escapeHtml } from './utils/sanitize.js';
 import './loader.js';
 import './i18n.js';
 
@@ -51,13 +53,9 @@ window.onunhandledrejection = function onGlobalRejection(event) {
 };
 
 /**
- * Coordinates native AndroidUpdate and Electron update callbacks across Settings UI, floating UpdatePrompt, and idle background downloads.
+ * Coordinates Android and Electron callbacks with the shared update session and notifications.
  */
 class UpdateCoordinator {
-    constructor() {
-        this._updatePromptPromise = null;
-    }
-
     /**
      * Reads active update mode ('auto', 'manual', 'advanced', 'none') from PersistentStorage or fallback cookies.
      *
@@ -79,22 +77,11 @@ class UpdateCoordinator {
     }
 
     /**
-     * Lazily loads and memoizes the UpdatePrompt module so download progress callbacks avoid repeated dynamic imports.
-     *
-     * @returns {Promise<Object>} Resolved UpdatePrompt controller class.
-     */
-    getUpdatePrompt() {
-        if (!this._updatePromptPromise) {
-            this._updatePromptPromise = import('./update-prompt.js').then(m => m.UpdatePrompt);
-        }
-        return this._updatePromptPromise;
-    }
-
-    /**
      * Monitors user input inactivity and triggers silent background update installation after 5 minutes idle.
      */
     triggerAutoIdleDownload() {
         console.log('App: Auto Mode - Observing user inactivity for silent download');
+        const target = updateSession.target;
         let downloadStarted = false;
         let lastActivity = Date.now();
         const onUserActivity = () => { lastActivity = Date.now(); };
@@ -108,21 +95,8 @@ class UpdateCoordinator {
             activityEvents.forEach(evt => window.removeEventListener(evt, onUserActivity));
 
             console.log('App: Auto Mode - User is idle. Commencing silent background update download!');
-            if (window.AndroidUpdate) {
-                window.AndroidUpdate.downloadAndInstall();
-            } else if (window.ElectronAPI) {
-                const downloadUrl = window.latestUpdateDownloadUrl;
-                const ver = window.latestUpdateVersion;
-                if (downloadUrl && ver) {
-                    window.ElectronAPI.downloadPcUpdate(downloadUrl, ver)
-                        .then((result) => {
-                            if (result && result.status === 'downloaded') {
-                                return window.ElectronAPI.installPcUpdate(result.filePath);
-                            }
-                            return null;
-                        })
-                        .catch(err => console.error('App: Auto Mode - Failed Electron idle update:', err));
-                }
+            if (updateSession.phase === 'available' && updateSession.target === target) {
+                updateSession.install();
             }
         }, 10000);
     }
@@ -146,13 +120,13 @@ class UpdateCoordinator {
     }
 
     /**
-     * Displays the manual update available toast with a download modal trigger.
+     * Displays the manual update available toast with an action to open the updater screen.
      *
      * @param {string} version - Available release tag version string.
      */
     triggerManualToast(version) {
         this.showUpdateToast({
-            message: `v${version} is available.`,
+            message: escapeHtml(`${version} · ${window.i18n?.t('settings.updateFound') || 'Update Available'}`),
             type: 'info',
             duration: 15000,
             actionsHtml: `<div class="toast-actions btn-group"><button class="btn btn--primary focusable" id="toast-download-btn">${window.i18n?.t('settings.toast.download') || 'Download'}</button></div>`,
@@ -162,7 +136,7 @@ class UpdateCoordinator {
                     dlBtn.onclick = (e) => {
                         e.stopPropagation();
                         Toast.hide(toastEl);
-                        this.getUpdatePrompt().then(UpdatePrompt => UpdatePrompt.show(version));
+                        UpdateView.show(version);
                     };
                 }
             }
@@ -176,7 +150,7 @@ class UpdateCoordinator {
      */
     triggerDevToast(version) {
         this.showUpdateToast({
-            message: `Developer version v${version} found.`,
+            message: escapeHtml(`${version} · ${window.i18n?.t('settings.selectVersion') || 'Select Version'}`),
             type: 'warning',
             duration: 20000,
             actionsHtml: `<div class="toast-actions btn-group"><button class="btn btn--primary focusable" id="toast-dev-dl-btn">${window.i18n?.t('settings.toast.download') || 'Download'}</button><button class="btn btn--secondary focusable" id="toast-dev-select-btn">${window.i18n?.t('settings.toast.select') || 'Select Version'}</button></div>`,
@@ -187,14 +161,14 @@ class UpdateCoordinator {
                     dlBtn.onclick = (e) => {
                         e.stopPropagation();
                         Toast.hide(toastEl);
-                        if (window.AndroidUpdate) window.AndroidUpdate.downloadAndInstall();
+                        UpdateView.show(version);
                     };
                 }
                 if (selectBtn) {
                     selectBtn.onclick = (e) => {
                         e.stopPropagation();
                         Toast.hide(toastEl);
-                        Router.navigate('settings').then(() => {
+                        Router.loadPage('settings').then(() => {
                             setTimeout(() => {
                                 if (window.settingsInstance?.openVersionSelector) {
                                     window.settingsInstance.openVersionSelector();
@@ -208,63 +182,30 @@ class UpdateCoordinator {
     }
 
     /**
-     * Routes an update lifecycle signal either to the active Settings handler or the floating UpdatePrompt dialog.
-     *
-     * @param {string} settingsHandlerName - Property name on window for Settings handler callback.
-     * @param {string} promptMethodName - Method name on UpdatePrompt module.
-     * @param {Array} args - Arguments forwarded to the resolved handler.
-     */
-    _dispatchUpdateSignal(settingsHandlerName, promptMethodName, ...args) {
-        const overlay = document.getElementById('update-overlay');
-        const isPromptActive = overlay ? overlay.style.display === 'flex' : false;
-        const settingsHandler = window[settingsHandlerName];
-        if (Router.currentPage === 'settings' && typeof settingsHandler === 'function' && !isPromptActive) {
-            settingsHandler(...args);
-        } else {
-            this.getUpdatePrompt()
-                .then(UpdatePrompt => UpdatePrompt[promptMethodName](...args))
-                .catch(err => console.error(`App: Failed UpdatePrompt.${promptMethodName}:`, err));
-        }
-    }
-
-    /**
      * Binds global window update bridge callbacks expected by MainActivity/UpdateManager and Electron preload,
      * then launches the initial startup update check.
      */
     init() {
-        window.latestFoundVersion = null;
         window.pendingUpdateVersion = null;
-
-        window.onUpdateFound = (version) => {
-            window.latestFoundVersion = version;
-            const overlay = document.getElementById('update-overlay');
-            const isPromptActive = overlay ? overlay.style.display === 'flex' : false;
-
-            if (Router.currentPage === 'settings' && typeof window.settingsUpdateFoundHandler === 'function' && !isPromptActive) {
-                window.settingsUpdateFoundHandler(version);
-            } else if (typeof Splash !== 'undefined' && !Splash.isDismissed) {
+        window.onUpdateCheckStarted = manual => updateSession.beginCheck(manual);
+        window.onUpdateFound = (version, release, url) => {
+            if (release) window.latestRelease = release;
+            const notify = updateSession.found(version, release, url);
+            if (!notify || UpdateView.isOpen()) return;
+            if (typeof Splash !== 'undefined' && !Splash.isDismissed) {
                 window.pendingUpdateVersion = version;
-            } else {
-                const mode = this.getUpdateMode();
-                if (mode === 'auto') this.triggerAutoIdleDownload();
-                else if (mode === 'manual') this.triggerManualToast(version);
-                else if (mode === 'advanced') this.triggerDevToast(version);
+                return;
             }
+            const mode = this.getUpdateMode();
+            if (mode === 'auto') this.triggerAutoIdleDownload();
+            else if (mode === 'manual') this.triggerManualToast(version);
+            else if (mode === 'advanced') this.triggerDevToast(version);
         };
-
-        window.onUpdateStatus = (statusKey) => this._dispatchUpdateSignal('settingsUpdateStatusHandler', 'handleStatus', statusKey);
-        window.onUpdateProgress = (progress) => this._dispatchUpdateSignal('settingsUpdateProgressHandler', 'handleProgress', progress);
-        window.onUpdateCheckError = () => this._dispatchUpdateSignal('settingsUpdateErrorHandler', 'handleError');
-        window.onNoUpdateFound = () => {
-            if (Router.currentPage === 'settings' && typeof window.settingsNoUpdateHandler === 'function') {
-                window.settingsNoUpdateHandler();
-            }
-        };
-        window.onAppResume = () => {
-            this.getUpdatePrompt()
-                .then(UpdatePrompt => UpdatePrompt.checkAppResume())
-                .catch(err => console.error('App: Failed to check app resume in UpdatePrompt:', err));
-        };
+        window.onUpdateStatus = status => updateSession.handleStatus(status);
+        window.onUpdateProgress = progress => updateSession.handleProgress(progress);
+        window.onUpdateCheckError = reason => updateSession.handleError(reason);
+        window.onNoUpdateFound = () => updateSession.noUpdate();
+        window.onAppResume = () => updateSession.resume();
 
         import('./updater.js')
             .then(({ Updater }) => Updater.initAutoCheck())
@@ -480,11 +421,7 @@ class AppBootstrapper {
         try { Sidebar.init(); } catch (err) { console.error('Error initializing sidebar:', err); }
 
         const appEl = document.getElementById('app');
-        this.mobileShell = new MobileShellController(
-            appEl,
-            () => Router.goBack(),
-            (route) => Router.loadPage(route, {}, true)
-        );
+        this.mobileShell = new MobileShellController(appEl);
         this.mobileShell.init();
         Router.setShellController(this.mobileShell);
         window.addEventListener('beforeunload', () => this.mobileShell?.destroy(), { once: true });

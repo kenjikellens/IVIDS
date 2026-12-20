@@ -170,12 +170,6 @@ function render(item, type) {
             }
         }
 
-        const resolvedTitle = item.title || item.name || '';
-        const mobileHeaderTitle = document.getElementById('mobile-top-header-title');
-        if (mobileHeaderTitle && resolvedTitle && document.getElementById('app')?.classList.contains('app-shell--mobile-subpage')) {
-            mobileHeaderTitle.textContent = resolvedTitle;
-        }
-
         if (overview) {
             const cleanOverview = (item.overview || '').trim();
             overview.textContent = cleanOverview;

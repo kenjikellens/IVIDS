@@ -24,6 +24,7 @@ const CHANNEL_NAME_COLLATOR = typeof Intl !== 'undefined' ? new Intl.Collator(un
 const LIVETV_IDB_NAME = 'ivids-livetv-cache';
 const LIVETV_IDB_STORE = 'snapshots';
 const LIVETV_IDB_KEY = 'channels_v2';
+const CATALOG_KEY = JSON.stringify(REGIONAL_CATALOG);
 const DISK_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 export class SourceManager {
@@ -129,7 +130,7 @@ export class SourceManager {
                 req.onsuccess = () => {
                     const data = req.result;
                     try { db.close(); } catch (_) {}
-                    if (data && Array.isArray(data.channels) && (Date.now() - (data.timestamp || 0)) < DISK_CACHE_TTL_MS) {
+                    if (data?.catalogKey === CATALOG_KEY && Array.isArray(data.channels) && (Date.now() - (data.timestamp || 0)) < DISK_CACHE_TTL_MS) {
                         resolve(data);
                     } else {
                         resolve(null);
@@ -178,7 +179,7 @@ export class SourceManager {
                 isLiveMatch: c.isLiveMatch
             }));
             const tx = db.transaction(LIVETV_IDB_STORE, 'readwrite');
-            tx.objectStore(LIVETV_IDB_STORE).put({ timestamp: Date.now(), channels: compact, complete: !this._hasPrivateProviders && compact.length === channels.length }, LIVETV_IDB_KEY);
+            tx.objectStore(LIVETV_IDB_STORE).put({ catalogKey: CATALOG_KEY, timestamp: Date.now(), channels: compact, complete: !this._hasPrivateProviders && compact.length === channels.length }, LIVETV_IDB_KEY);
             tx.oncomplete = () => { try { db.close(); } catch (_) {} };
             tx.onerror = () => { try { db.close(); } catch (_) {} };
         } catch (_) {

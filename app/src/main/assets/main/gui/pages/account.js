@@ -33,7 +33,7 @@ export function initializeAccountControls(returnPage = 'account') {
 
     if (settingsBtn) {
         /**
-         * Navigates directly from the mobile Account header into Settings.
+         * Opens Settings from the mobile You profile and restores You on Back.
          */
         settingsBtn.onclick = () => {
             Router.loadPage('settings', {}, true);

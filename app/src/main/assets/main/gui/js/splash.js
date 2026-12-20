@@ -121,8 +121,8 @@ export class Splash {
                 console.log('Splash: Triggering cached update prompt for version:', window.pendingUpdateVersion);
                 const version = window.pendingUpdateVersion;
                 window.pendingUpdateVersion = null;
-                import('./update-prompt.js').then(({ UpdatePrompt }) => {
-                    UpdatePrompt.show(version);
+                import('./update-view.js').then(({ UpdateView }) => {
+                    UpdateView.show(version);
                 }).catch(err => console.error('Splash: Failed to load update prompt module', err));
             }
         };

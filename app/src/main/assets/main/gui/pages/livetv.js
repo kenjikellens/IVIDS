@@ -94,6 +94,7 @@ let windowStartIndex = 0;
 let windowEndIndex = 0;
 let rowGap = 0;
 let windowResizeObserver = null;
+let observedChannelRow = null;
 let renderedFilterKey = '';
 let selectedRow = null;
 let playingPreviewChannel = null;
@@ -224,6 +225,7 @@ export async function init(params) {
         scrollRafPending = false;
         windowResizeObserver?.disconnect();
         windowResizeObserver = null;
+        observedChannelRow = null;
         channelRows.clear();
         channelWindow = null;
         rowPitch = 0;
@@ -616,6 +618,8 @@ function filterAndRenderChannels(resetFocus = false) {
         renderChannelWindow(oldScrollIndex);
         return;
     }
+    if (observedChannelRow) windowResizeObserver?.unobserve(observedChannelRow);
+    observedChannelRow = null;
     channelRows.clear();
     channelWindow = null;
     selectedRow = null;
@@ -915,7 +919,7 @@ function setupEventListeners() {
         };
         if ('ResizeObserver' in window) {
             windowResizeObserver = new ResizeObserver(() => {
-                if (!isPageActive || !channelWindow || !rowPitch) return;
+                if (!isPageActive || !channelWindow || !rowPitch || !listColumn.clientHeight) return;
                 const anchor = Math.floor(listColumn.scrollTop / rowPitch);
                 const previousPitch = rowPitch;
                 measureChannelRows(listColumn);
@@ -1111,6 +1115,14 @@ function renderChannelWindow(anchorIndex, scrollToAnchor = false) {
         }
         row.style.top = (rowIndex * rowPitch) + 'px';
         nextRow = row;
+    }
+
+    // The row height can change when mobile styles finish loading even if the list's dimensions stay fixed.
+    const firstRow = channelWindow.firstElementChild;
+    if (windowResizeObserver && observedChannelRow !== firstRow) {
+        if (observedChannelRow) windowResizeObserver.unobserve(observedChannelRow);
+        observedChannelRow = firstRow;
+        if (firstRow) windowResizeObserver.observe(firstRow);
     }
 }
 

@@ -88,6 +88,8 @@ public class UpdateManager {
                 URL url = URI.create(GITHUB_API_URL).toURL();
                 notifyWebUpdateStatus("connecting-api");
                 conn = (HttpURLConnection) url.openConnection();
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(15000);
                 conn.setRequestMethod("GET");
                 conn.setRequestProperty("Accept", "application/vnd.github.v3+json");
                 conn.setRequestProperty("User-Agent", "IVIDS-Android-App");
@@ -111,6 +113,7 @@ public class UpdateManager {
 
                     JSONObject latestRelease = releases.getJSONObject(0);
                     mLatestVersion = latestRelease.getString("tag_name");
+                    mDownloadUrl = null;
 
                     String currentVersion = mActivity.getPackageManager()
                             .getPackageInfo(mActivity.getPackageName(), 0).versionName;
@@ -160,7 +163,7 @@ public class UpdateManager {
 
                         if (mDownloadUrl != null) {
                             Log.d(TAG, "Found APK download URL: " + mDownloadUrl);
-                            notifyWebFoundUpdate(mLatestVersion);
+                            notifyWebFoundUpdate(mLatestVersion, latestRelease, mDownloadUrl);
                         } else {
                             Log.e(TAG, "No APK found in the latest release");
                             notifyWebNoUpdateFound();
@@ -609,6 +612,11 @@ public class UpdateManager {
                 }
 
                 Log.d(TAG, "Download complete: " + apkFile.getAbsolutePath());
+                fos.close();
+                fos = null;
+                if (fileLength > 0 && total != fileLength) {
+                    throw new IOException("Incomplete APK download");
+                }
                 saveVersionMarker(mLatestVersion != null ? mLatestVersion : "branch");
                 installApk(apkFile);
             } catch (IOException e) {
@@ -701,7 +709,22 @@ public class UpdateManager {
             if (!verifyApkSigningCertificate(apkFile)) {
                 apkFile.delete();
                 clearCachedApk();
-                notifyWebUpdateError();
+                notifyWebUpdateError("package-verification");
+                return;
+            }
+            PackageManager pm = mActivity.getPackageManager();
+            PackageInfo installedInfo = pm.getPackageInfo(mActivity.getPackageName(), 0);
+            PackageInfo archiveInfo = pm.getPackageArchiveInfo(apkFile.getAbsolutePath(), 0);
+            if (archiveInfo == null) {
+                notifyWebUpdateError("package-verification");
+                return;
+            }
+            long installedCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? installedInfo.getLongVersionCode() : installedInfo.versionCode;
+            long archiveCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                    ? archiveInfo.getLongVersionCode() : archiveInfo.versionCode;
+            if (archiveCode < installedCode) {
+                notifyWebUpdateError("downgrade");
                 return;
             }
             notifyWebUpdateStatus("installing");
@@ -728,7 +751,7 @@ public class UpdateManager {
             mActivity.startActivity(intent);
         } catch (Exception e) {
             Log.e(TAG, "Error starting installation", e);
-            notifyWebUpdateError();
+            notifyWebUpdateError("install");
         }
     }
 
@@ -783,14 +806,20 @@ public class UpdateManager {
     }
 
     /**
-     * Sends a JavaScript callback to the WebView notifying that a new update is available.
-     * Escapes the version string as a safe JS literal before evaluating.
+     * Sends the exact release notes and selected APK URL to the shared update screen.
+     * Escapes all remote strings as safe JavaScript literals before evaluating.
      *
      * @param version The version string of the new update.
+     * @param release The matching GitHub release metadata.
+     * @param downloadUrl The validated APK URL selected for this device.
      */
-    private void notifyWebFoundUpdate(String version) {
+    private void notifyWebFoundUpdate(String version, JSONObject release, String downloadUrl) {
         final String jsVersion = escapeJsString(version);
-        runJsOnUiThread("if(typeof onUpdateFound === 'function') onUpdateFound(" + jsVersion + ");");
+        final String jsRelease = "{tag_name:" + jsVersion
+                + ",name:" + escapeJsString(release.optString("name", version))
+                + ",body:" + escapeJsString(release.optString("body", "")) + "}";
+        runJsOnUiThread("if(typeof onUpdateFound === 'function') onUpdateFound("
+                + jsVersion + "," + jsRelease + "," + escapeJsString(downloadUrl) + ");");
     }
 
     /**
@@ -815,6 +844,12 @@ public class UpdateManager {
      * Sends a JavaScript callback to the WebView notifying that an error occurred during the update process.
      */
     private void notifyWebUpdateError() {
-        runJsOnUiThread("if(typeof onUpdateCheckError === 'function') onUpdateCheckError();");
+        notifyWebUpdateError("network");
+    }
+
+    /** Reports an update failure category for localized feedback in the shared screen. */
+    private void notifyWebUpdateError(String reason) {
+        runJsOnUiThread("if(typeof onUpdateCheckError === 'function') onUpdateCheckError("
+                + escapeJsString(reason) + ");");
     }
 }

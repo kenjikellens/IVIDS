@@ -1,5 +1,8 @@
 <div class="settings-container">
     <div class="settings-header">
+        <button type="button" id="settings-back-btn" class="btn btn--ghost btn--circle focusable universal-onclick" data-i18n-aria-label="common.back" aria-label="Back">
+            <img src="images/back.svg" class="btn__icon" alt="" aria-hidden="true">
+        </button>
         <h1 class="page-title" data-i18n="settings.title">Settings</h1>
     </div>
 
@@ -355,30 +358,6 @@
     </div>
 </div>
 
-<!-- Version Selector Modal -->
-<div id="version-selector-modal" class="modal modal--versions modal--auto-apply" role="dialog" aria-modal="true">
-    <div class="modal__dialog modal__dialog--lg">
-        <button type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable" aria-label="Back">
-            <img src="images/back.svg" class="btn__icon" alt="Back">
-        </button>
-        <button id="version-selector-refresh-btn" class="modal__refresh-btn btn btn--ghost btn--circle focusable" aria-label="Refresh" type="button" title="Refresh">
-            <img src="svg/retry.svg" class="btn__icon" alt="Refresh">
-        </button>
-        <h2 class="modal__title" data-i18n="settings.selectVersion">Select Version</h2>
-        <div class="modal__body modal__body--scroll">
-            <div id="version-list-loader" class="loader-center-container version-list-loader hidden">
-                <div class="ivids-loader"></div>
-            </div>
-            <div id="version-options" class="version-option-list">
-                <!-- Dynamically populated version chips -->
-            </div>
-        </div>
-        <div class="modal__footer">
-            <button type="button" class="btn btn--secondary focusable universal-onclick" data-i18n="common.cancel">Cancel</button>
-        </div>
-    </div>
-</div>
-
 <!-- Player Providers Modal -->
 <div id="player-modal" class="modal" role="dialog" aria-modal="true">
     <div class="modal__dialog modal__dialog--md">
@@ -470,31 +449,6 @@
         </div>
         <div class="modal__footer modal__footer--center">
             <button type="button" class="btn btn--secondary focusable universal-onclick" data-i18n="common.close">Close</button>
-        </div>
-    </div>
-</div>
-
-<!-- Update Check Modal -->
-<div id="update-check-modal" class="modal modal--update-check" role="dialog" aria-modal="true">
-    <div class="modal__dialog modal__dialog--md">
-        <button class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back" type="button">
-            <img src="images/back.svg" class="btn__icon" alt="Back">
-        </button>
-        <button id="update-modal-close-x" class="modal__close-btn btn btn--ghost btn--circle focusable universal-onclick" aria-label="Close" type="button">✕</button>
-        <h2 class="modal__title" data-i18n="settings.checkNow">Check for Updates</h2>
-        <div class="modal__body update-modal-body">
-            <div id="update-modal-spinner" class="loader-inline-container"></div>
-            <div id="update-modal-icon-container" class="update-modal-icon hidden">
-                <img id="update-modal-status-icon" src="images/info.svg" alt="">
-            </div>
-            <h3 id="update-modal-status-heading" class="section-title" data-i18n="settings.checking">Searching...</h3>
-            <p id="update-modal-status-desc" class="update-modal-desc"></p>
-            <div id="update-modal-version-badge" class="badge badge--pill hidden"></div>
-        </div>
-        <div class="modal__footer modal__footer--vertical btn-group btn-group--vertical">
-            <button id="update-modal-install-btn" class="btn btn--primary focusable hidden universal-onclick" type="button" data-i18n="settings.updateNow">Install Now</button>
-            <button id="update-modal-retry-btn" class="btn btn--secondary focusable hidden universal-onclick" type="button" data-i18n="settings.checkNow">Check for Updates</button>
-            <button id="update-modal-back-btn" class="btn btn--secondary focusable universal-onclick" type="button">✕ <span data-i18n="common.close">Close</span></button>
         </div>
     </div>
 </div>

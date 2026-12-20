@@ -460,16 +460,11 @@ export const SpatialNav = {
             return false;
         }
 
-        const updateModal = el.closest('.update-modal-overlay');
-        if (updateModal && updateModal.style.display === 'none') {
-            return false;
-        }
-
         // FASTEST CHECK: offsetParent is null if display:none or parent is display:none.
         // For fixed elements (sidebar or modals), check container directly instead of walking 12 DOM levels
         if (el.offsetParent === null && el.parentElement !== null) {
-            const isFixed = window.getComputedStyle(el).position === 'fixed' || Boolean(el.closest('#sidebar-container, .modal, .modal-overlay, .update-modal-overlay, .details-back-btn, #details-back-btn'));
-            const fixedContainer = el.closest('#sidebar-container, .modal, .modal-overlay, .update-modal-overlay');
+            const isFixed = window.getComputedStyle(el).position === 'fixed' || Boolean(el.closest('#sidebar-container, .modal, .modal-overlay, .details-back-btn, #details-back-btn'));
+            const fixedContainer = el.closest('#sidebar-container, .modal, .modal-overlay');
             if (!isFixed && !fixedContainer) {
                 return false;
             }

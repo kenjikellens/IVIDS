@@ -139,8 +139,6 @@ function setMode(nextMode) {
     if (titleEl) {
         titleEl.dataset.i18n = mode === 'reset' ? 'login.resetTitle' : mode === 'register' ? 'login.registerTitle' : 'login.signInTitle';
         titleEl.textContent = t(titleEl.dataset.i18n, mode === 'reset' ? 'Reset password' : mode === 'register' ? 'Register' : 'Sign In');
-        const mobileTitle = document.getElementById('mobile-top-header-title');
-        if (mobileTitle) mobileTitle.textContent = titleEl.textContent;
     }
 
     const subtitleEl = document.getElementById('login-subtitle');

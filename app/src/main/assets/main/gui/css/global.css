@@ -1394,10 +1394,9 @@ input.active-typing, textarea.active-typing { background: rgba(var(--primary-rgb
     transform: scale(1);
 }
 
-/* [.mobile-top-header, .mobile-offline-strip, .account-header__settings-btn, .details-overview-toggle] - Kept hidden on desktop and Android TV layouts. */
-.mobile-top-header,
+/* Mobile connectivity strip and content controls hidden on desktop and TV. */
 .mobile-offline-strip,
-.account-header__settings-btn,
+.settings-header > .btn,
 .details-overview-toggle { display: none; }
 /* [.nav-item__icon-pill] - Transparent icon indicator wrapper on desktop and TV layouts. */
 .nav-item__icon-pill { display: contents; }
@@ -2083,15 +2082,25 @@ iframe, .native-video-player { background: var(--color-black); border: none; hei
 .login-pin-hint { color: var(--text-dim); font-size: var(--text-sm); font-weight: 600; }
 .login-footer { align-items: center; display: flex; flex-direction: column; gap: 8px; margin-top: 14px; width: 100%; }
 
-/* App update prompt modal and developer version selector. */
-.update-header { align-items: center; display: flex; flex-direction: column; gap: 8px; }
-.update-icon-container { align-items: center; align-self: center; background: rgba(var(--primary-rgb), 0.14); border-radius: var(--radius-lg); display: flex; height: 76px; justify-content: center; margin-bottom: 12px; width: 76px; }
-.update-icon-mask { -webkit-mask-image: url('../images/update.svg'); -webkit-mask-position: center; -webkit-mask-repeat: no-repeat; -webkit-mask-size: contain; background-color: var(--primary-color); height: 38px; mask-image: url('../images/update.svg'); mask-position: center; mask-repeat: no-repeat; mask-size: contain; width: 38px; }
-.version-badge-container { align-items: center; display: flex; flex-direction: row; gap: 14px; justify-content: center; margin-bottom: 8px; }
-.version-arrow { color: rgba(255, 255, 255, 0.4); font-size: var(--text-md); }
-.update-branch-section { align-items: center; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: var(--radius-md); display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; padding: 12px; }
-.update-branch-title { color: rgba(255, 255, 255, 0.4); font-size: var(--text-xs); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
-.update-release-name { color: #ffffff; font-size: var(--text-lg); font-weight: 700; }
+/* In-app update view hides the previous route while maintaining its mounted state. */
+.main-viewport.main-viewport--temporary-view > :not(.update-view) { display: none; }
+/* Temporarily suppresses a previously open dialog when the update screen takes focus. */
+body > .modal[inert] { display: none; }
+/* Shared update screen sized and aligned with existing Settings content. */
+.update-view { box-sizing: border-box; padding: 28px var(--app-content-padding-x) 40px; width: 100%; }
+/* In-content Back and page title remain aligned at the start of the screen. */
+.update-view > .page-header { justify-content: flex-start; }
+/* Groups update status, progress and current action below the version rows. */
+.update-state { border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 12px; padding-top: 18px; }
+/* Uses the existing application accent for download progress. */
+.update-state progress { accent-color: var(--primary-color); height: 12px; width: 100%; }
+/* Reuses the setting row for developer release selection inside the page. */
+.update-view .version-option-list .setting-item { background: transparent; border: 2px solid transparent; border-radius: var(--radius-md); color: var(--text-color); min-height: 48px; text-align: start; width: 100%; }
+/* Gives desktop and TV version selection the same visible D-pad focus as other controls. */
+.update-view .version-option-list .setting-item:is(:focus, :focus-visible, .focused) { border-color: #ffffff; outline: none; }
+/* Keeps hidden status sections and actions out of the active view. */
+.update-view [hidden] { display: none; }
+
 /* Update prompt experimental warning notice */
 .update-experimental-warning { align-items: flex-start; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.45); border-radius: var(--radius-md); box-sizing: border-box; display: flex; gap: 12px; margin: 8px 0; padding: 12px 14px; text-align: left; width: 100%; }
 /* Warning icon sizing inside experimental update notice banner. */
@@ -2099,31 +2108,9 @@ iframe, .native-video-player { background: var(--color-black); border: none; hei
 .update-experimental-warning .warning-content { display: flex; flex: 1; flex-direction: column; gap: 4px; }
 .update-experimental-warning .warning-title { color: #fbbf24; font-size: var(--text-base); font-weight: 700; }
 .update-experimental-warning .warning-text { color: rgba(255, 255, 255, 0.85); font-size: var(--text-sm); line-height: 1.45; margin: 0; }
-.update-footer-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 4px; width: 100%; }
-.update-progress-container { align-items: center; display: none; flex-direction: column; gap: 12px; margin-top: 8px; width: 100%; }
-.update-progress-bar-bg { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: var(--radius-xs); height: 8px; overflow: hidden; position: relative; width: 100%; }
-.update-progress-bar { background: var(--primary-color); border-radius: var(--radius-xs); bottom: 0; box-shadow: none; left: 0; position: absolute; top: 0; transition: width 0.2s ease; width: 0%; }
-.update-progress-text { color: var(--text-color, #ffffff); font-size: 14px; font-weight: 700; margin-top: 4px; }
 
 /* Version selector vertical list and option cards. */
 .version-option-list { display: flex; flex-direction: column; gap: 8px; overflow: visible; padding: 6px 14px 10px; width: 100%; }
-.version-option-list .chip--option { justify-content: flex-start; min-height: 60px; padding: 12px 18px; text-align: left; width: 100%; }
-.version-chip-content { align-items: flex-start; display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; width: 100%; }
-.version-date-label { color: rgba(255, 255, 255, 0.5); font-size: 13px; font-weight: 600; letter-spacing: 0.03em; }
-.version-chip-title { color: #ffffff; font-size: 14px; font-weight: 700; margin-top: 2px; text-align: left; }
-.version-chip-desc { color: rgba(255, 255, 255, 0.65); font-size: var(--text-sm); overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
-/* Centered loader wrapper inside the version selector modal body. */
-.version-list-loader { align-items: center; display: flex; inset: auto; justify-content: center; margin: 0 auto; min-height: 220px; position: relative; width: 100%; }
-.version-applied-icon { flex-shrink: 0; height: 28px; margin-left: auto; width: 28px; }
-
-/* Update more info button container */
-.update-more-info-container { box-sizing: border-box; margin: 10px 0 6px; width: 100%; }
-/* Update changelog dedicated modal scroll container */
-.update-changelog-scroll { box-sizing: border-box; max-height: 60vh; overflow-x: hidden; overflow-y: auto; padding: 8px 16px 20px; width: 100%; }
-.update-changelog-scroll::-webkit-scrollbar { width: 6px; }
-.update-changelog-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); border-radius: 4px; }
-.update-changelog-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.35); border-radius: 4px; }
-.update-changelog-scroll::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.6); }
 
 /* Markdown changelog formatting. */
 .markdown-body { color: var(--text-color); font-size: var(--text-base); line-height: 1.6; padding: 0 2%; text-align: left; word-break: break-word; }

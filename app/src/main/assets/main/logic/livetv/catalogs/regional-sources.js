@@ -15,6 +15,15 @@ export const REGIONAL_CATALOG = [
         country: 'global',
         priority: 2
     },
+    // Independent collection of public broadcaster feeds.
+    {
+        id: 'freecasthub_public',
+        name: 'FreeCastHub Public Broadcasters',
+        url: 'https://raw.githubusercontent.com/freecasthub/public-iptv/main/playlist.m3u',
+        category: 'Global',
+        country: 'global',
+        priority: 8
+    },
 
     // Netherlands
     {
@@ -388,6 +397,16 @@ export const REGIONAL_CATALOG = [
         category: 'News',
         country: 'global',
         priority: 25,
+        deferOnLowRam: true
+    },
+    // Complete public catalog: the existing regional providers retain priority.
+    {
+        id: 'iptvorg_global',
+        name: 'IPTV-org International',
+        url: 'https://iptv-org.github.io/iptv/index.m3u',
+        category: 'Global',
+        country: 'global',
+        priority: 30,
         deferOnLowRam: true
     }
 ];
