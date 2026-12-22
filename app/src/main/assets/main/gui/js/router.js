@@ -12,7 +12,7 @@ const _transitionCoordinator = new NavigationTransitionCoordinator();
 const _htmlCache = new Map();
 
 /** Keep the page templates in sync with the stylesheet revisions in index.html. */
-const PAGE_TEMPLATE_CACHE_VERSION = '20261219-email-address';
+const PAGE_TEMPLATE_CACHE_VERSION = '20261221-settings-back';
 
 /** Flag to track whether the initial boot page has loaded. Used to skip splash signals on subsequent loads. */
 let _initialLoadComplete = false;
@@ -42,7 +42,8 @@ function publicRouteParams(params) {
 /** Captures the current focusable content element and viewport position for Back navigation. */
 function captureRouteFocus() {
     const view = document.getElementById('main-view');
-    const focused = view?.querySelector('.focused');
+    const active = document.activeElement;
+    const focused = view?.contains(active) ? active : view?.querySelector('.focused');
     let selector = null;
     const escape = value => String(value).replace(/["\\\r\n]/g, character => '\\' + character.codePointAt(0).toString(16) + ' ');
     if (focused?.id) selector = `[id="${escape(focused.id)}"]`;
@@ -297,7 +298,9 @@ export const Router = {
 
         // Re-selecting the active rail item must not tear down the displayed carousel.
         if (this.currentPage === pageName && JSON.stringify(this.params) === JSON.stringify(params)) {
-            if (window.activeHeroSlider) {
+            if (isBackTransition) {
+                this.resetFocus(targetFocus, restoreScrollTop);
+            } else if (window.activeHeroSlider) {
                 document.getElementById('main-view')?.scrollTo(0, 0);
                 this.resetFocus(targetFocus);
             }
@@ -479,7 +482,7 @@ export const Router = {
                 _activePageModule = module;
                 if (module && module.init) {
                     const initParams = isBrowsePage ? { ...params, route: pageName } : params;
-                    await module.init(initParams);
+                    await module.init(initParams, { restoreFocus: Boolean(targetFocus) });
                 } else {
                     console.warn(`No init function found for ${pageName}`);
                 }
@@ -712,6 +715,9 @@ export const Router = {
      * @returns {{ page: string, params: Object }} Target fallback route and parameters.
      */
     getFallbackRoute(currentPage, params = {}) {
+        if (currentPage === 'settings' && window.matchMedia?.('(max-aspect-ratio: 1/1), (max-height: 500px) and (pointer: coarse), (max-width: 950px) and (max-height: 500px)').matches) {
+            return { page: 'playlists', params: {} };
+        }
         if (currentPage === 'login' && params.mode === 'reset') {
             return { page: 'login', params: { mode: 'signin', ...(params.returnTo === 'playlists' ? { returnTo: 'playlists' } : {}) } };
         }

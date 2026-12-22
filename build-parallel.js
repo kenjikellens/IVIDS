@@ -25,10 +25,17 @@ function runProcess(cmd, args, name) {
     });
 }
 
-Promise.all([
+Promise.allSettled([
     runProcess(winCmd, winArgs, 'Windows (Electron) Build'),
     runProcess(gradleCmd, [gradleTask], 'Android (APK) Build')
-]).then(() => {
+]).then(results => {
+    // Let both builders finish before returning control to a possible retry.
+    const failures = results.filter(result => result.status === 'rejected');
+    if (failures.length) {
+        for (const failure of failures) console.error('[ERROR]', failure.reason.message);
+        process.exitCode = 1;
+        return;
+    }
     console.log('[OK] Simultaneous builds completed successfully.');
     process.exit(0);
 }).catch((err) => {

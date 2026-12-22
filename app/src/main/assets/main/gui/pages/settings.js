@@ -77,7 +77,7 @@ export async function init() {
     settingsManagerInstance = new SettingsManager();
     window.settingsInstance = settingsManagerInstance;
     const backBtn = document.getElementById('settings-back-btn');
-    if (backBtn) backBtn.onclick = () => Router.goBack('playlists');
+    if (backBtn) backBtn.onclick = () => Router.goBack();
 }
 
 /**

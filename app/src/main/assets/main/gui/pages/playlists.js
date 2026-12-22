@@ -40,8 +40,9 @@ function formatPlaylistTotal(count) {
  * Initializes the playlists overview page controller.
  * Supports subpage deep-linking (?page=playlists&sub=details&id=...) and renders the playlist grid.
  * @param {object} [params] - Optional route/subpage parameters.
+ * @param {object} [options] - Allows the router to restore focus on Back.
  */
-export const init = async (params = {}) => {
+export const init = async (params = {}, { restoreFocus = false } = {}) => {
     console.log('Initializing Playlists Page', params);
 
     if (params && params.sub === 'details' && params.id) {
@@ -65,7 +66,7 @@ export const init = async (params = {}) => {
     }
 
     initializeAccountControls('playlists');
-    render();
+    render(null, restoreFocus);
     attachListeners();
 };
 
@@ -73,8 +74,9 @@ export const init = async (params = {}) => {
  * Fetches all playlists and renders them into the responsive visual card grid.
  * Updates the header playlist counter and focuses either a newly created card or the default target.
  * @param {string|null} [focusPlaylistId=null] - Optional playlist ID to focus after rendering.
+ * @param {boolean} [keepRouterFocus=false] - Skip default focus during route restoration.
  */
-function render(focusPlaylistId = null) {
+function render(focusPlaylistId = null, keepRouterFocus = false) {
     const grid = document.getElementById('playlists-grid');
     if (!grid) return;
 
@@ -99,6 +101,7 @@ function render(focusPlaylistId = null) {
         if (emptyCreateBtn) {
             emptyCreateBtn.onclick = () => document.getElementById('create-playlist-btn')?.click();
         }
+        if (keepRouterFocus) return;
         setTimeout(() => {
             SpatialNav.focusFirst();
         }, 100);
@@ -112,6 +115,7 @@ function render(focusPlaylistId = null) {
     });
     grid.appendChild(fragment);
 
+    if (keepRouterFocus) return;
     // Re-initialize spatial nav to pick up new elements or highlight a newly created playlist
     setTimeout(() => {
         if (focusPlaylistId) {

@@ -224,11 +224,44 @@ if (process.versions.electron) {
                     })`);
                     assert.deepEqual(state, { header: false, settings: route === 'playlists', padding: 0 }, route);
                 }
-                await evaluate("document.querySelector('#account-settings-btn').click()");
+                if (process.argv.includes('--settings-screenshots')) {
+                    // Warm the hidden fixture renderer before capturing the Settings route.
+                    await command('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false });
+                }
+                const beforeSettings = await evaluate('({length: history.length, stack: Router.history.length})');
+                await evaluate("document.querySelector('#account-settings-btn').focus(); document.querySelector('#account-settings-btn').click()");
                 await eventually(() => evaluate("Router.currentPage==='settings' && !Router.isLoading"));
-                assert.equal(await evaluate("!!document.querySelector('#settings-back-btn').getClientRects().length"), true);
+                await eventually(() => evaluate("document.querySelector('#main-view').getAnimations().every(animation => animation.playState !== 'running')"));
+                const back = await evaluate(`(() => {
+                    const el = document.getElementById('settings-back-btn');
+                    const r = el.getBoundingClientRect();
+                    const heading = document.querySelector('.settings-header .page-title').getBoundingClientRect();
+                    return { left: r.left, right: r.right, top: r.top, width: r.width, titleLeft: heading.left };
+                })()`);
+                assert.ok(back.left >= 0 && back.left <= 16 && back.right <= back.titleLeft && back.top < 56 && back.width >= 44, JSON.stringify(back));
+                if (process.argv.includes('--settings-screenshots')) {
+                    const image = await command('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false });
+                    const destination = path.join(os.tmpdir(), 'IVIDS-settings-mobile-back-left.png');
+                    fs.writeFileSync(destination, Buffer.from(image.data, 'base64'));
+                    console.log(destination);
+                }
+                // Compare with the existing mobile Settings subpage, which uses the same Back component.
+                await evaluate("document.querySelector('[data-settings-modal=language-modal]').click()");
+                await eventually(() => evaluate("document.querySelector('#language-modal .app-back-btn').getClientRects().length > 0"));
+                const comparator = await evaluate(`(() => {
+                    const el = document.querySelector('#language-modal .app-back-btn');
+                    const r = el.getBoundingClientRect();
+                    return { left: r.left, right: r.right, width: r.width };
+                })()`);
+                assert.ok(Math.abs(comparator.left - back.left) <= 1 && Math.abs(comparator.width - back.width) <= 1,
+                    JSON.stringify({ settings: back, language: comparator }));
+                console.log('Back button geometry:', JSON.stringify({ settings: back, language: comparator }));
+                await evaluate("document.querySelector('#language-modal .app-back-btn').click()");
+                await eventually(() => evaluate("!SpatialNav.isVisible(document.querySelector('#language-modal .app-back-btn'))"));
                 await evaluate("document.querySelector('#settings-back-btn').click()");
                 await eventually(() => evaluate("Router.currentPage==='playlists' && !Router.isLoading"));
+                await eventually(() => evaluate("document.activeElement?.id==='account-settings-btn'"));
+                assert.deepEqual(await evaluate('({length: history.length, stack: Router.history.length})'), { length: beforeSettings.length + 1, stack: beforeSettings.stack });
                 await evaluate("document.querySelector('#account-sign-in-btn').click()");
                 await eventually(() => evaluate("Router.currentPage==='login' && !Router.isLoading"));
                 assert.equal(await evaluate("!!document.querySelector('#login-circle-back').getClientRects().length"), true);
@@ -244,7 +277,17 @@ if (process.versions.electron) {
                 await evaluate("Router.loadPage('settings')");
                 await eventually(() => evaluate("Router.currentPage==='settings' && !Router.isLoading"));
                 assert.equal(await evaluate("!!document.querySelector('#settings-back-btn').getClientRects().length"), false);
-                console.log('Mobile: no top bar on root tabs; Settings only in You; Settings, Login and Playlist Details Back return to You; desktop controls hidden.');
+                await command('Emulation.setDeviceMetricsOverride', { width:390, height:844, deviceScaleFactor:1, mobile:false });
+                await evaluate("Router.history = []; Router.saveHistory(); history.replaceState(null, '', '?page=settings')");
+                const oldPage = await evaluate('performance.timeOrigin');
+                await command('Page.reload', {ignoreCache:true});
+                await eventually(() => evaluate(`performance.timeOrigin !== ${oldPage}`));
+                await eventually(() => evaluate("Router.currentPage==='settings' && !Router.isLoading && !Router.history.length"));
+                const directLength = await evaluate('history.length');
+                await evaluate("document.querySelector('#settings-back-btn').click()");
+                await eventually(() => evaluate("Router.currentPage==='playlists' && !Router.isLoading"));
+                assert.equal(await evaluate('history.length'), directLength);
+                console.log('Mobile Settings back is top-left, returns to You with focus restored, and direct entry stays inside the app. Existing desktop and You Settings entry points are unchanged.');
                 return;
             }
 

@@ -74,9 +74,7 @@ for %%f in (dist\ivids*.exe) do set "WIN_SRC=%%f"
 
 if not defined WIN_SRC exit /b 1
 
-if exist "IVIDS.exe" del /f /q "IVIDS.exe"
-
-move /y "!WIN_SRC!" "IVIDS.exe" >nul
+move /y "!WIN_SRC!" "IVIDS.exe" >nul || exit /b 1
 
 echo [OK] EXE moved
 
@@ -92,9 +90,7 @@ if "%BUILD_TYPE%"=="release" (
 
 if not exist "!APK_SRC!" exit /b 1
 
-if exist "IVIDS.apk" del /f /q "IVIDS.apk"
-
-move /y "!APK_SRC!" "IVIDS.apk" >nul
+move /y "!APK_SRC!" "IVIDS.apk" >nul || exit /b 1
 
 echo [OK] APK moved
 
