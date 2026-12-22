@@ -312,19 +312,27 @@
 /* Search page container padding keeping the search bar clear of the top status bar. */
 .app-shell .search-main { box-sizing: border-box; height: 100%; padding: calc(12px + env(safe-area-inset-top, 0px)) 4% 0; }
 /* Full-width search header wrapper with tight bottom spacing on mobile. */
-.app-shell .search-container-wrapper { margin: 0 0 10px; max-width: 100%; width: 100%; }
-/* Vertically stacked mobile search toolbar with full-width input and action row. */
-.app-shell .search-toolbar { flex-direction: column; gap: 10px; width: 100%; }
-/* Equal two-column filter and sort action grid below search bar on mobile. */
-.app-shell .search-actions { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+.app-shell .search-container-wrapper { flex: none; margin: 0 0 10px; max-width: 100%; width: 100%; padding: 0; }
+/* Keep the input and both touch actions on one line. */
+.app-shell .search-toolbar, .app-shell .search-actions { gap: 8px; }
+.app-shell .search-toolbar .search-icon { display: none; }
+.app-shell .search-toolbar .form-input { background: transparent; min-width: 0; text-overflow: ellipsis; font-weight: 500; }
+.app-shell .search-toolbar .form-input::placeholder { font-size: 14px; font-weight: 400; }
+.app-shell #active-filter-badge { position: absolute; top: 0; right: 0; padding: 1px 4px; font-size: 11px; }
 /* Single-line horizontally scrolling recent search chips strip on mobile. */
-.app-shell .recent-searches-row { align-items: center; flex-direction: row; flex-wrap: nowrap; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; width: 100%; }
+.app-shell .recent-searches-row { order: 1; align-items: center; justify-content: flex-start; gap: 8px; margin: 10px 0 0; width: 100%; }
+.app-shell .recent-label { display: none; }
+.app-shell .recent-list { flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+.app-shell .recent-item-group { flex: none; padding: 0; gap: 0; border: 0; border-radius: var(--radius-pill); }
+.app-shell .recent-item, .app-shell .recent-delete-btn { background: transparent; border: 0; color: inherit; margin: 0; min-height: 44px; min-width: 44px; }
+.app-shell .recent-item { max-width: 50vw; white-space: nowrap; text-overflow: ellipsis; padding: 0 0 0 14px; font: inherit; }
+.app-shell .recent-delete-btn { font-size: 20px; }
+.app-shell #clear-recents-btn { padding: 0; width: 44px; flex: 0 0 44px; background: transparent; }
+.app-shell .search-results-grid :is(.empty-state,.loading-center) { background: transparent; }
 /* Unmasked scrollable search results area with bottom navigation clearance. */
-.app-shell .results-container { -webkit-mask-image: none; mask-image: none; padding: 4px 0 80px; }
+.app-shell .results-container { -webkit-mask-image: none; mask-image: none; padding: 4px 0 calc(80px + env(safe-area-inset-bottom, 0px)); }
 /* Share rail sizing so phones show three columns and tablets fit more results. */
 .app-shell .media-grid--posters, .app-shell .search-results-grid { gap: 10px; }
-/* Keep results aligned with the search input without a second horizontal gutter. */
-.app-shell .results-container { padding: 4px 4px 16px; }
 /* Shrinkable full-cell grid poster cards preventing three-column overflow. */
 .app-shell .media-grid--posters > .card--poster, .app-shell .search-results-grid > .card--poster,
 .app-shell .media-grid--posters > .poster-wrapper, .app-shell .search-results-grid > .poster-wrapper { min-width: 0; width: 100%; }
@@ -368,7 +376,7 @@
 /* Centered mobile details content column within comfortable reading width. */
 .app-shell .details-layout { gap: 14px; margin: 0 auto; max-width: 600px; padding: 0 16px; position: relative; z-index: 1; }
 /* Restores the existing in-page Back control without using desktop rail offsets. */
-.app-shell .details-back-btn { inset-inline-start: auto; margin: 0 16px 8px; position: relative; top: auto; }
+.app-shell .details-back-btn { inset-inline-start: calc(8px + env(safe-area-inset-left, 0px)); top: calc(8px + env(safe-area-inset-top, 0px)); position: absolute; z-index: 2; }
 
 /* LivingAlbumHero atmospheric backdrop scrim blending softly into ObsidianStage background. */
 .app-shell .details-backdrop {
@@ -388,7 +396,10 @@
 .app-shell .details-backdrop-overlay { background: linear-gradient(180deg, rgba(9, 9, 9, 0.2) 0%, #090909 100%); display: block; inset: 0; position: absolute; }
 
 /* LivingAlbumHero header stack centering 16px rounded poster, title, metadata, and CTA row. */
-.app-shell .details-top { align-items: center; display: flex; flex-direction: column; gap: 10px; margin-bottom: 6px; padding-top: 16px; text-align: center; }
+.app-shell .details-top { align-items: center; display: flex; flex-direction: column; gap: 10px; margin-bottom: 0; padding-top: 8px; text-align: center; }
+.app-shell .details-poster-container.is-empty { display: none; }
+.app-shell .details-top:has(.details-poster-container.is-empty) { padding-top: 44px; }
+.app-shell .details-info .title-hero { margin-bottom: 6px; overflow-wrap: anywhere; }
 /* Centered poster wrapper ordered above details metadata on mobile. */
 .app-shell .details-poster-container { display: flex; justify-content: center; margin-bottom: 4px; order: 1; width: 100%; }
 /* LivingAlbumHero centered 16px rounded artwork thumbnail with ambient depth shadow. */
@@ -401,18 +412,37 @@
 .app-shell .details-overview.is-expanded { -webkit-line-clamp: unset; display: block; line-clamp: unset; overflow: visible; }
 /* Compact text button toggling mobile details overview clamp state cleanly. */
 .app-shell .details-overview-toggle { background: transparent; border: 0; color: var(--color-white); cursor: pointer; display: inline-flex; font-size: var(--text-xs); font-weight: 700; margin-bottom: 6px; padding: 4px 8px; }
-/* Wrapped pill alignment for metadata and genre badges on mobile details. */
-.app-shell .details-meta, .app-shell .details-genres { align-items: center; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 4px; }
-/* Borderless soft tonal pills for metadata and genre tags matching IVIDS Music chips. */
-.app-shell .details-meta span, .app-shell .details-genres > * { background: var(--mobile-surface-chip); border: 0; border-radius: var(--radius-pill); color: var(--mobile-text-soft); font-size: 11px; font-weight: 600; padding: 4px 10px; }
+/* Year and certification are text. Only genres are interactive. */
+.app-shell .details-meta { gap: 0; margin: 0 0 6px; color: var(--mobile-text-soft); font-size: 13px; }
+.app-shell .details-meta span { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; }
+.app-shell .details-meta .rating-R { color: #ff9986; }
+.app-shell .details-meta > :not(:empty) + :not(:empty)::before { content: "·"; margin-inline: 8px; }
+.app-shell .details-meta:not(:has(> :not(:empty))), .app-shell .details-genres:empty { display: none; }
+.app-shell .details-genres { order: 1; justify-content: center; gap: 0 12px; margin: 0; max-width: 100%; }
+.app-shell .details-genres .chip--genre { background: transparent; border: 0; color: var(--mobile-text-soft); font-size: 13px; padding: 0 4px; min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+.app-shell .details-actions { order: 2; justify-content: center; gap: 10px 16px; margin: 6px 0; width: 100%; }
+.app-shell #details-play { flex: 0 0 100%; min-width: 0; min-height: 48px; overflow-wrap: anywhere; }
+.app-shell .details-overview, .app-shell .details-overview-toggle { order: 3; }
+.app-shell .details-overview-toggle { min-height: 44px; }
 
-/* Full-width wrapping action button bar on mobile details screen. */
-.app-shell .details-actions { align-items: stretch; display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; width: 100%; }
-/* Equal-grow wrapping buttons inside mobile details action bar. */
-.app-shell .details-actions .btn { flex: 1 1 auto; min-width: max-content; width: auto; }
+/* Preserve localized accessible names when showing only an icon. */
+.app-shell :is(.details-actions .btn--secondary, .search-actions .btn, #playlist-options-btn) {
+    flex: 0 0 44px; width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%;
+}
+.app-shell :is(.details-actions .btn--secondary, .search-actions .btn, #playlist-options-btn) .btn__icon {
+    flex: none; height: 22px; width: 22px;
+}
+.app-shell .details-actions .btn--secondary .btn__label,
+.app-shell #clear-recents-btn > span,
+.app-shell .search-actions .btn > [data-i18n],
+.app-shell #playlist-options-btn > span {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+}
 
 /* Native underline tab strip separating Details sections on mobile. */
 .app-shell .tab-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
     align-items: center;
     border-bottom: 1px solid var(--mobile-border);
     box-sizing: border-box;
@@ -679,14 +709,13 @@
 .app-shell .playlist-card__count { font-size: var(--text-xs); font-weight: 500; }
 /* Top clearance below fixed mobile back button on Playlist Details page. */
 .app-shell .playlist-details-page.details-page { padding-top: calc(56px + env(safe-area-inset-top, 0px)); }
-/* Stacked header layout for mobile Playlist Details title and full-width actions. */
-.app-shell .playlist-details-header { align-items: stretch; border-bottom: none; display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; padding-bottom: 8px; width: 100%; }
+/* Keep Options beside the title and reserve the next row for Play All. */
+.app-shell .playlist-details-header { align-items: center; border-bottom: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; }
 /* Horizontal icon and metadata alignment inside Playlist Details header. */
 .app-shell .playlist-details-header__left { align-items: center; display: flex; gap: 12px; min-width: 0; }
-/* Two-column equal-width button bar inside mobile Playlist Details header. */
-.app-shell .playlist-header-actions { display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
-/* Expands remaining playlist header action button to full width when Play All is hidden. */
-.app-shell .playlist-header-actions:has(.btn--primary.hidden) { grid-template-columns: 1fr; }
+.app-shell .playlist-header-actions { display: contents; }
+.app-shell #playlist-options-btn { grid-area: 1 / 2; }
+.app-shell #play-all-btn { grid-column: 1 / -1; width: 100%; }
 /* Flush transparent poster grid wrapper inside mobile Playlist Details page. */
 .app-shell .playlist-items-section { background: transparent; border: none; padding: 0; width: 100%; }
 /* Removes card borders around posters inside Playlist Details grid on mobile. */
@@ -1260,10 +1289,6 @@ html.is-keyboard-navigation .modal .app-back-btn:is(:focus-visible, .focused),
     .app-shell .hero { --feature-height: clamp(154px, 44vh, 210px); --hero-inset: 16px; }
     /* Tighten the gap below the landscape headline. */
     .app-shell .title-hero--compact { font-size: 21px; margin-bottom: 8px; }
-    /* Keep search controls in one row on wide, short screens. */
-    .app-shell .search-toolbar { flex-direction: row; }
-    /* Let the input use the remaining search toolbar space. */
-    .app-shell .search-actions { width: auto; }
     /* Fit the main action between the fixed bars on short, highly zoomed phones. */
     @container (max-height: 260px) {
         /* Retain the title and controls with only the space needed for touch. */
@@ -1682,8 +1707,16 @@ html:not(.is-keyboard-navigation) .app-shell #playlist-options-panel :is(.tv-opt
 .modal.modal--playlist-dialog .playlist-create-cancel { display: inline-flex; }
 html:not(.is-keyboard-navigation) .modal.modal--playlist-dialog .btn:focus-visible { outline: none; }
 
-/* Pins the You page Settings icon trigger to the top-right corner of the profile header. */
-.app-shell .you-account-section > .you-settings-btn { position: absolute; right: 0; top: 0; z-index: var(--z-raised); }
+/* Override the ripple button's relative positioning within the mobile You header. */
+.you-account-section > #account-settings-btn {
+    position: absolute;
+    top: -8px;
+    right: calc(8px + env(safe-area-inset-right, 0px) - var(--app-content-padding-x));
+    z-index: var(--z-raised);
+}
+.app-shell .you-container .profile-avatar.hidden + .profile-details .profile-name-text {
+    max-width: calc(100% - 88px);
+}
 
 /* Compact mobile Account view. */
 .app-shell .account-container { box-sizing: border-box; margin: 0 auto; max-width: 680px; padding: env(safe-area-inset-top, 0px) 0 calc(84px + env(safe-area-inset-bottom, 0px)); width: 100%; }

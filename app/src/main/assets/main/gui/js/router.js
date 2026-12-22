@@ -12,7 +12,7 @@ const _transitionCoordinator = new NavigationTransitionCoordinator();
 const _htmlCache = new Map();
 
 /** Keep the page templates in sync with the stylesheet revisions in index.html. */
-const PAGE_TEMPLATE_CACHE_VERSION = '20261221-settings-back';
+const PAGE_TEMPLATE_CACHE_VERSION = '20261222-mobile-search';
 
 /** Flag to track whether the initial boot page has loaded. Used to skip splash signals on subsequent loads. */
 let _initialLoadComplete = false;

@@ -28,6 +28,16 @@ let hasMoreResults = true;
 let currentQuery = '';
 let isSearchMode = false;
 let cachedCountryItems = null;
+let searchGeneration = 0;
+let debouncedSearch;
+let removeSearchHandlers;
+
+export function destroy() {
+    searchGeneration++;
+    debouncedSearch?.cancel();
+    removeSearchHandlers?.();
+    removeSearchHandlers = null;
+}
 
 /**
  * Initializes the search page inputs, buttons, filter modal handlers, infinite scrolling,
@@ -68,7 +78,18 @@ export async function init(params) {
         updateFilterBadge(currentFilters);
 
         if (input) {
-            const debouncedSearch = debounce((val) => performSearch(val, true), 350);
+            const mobile = matchMedia(document.querySelector('link[href*="global-mobile.css"]').media);
+            const syncInput = () => {
+                input.dataset.i18n = mobile.matches ? 'search.title' : 'search.placeholder';
+                input.placeholder = window.i18n.t(input.dataset.i18n);
+                if (matchMedia('(pointer: coarse)').matches) input.readOnly = !mobile.matches;
+            };
+            syncInput();
+            mobile.addEventListener('change', syncInput);
+            removeSearchHandlers = () => mobile.removeEventListener('change', syncInput);
+            input.enterKeyHint = 'search';
+            renderRecentSearches();
+            debouncedSearch = debounce((val) => performSearch(val, true), 350);
             input.oninput = () => {
                 syncClearBtn();
                 debouncedSearch(input.value);
@@ -115,7 +136,7 @@ export async function init(params) {
         if (initialGrid) initialGrid.innerHTML = `<div class="loading-center">${getLoaderHtml()}</div>`;
         await renderAllFilters(currentFilters);
 
-        // Search only when Enter is pressed or searchBtn is clicked
+        // Submit immediately when the keyboard's search key is pressed.
         input.onkeydown = (e) => {
             if (e.key === 'Enter' || e.keyCode === 13) {
                 e.preventDefault();
@@ -163,7 +184,7 @@ export async function init(params) {
                     closeFilterModalFn = null;
                 }
                 SpatialNav.setFocus(filterBtn);
-                performSearch(currentQuery, true);
+                performSearch(input.value, true);
             };
 
             const cancelFilters = () => {
@@ -368,7 +389,7 @@ export async function init(params) {
         }
 
         initInfiniteScroll();
-        performSearch('', true);
+        performSearch(input.value, true);
 
     } catch (error) {
         console.error('Error in search.init:', error);
@@ -553,6 +574,10 @@ function resetFilters(filtersObj) {
 
 async function performSearch(query, reset = false) {
     if (reset) {
+        debouncedSearch?.cancel();
+        searchGeneration++;
+        document.getElementById('search-pagination-loader')?.remove();
+        document.getElementById('search-results-container')?.scrollTo(0, 0);
         currentPage = 1;
         hasMoreResults = true;
         currentQuery = query;
@@ -575,9 +600,11 @@ async function performSearch(query, reset = false) {
  * @returns {Promise<void>}
  */
 async function fetchResults(reset) {
+    const generation = searchGeneration;
+    const grid = document.getElementById('search-results');
+    if (!grid) return;
     isLoading = true;
     try {
-        const grid = document.getElementById('search-results');
         let results = [];
 
         const fetchPage = async (pageToFetch) => {
@@ -636,6 +663,7 @@ async function fetchResults(reset) {
                 fetchPage(1),
                 fetchPage(2)
             ]);
+            if (generation !== searchGeneration) return;
             results = page1Res.concat(page2Res);
             currentPage = 2; // Next infinite scroll fetch will be page 3
         } else {
@@ -648,12 +676,13 @@ async function fetchResults(reset) {
                 grid.parentElement.appendChild(pageLoader);
             }
             results = await fetchPage(currentPage);
+            if (generation !== searchGeneration) return;
         }
 
         if (reset) grid.innerHTML = '';
 
-        if (results.length === 0) {
-            if (currentPage === 1) {
+        if (!results.some(item => item.poster_path)) {
+            if (reset) {
                 grid.innerHTML = `<div class="empty-state" data-i18n="search.noResults">${window.i18n.t('search.noResults')}</div>`;
             }
             hasMoreResults = false;
@@ -661,11 +690,23 @@ async function fetchResults(reset) {
             renderResultItems(results, grid);
         }
     } catch (error) {
+        if (generation !== searchGeneration) return;
         console.error('Error fetching results:', error);
+        if (reset) {
+            grid.innerHTML = '<div class="empty-state" role="status"><span></span><button type="button" class="btn btn--secondary focusable"></button></div>';
+            grid.querySelector('span').textContent = window.i18n.t('error.contentLoadFailed');
+            const retry = grid.querySelector('button');
+            retry.textContent = window.i18n.t('error.retry');
+            retry.onclick = () => performSearch(document.getElementById('search-input').value, true);
+            hasMoreResults = false;
+        } else {
+            currentPage--;
+        }
     } finally {
-        const pageLoader = document.getElementById('search-pagination-loader');
-        if (pageLoader) pageLoader.remove();
-        isLoading = false;
+        if (generation === searchGeneration) {
+            document.getElementById('search-pagination-loader')?.remove();
+            isLoading = false;
+        }
     }
 }
 
@@ -730,6 +771,7 @@ function initInfiniteScroll() {
         if (ticking) return;
         ticking = true;
         window.requestAnimationFrame(() => {
+            if (!container.isConnected) return;
             loadVisibleSearchImages(document.getElementById('search-results'), container);
             if (!isLoading && hasMoreResults && container.scrollTop + container.clientHeight >= container.scrollHeight - 300) {
                 currentPage++;

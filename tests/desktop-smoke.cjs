@@ -161,19 +161,21 @@ if (process.versions.electron) {
                 await eventually(() => evaluate("!!document.querySelector('#update-view')"));
                 assert.equal(await evaluate("document.querySelector('#update-view').parentElement.id"), 'main-view');
                 assert.equal(await evaluate("[...document.querySelectorAll('.modal.is-open')].every(m=>!m.getClientRects().length)"), true);
-                assert.equal(await evaluate("document.querySelector('#update-progress').getClientRects().length>0"), true);
+                assert.equal(await evaluate("document.querySelector('#update-state-loader').getClientRects().length>0"), true);
+                assert.equal(await evaluate("document.querySelector('#update-progress').hidden"), true);
                 assert.equal(await evaluate("document.querySelector('#update-status-heading').getClientRects().length>0"), true);
                 await evaluate("window.onUpdateFound('v9.0.0', {tag_name:'v9.0.0', body:'## Changes\\n- Offline fixture'}, 'https://github.com/kenjikellens/IVIDS/releases/download/v9.0.0/IVIDS.apk')");
                 assert.match(await evaluate("document.querySelector('#update-release-notes').textContent"), /Offline fixture/);
                 assert.equal(await evaluate("document.querySelector('#update-notes').getClientRects().length>0"), true);
                 if (process.argv.includes('--updater-screenshot')) {
-                    const shot = await command('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false });
+                    const shot = await command('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false, optimizeForSpeed: true });
                     const destination = path.join(os.tmpdir(), 'IVIDS-updater-preview.png');
                     fs.writeFileSync(destination, Buffer.from(shot.data, 'base64'));
                     console.log('Updater screenshot: ' + destination);
                 }
                 await evaluate("document.querySelector('#update-action-btn').click(); window.onUpdateProgress(47)");
                 assert.equal(await evaluate("document.querySelector('#update-progress').value"), 47);
+                assert.equal(await evaluate("document.querySelector('#update-progress').getClientRects().length>0"), true);
                 assert.match(await evaluate("document.querySelector('#update-status-heading').innerText"), /47%/);
                 assert.equal(await evaluate("window.fixtureUpdate.downloads[0].version"), 'v9.0.0');
                 await evaluate("document.querySelector('#update-back-btn').click()");
@@ -212,6 +214,12 @@ if (process.versions.electron) {
             }
 
             if (process.argv.includes('--mobile-shell-only')) {
+                const captureMobile = async name => {
+                    if (!process.argv.includes('--capture=' + name)) return;
+                    await new Promise(resolve => setTimeout(resolve, 450));
+                    const shot = await command('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false });
+                    fs.writeFileSync(path.join(os.tmpdir(), 'ivids-mobile-' + name + '.png'), Buffer.from(shot.data, 'base64'));
+                };
                 await command('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: false });
                 await eventually(() => evaluate("matchMedia('(max-aspect-ratio: 1/1)').matches"));
                 for (const route of ['home', 'movies', 'series', 'search', 'playlists']) {
@@ -223,14 +231,61 @@ if (process.versions.electron) {
                         padding: parseFloat(getComputedStyle(document.querySelector('#main-view')).paddingTop)
                     })`);
                     assert.deepEqual(state, { header: false, settings: route === 'playlists', padding: 0 }, route);
+                    await captureMobile(route);
+                    if (route === 'search') {
+                        await evaluate(`import('../logic/api.js').then(({Api}) => {
+                            window.searchCalls = [];
+                            Api.searchContent = async q => { searchCalls.push(q); return []; };
+                            Api.discoverContent = async () => [];
+                            const input = document.querySelector('#search-input');
+                            input.value = 'A long search that should not stretch the controls';
+                            input.dispatchEvent(new Event('input'));
+                            document.querySelector('#search-btn').click();
+                        })`);
+                        await eventually(() => evaluate("!!document.querySelector('#search-results .empty-state')"));
+                        await captureMobile('recent');
+                        await evaluate(`const field = document.querySelector('#search-input');
+                            field.value = 'discard'; field.dispatchEvent(new Event('input'));
+                            document.querySelector('#search-clear-btn').click();`);
+                        await new Promise(resolve => setTimeout(resolve, 420));
+                        assert.equal(await evaluate("searchCalls.length"), 2);
+                        assert.equal(await evaluate("document.querySelector('#search-input').value"), '');
+                        await evaluate("document.querySelector('#filter-btn').click()");
+                        await eventually(() => evaluate("!!document.querySelector('#cancel-filters-btn').getClientRects().length"));
+                        for (const width of [320,390]) {
+                            await command('Emulation.setDeviceMetricsOverride', { width, height: 720, deviceScaleFactor: 1, mobile: false });
+                            await eventually(() => evaluate(`['clear','cancel','close'].every(name => {
+                                const btn = document.getElementById(name + '-filters-btn');
+                                const r = btn.getBoundingClientRect();
+                                return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.height >= 44 &&
+                                    btn.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+                            })`), 3000);
+                        }
+                        await command('Emulation.setDeviceMetricsOverride', {width:390,height:844,deviceScaleFactor:1,mobile:false});
+                        await captureMobile('filters');
+                        await evaluate("document.querySelector('#cancel-filters-btn').click()");
+                        await eventually(() => evaluate("getComputedStyle(document.querySelector('#filter-modal')).visibility === 'hidden'"), 3000);
+                        console.log('Search: empty state, clear during debounce and mobile filter controls passed.');
+                    }
                 }
                 if (process.argv.includes('--settings-screenshots')) {
                     // Warm the hidden fixture renderer before capturing the Settings route.
                     await command('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false });
                 }
+                await eventually(() => evaluate("!document.querySelector('#splash-screen')?.getClientRects().length && document.querySelector('#main-view').getAnimations().every(a => a.playState !== 'running')"), 5000);
+                const gear = await evaluate(`(() => {
+                    const button = document.querySelector('#account-settings-btn');
+                    const { right, top, width, height } = button.getBoundingClientRect();
+                    return { rightGap: innerWidth - right, top, width, height,
+                        clickable: button.contains(document.elementFromPoint(right - width / 2, top + height / 2)) };
+                })()`);
+                console.log('Mobile You settings:', gear);
+                assert.ok(gear.rightGap >= 0 && gear.rightGap <= 16 && gear.top >= 0 && gear.top <= 16);
+                assert.ok(gear.clickable && gear.width >= 44 && gear.height >= 44);
                 const beforeSettings = await evaluate('({length: history.length, stack: Router.history.length})');
                 await evaluate("document.querySelector('#account-settings-btn').focus(); document.querySelector('#account-settings-btn').click()");
                 await eventually(() => evaluate("Router.currentPage==='settings' && !Router.isLoading"));
+                await captureMobile('settings');
                 await eventually(() => evaluate("document.querySelector('#main-view').getAnimations().every(animation => animation.playState !== 'running')"));
                 const back = await evaluate(`(() => {
                     const el = document.getElementById('settings-back-btn');
@@ -264,11 +319,13 @@ if (process.versions.electron) {
                 assert.deepEqual(await evaluate('({length: history.length, stack: Router.history.length})'), { length: beforeSettings.length + 1, stack: beforeSettings.stack });
                 await evaluate("document.querySelector('#account-sign-in-btn').click()");
                 await eventually(() => evaluate("Router.currentPage==='login' && !Router.isLoading"));
+                await captureMobile('login');
                 assert.equal(await evaluate("!!document.querySelector('#login-circle-back').getClientRects().length"), true);
                 await evaluate("document.querySelector('#login-circle-back').click()");
                 await eventually(() => evaluate("Router.currentPage==='playlists' && !Router.isLoading"));
                 await evaluate("Router.loadPage('playlist-details', {id:'history'})");
                 await eventually(() => evaluate("Router.currentPage==='playlist-details' && !Router.isLoading"));
+                await captureMobile('history');
                 assert.equal(await evaluate("!!document.querySelector('#back-btn').getClientRects().length"), true);
                 await evaluate("document.querySelector('#back-btn').click()");
                 await eventually(() => evaluate("Router.currentPage==='playlists' && !Router.isLoading"));
@@ -287,6 +344,36 @@ if (process.versions.electron) {
                 await evaluate("document.querySelector('#settings-back-btn').click()");
                 await eventually(() => evaluate("Router.currentPage==='playlists' && !Router.isLoading"));
                 assert.equal(await evaluate('history.length'), directLength);
+                await evaluate(`import('../logic/api.js').then(({Api}) => {
+                    Api.getDetails = async id => ({
+                        id, title:'The Final Crossing', release_date:'2026-03-01',
+                        genres:[{id:1,name:'Adventure'}, {id:2,name:'Science Fiction'}],
+                        overview:'A ship lost in the Arctic returns after twenty years. Its crew has only been away for one night.',
+                        release_dates:{results:[{iso_3166_1:'US',release_dates:[{certification:'PG-13'}]}]},
+                        videos:{results:[{site:'YouTube',type:'Trailer',key:'fixture',name:'Official extended theatrical trailer'}]}
+                    });
+                    return Router.loadPage('details', {id:17,type:'movie'});
+                })`);
+                await eventually(() => evaluate("!!document.querySelector('#details-trailer')?.getClientRects().length"));
+                for (const width of [320,390,430]) {
+                    await command('Emulation.setDeviceMetricsOverride', { width, height: 844, deviceScaleFactor: 1, mobile: false });
+                    await eventually(() => evaluate(`innerWidth === ${width} && !Router.isLoading &&
+                        document.querySelector('#main-view').getAnimations().every(a => a.playState !== 'running')`));
+                    await captureMobile('details-' + width);
+                    const layout = await evaluate(`(() => {
+                        const rect = id => document.getElementById('details-' + id).getBoundingClientRect();
+                        const play = rect('play'), trailer = rect('trailer'), list = rect('playlist');
+                        return { separate: play.bottom <= trailer.top && trailer.top === list.top,
+                            icons: [trailer,list].every(r => r.width >= 44 && r.width <= 48 && r.height >= 44),
+                            fits: play.left >= 0 && play.right <= innerWidth && play.width > innerWidth * .75,
+                            metadata: rect('date').height > 0 && Math.abs(rect('date').top - rect('rating').top) < 3 };
+                    })()`);
+                    assert.deepEqual(layout, { separate:true, icons:true, fits:true, metadata:true }, 'mobile details ' + width);
+                }
+                await evaluate("document.querySelector('#details-trailer').classList.add('hidden'); document.querySelector('#details-rating').replaceChildren()");
+                assert.equal(await evaluate("document.querySelector('#details-trailer').getClientRects().length"), 0);
+                assert.equal(await evaluate("getComputedStyle(document.querySelector('#details-rating'), '::before').content"), 'none');
+                console.log('Mobile detail actions and metadata passed at 320, 390 and 430px.');
                 console.log('Mobile Settings back is top-left, returns to You with focus restored, and direct entry stays inside the app. Existing desktop and You Settings entry points are unchanged.');
                 return;
             }
