@@ -129,9 +129,9 @@ class PlayerSessionTest {
         player.select(2); player.failed("No media")
         val current = kotlin.test.assertNotNull(player.directWebChoice)
         player.useDirectWeb(stale)
-        assertEquals(emptyList(), direct)
+        assertEquals(emptyList<StreamSource?>(), direct)
         player.useDirectWeb(current); player.useDirectWeb(current)
-        assertEquals(listOf(sources[2]), direct)
+        assertEquals(listOf<StreamSource?>(sources[2]), direct)
         assertNull(navigation.opened)
         player.close()
     }

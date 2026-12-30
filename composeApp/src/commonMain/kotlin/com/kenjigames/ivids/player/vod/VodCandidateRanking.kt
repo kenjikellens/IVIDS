@@ -49,7 +49,7 @@ internal object VodCandidateRanking {
             if (matches(foreignAudio, text) && !matches(originalAudio, text)) score -= 70
             if (matches(progressiveOrHls, row.url)) score += 30
             if (dub && !original) score -= 500
-            val res = quality.find(text)?.value?.uppercase().orEmpty()
+            val res = quality.find(text)?.value?.let { if (it.equals("4k", true)) "4K" else it.lowercase() }.orEmpty()
             val title = row.title.replace(whitespace, " ").replace(freeBadge, "").trim().take(26)
             val label = when {
                 res.isNotEmpty() && title.isNotEmpty() -> "$res · $title"
@@ -77,7 +77,7 @@ internal object VodCandidateRanking {
         if (matches(heavyAudio, full)) score -= 65
         if (matches(heavyVideo, full)) score -= 50
         if (matches(stereoscopic, full)) score -= 90
-        val res = quality.find(text)?.value?.uppercase().orEmpty()
+        val res = quality.find(text)?.value?.let { if (it.equals("4k", true)) "4K" else it.lowercase() }.orEmpty()
         val name = clean(row.name)
         val label = if (name.isNotEmpty() && res.isNotEmpty() && !name.uppercase().contains(res)) "$name $res"
             else name.ifBlank { "Real-Debrid #${index + 1}" }

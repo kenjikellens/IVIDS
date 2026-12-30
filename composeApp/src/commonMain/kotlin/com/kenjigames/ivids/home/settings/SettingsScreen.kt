@@ -32,10 +32,10 @@ import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.PlayCircleOutline
-import androidx.compose.material.icons.outlined.Reorder
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.HorizontalDivider
@@ -300,7 +300,7 @@ class SettingsScreen(
             item {
                 SettingsTouchRow(
                     title = controller.text("settings.sourceOrder", "Playback Order"),
-                    leadingIcon = Icons.Outlined.Reorder,
+                    leadingIcon = Icons.Outlined.SwapVert,
                     subtitle = activeSourceOrderLabel(),
                     palette = palette,
                     onClick = { onOpenModal(SettingsModalRoute.SourceOrder) }
@@ -309,7 +309,7 @@ class SettingsScreen(
             item {
                 SettingsTouchRow(
                     title = controller.text("settings.playerProvider", "Player Provider"),
-                    leadingIcon = Icons.Outlined.PlayCircleOutline,
+                    leadingIcon = Icons.Outlined.PlayCircle,
                     subtitle = serversCountLabel(),
                     palette = palette,
                     onClick = { onOpenModal(SettingsModalRoute.PlayerProviders) }
@@ -758,7 +758,7 @@ class SettingsScreen(
         CatalogSettingsTarget.ResponseDelay -> Icons.Outlined.Speed
         CatalogSettingsTarget.AdultContent -> Icons.Outlined.Explicit
         CatalogSettingsTarget.DataSaver -> Icons.Outlined.DataUsage
-        CatalogSettingsTarget.PlaybackSources -> Icons.Outlined.PlayCircleOutline
+        CatalogSettingsTarget.PlaybackSources -> Icons.Outlined.PlayCircle
         CatalogSettingsTarget.LiveTvPlaylists -> Icons.Outlined.LiveTv
         CatalogSettingsTarget.Updates -> Icons.Outlined.SystemUpdate
         CatalogSettingsTarget.AppInfo -> Icons.Outlined.Info

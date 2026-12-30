@@ -88,7 +88,7 @@ class DesktopEpgTest {
     }
 
     /** Verifies `guides.json` feed resolution, language-based epgshare01 fallback, and Xtream short EPG parsing. */
-    @Test fun guidesMetadataLanguageFallbackAndXtreamShortEpg() = runBlocking {
+    @Test fun guidesMetadataLanguageFallbackAndXtreamShortEpg() { runBlocking {
         val nowSec = System.currentTimeMillis() / 1000L
         val encodedTitle = Base64.getEncoder().encodeToString("Live Match".toByteArray(Charsets.UTF_8))
         val epg = NativeEpg(object : GuideScheduleTransport {
@@ -142,5 +142,6 @@ class DesktopEpgTest {
         } finally {
             epg.close()
         }
-    }
+        Unit
+    } }
 }

@@ -260,7 +260,7 @@ public class MainActivity extends AppCompatActivity {
         mWebView = new WebView(this);
         kotlinPlayer = new com.kenjigames.ivids.player.AndroidPlayer(this, mWebView);
         library = new com.kenjigames.ivids.data.AndroidLibrary(getApplicationContext());
-        kotlinHome = new com.kenjigames.ivids.home.AndroidHome(this, mWebView, library);
+        kotlinHome = new com.kenjigames.ivids.home.AndroidHome(this, mWebView, library, kotlinPlayer);
         kotlinLive = new com.kenjigames.ivids.livetv.AndroidLiveGuide(this, mWebView, library);
         setContentView(mWebView);
 

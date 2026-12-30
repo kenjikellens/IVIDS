@@ -59,6 +59,20 @@ class AndroidLibrary(private val context: Context) {
     suspend fun loadLiveState(owner: String): PersistedLiveState? =
         scope.async { store.value.loadLiveState(owner) }.await()
 
+    /** Returns an [InstallationSettingsPort] backed by this serialized SQLite worker. */
+    fun installationPort(): InstallationSettingsPort = object : InstallationSettingsPort {
+        override fun loadGlobal(): GlobalSettings = runBlocking { withStore { it.globalSettings() } }
+        override fun saveGlobal(settings: GlobalSettings) {
+            scope.launch {
+                try {
+                    store.value.updateGlobalSettings(settings)
+                } catch (error: Exception) {
+                    android.util.Log.w("IVIDS", "Global settings write failed: " + error.javaClass.simpleName)
+                }
+            }
+        }
+    }
+
     /** Returns pending edits after all earlier writes have completed. */
     suspend fun changes(): String = scope.async { store.value.exportChanges().toString() }.await()
 

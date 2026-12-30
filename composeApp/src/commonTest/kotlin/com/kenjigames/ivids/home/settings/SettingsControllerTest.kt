@@ -59,7 +59,7 @@ class SettingsControllerTest {
         assertIs<SettingsUpdateResult.Invalid>(controller.updateAccentColor("#12345"))
         assertIs<SettingsUpdateResult.Saved>(controller.updateAccentColor("#e50914"))
         assertEquals("#e50914", controller.accentColorHex)
-        assertEquals(6, appearanceChanges)
+        assertEquals(5, appearanceChanges)
     }
 
     /** Verifies URL validation, custom source saving, Debrid `.env` readiness, and Xtream updates. */

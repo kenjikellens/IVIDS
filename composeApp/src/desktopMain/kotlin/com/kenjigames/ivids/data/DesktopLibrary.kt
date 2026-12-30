@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonObject
 
 class DesktopLibrary(private val directory: File = File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "ivids")) {
     val sources = DesktopSources(directory)
+    internal val storageDirectory: File get() = directory
 
     /** Opens the per-user SQLite database and consumes a completed Electron transfer. */
     fun open(): LibraryStore {

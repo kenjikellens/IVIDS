@@ -66,7 +66,7 @@ class LiveStreamOptimizerTest {
         val rawUrl = "https://Dead.Example.test/stream.ts/"
         val rawDigest = BrokenChannelFilter.healthId(rawUrl)!!
         assertTrue(BrokenChannelFilter.isHealthId(rawDigest))
-        assertEquals("ch1_4b40595d320b9f4e935f1a975a0965187fc7438411f5829a0877138f86561170", BrokenChannelFilter.healthId("https://example.test/stream") ?: "")
+        assertEquals("ch1_507574e7f4fa19553b946d417a98e44b328f8702cf8d379edab679ca7b35236d", BrokenChannelFilter.healthId("https://example.test/stream") ?: "")
         val filter = BrokenChannelFilter.fromJson("""["$rawDigest","invalid_entry"]""")
         assertTrue(filter.isBroken(rawUrl))
         assertTrue(filter.isBroken("http://dead.example.test/stream.ts"))

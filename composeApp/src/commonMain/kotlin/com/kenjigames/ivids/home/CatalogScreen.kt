@@ -24,6 +24,10 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import com.kenjigames.ivids.data.*
+import com.kenjigames.ivids.home.settings.AppRelease
+import com.kenjigames.ivids.home.settings.ReleaseAsset
+import com.kenjigames.ivids.home.settings.SettingsController
+import com.kenjigames.ivids.home.settings.SettingsScreen
 import com.kenjigames.ivids.resources.Res
 import com.kenjigames.ivids.resources.outfit
 import org.jetbrains.compose.resources.Font
@@ -44,21 +48,38 @@ interface CatalogNavigation : ProfileSettingsPort {
 }
 
 /** Holds the navigation stack and the scroll positions of one active catalog. */
-class CatalogScreen(private val service: CatalogService, private val layout: HomeLayout,
-                    private val navigation: CatalogNavigation, labels: String, library: CatalogLibrary,
-                    profileInput: CatalogProfileInput, resume: JsonObject? = null) : HomeNavigation {
+class CatalogScreen(
+    private val service: CatalogService,
+    private val layout: HomeLayout,
+    private val navigation: CatalogNavigation,
+    labels: String,
+    library: CatalogLibrary,
+    profileInput: CatalogProfileInput,
+    resume: JsonObject? = null,
+    private val settingsController: SettingsController? = null,
+    private val onOpenDownloadUrl: ((AppRelease, ReleaseAsset?) -> Unit)? = null,
+    private val onPlayVod: ((CatalogDetails, Int?, Int?) -> Unit)? = null,
+    private val onPlayTrailer: ((HomeTitle, String) -> Unit)? = null
+) : HomeNavigation {
     private val profileScreen = ProfileScreen(ProfileSettingsEditor(profileInput, navigation), navigation, ::label)
-    private val mobileSettings = MobileSettingsDirectory(::label, navigation::openSettings)
+    private val mobileSettings = MobileSettingsDirectory(::label) { target ->
+        if (settingsController != null) openSettingsTarget(target) else navigation.openSettings(target)
+    }
     private val playlists = CatalogPlaylistCoordinator(library)
     private val playlistView = CatalogPlaylistView(playlists, layout, service::playlistCover,
         { service.savedTitle(it).image }, ::label, { profileScreen.YouSummary(::open) },
         { open(HomeDestination.Home) }, { details(service.savedTitle(it)) },
         { entry -> navigation.leave("player", service.savedTitle(entry.media), entry.season ?: 1, entry.episode ?: 1) })
     private val playlistDialogs = CatalogPlaylistDialogs(playlists, ::label)
-    private val accent = profileInput.preferences.accent.removePrefix("#").toIntOrNull(16)
+    private val baseAccent = profileInput.preferences.accent.removePrefix("#").toIntOrNull(16)
         ?.let { Color(it or 0xff000000.toInt()) } ?: Color(0xff46d369)
+    private val accent: Color
+        get() = settingsController?.accentColorHex?.removePrefix("#")?.toIntOrNull(16)
+            ?.let { Color(it or 0xff000000.toInt()) } ?: baseAccent
     private val background = if (layout == HomeLayout.Phone) Color(0xff090909) else Color(0xff101010)
-    private val navigationView = CatalogNavigationView(layout, this, accent, ::label)
+    private val navigationView get() = CatalogNavigationView(layout, this, accent, ::label)
+    private var pendingSettingsTarget by mutableStateOf<CatalogSettingsTarget?>(null)
+    private var libraryRefreshTick by mutableIntStateOf(0)
     private val profile get() = playlists.profile
     private val listId get() = playlists.selectedListId
     private var detailsScroll = LazyListState()
@@ -102,8 +123,20 @@ class CatalogScreen(private val service: CatalogService, private val layout: Hom
 
     /** Resolves the installed translation for a navigation label. */
     private fun label(path: String, fallback: String): String =
-        path.split('.').fold(strings as JsonElement?) { node, key -> (node as? JsonObject)?.get(key) }
-            ?.let { (it as? JsonPrimitive)?.contentOrNull } ?: fallback
+        settingsController?.text(path, fallback)
+            ?: path.split('.').fold(strings as JsonElement?) { node, key -> (node as? JsonObject)?.get(key) }
+                ?.let { (it as? JsonPrimitive)?.contentOrNull } ?: fallback
+
+    /** Navigates directly to the Settings section, optionally pre-opening a mobile category. */
+    fun openSettingsTarget(target: CatalogSettingsTarget? = null) {
+        pendingSettingsTarget = target
+        open(HomeDestination.Settings)
+    }
+
+    /** Reloads profile playlists and watch history after returning from playback. */
+    fun refreshLibrary() {
+        libraryRefreshTick++
+    }
 
     /** Opens the catalog section or hands an existing route to its owning application. */
     override fun open(destination: HomeDestination) {
@@ -174,6 +207,9 @@ class CatalogScreen(private val service: CatalogService, private val layout: Hom
         val currentSection = section
         val term = query.trim()
         val requestedPage = page
+        LaunchedEffect(libraryRefreshTick) {
+            if (libraryRefreshTick > 0) playlists.refresh()
+        }
         LaunchedEffect(currentSection, item, currentSeason, term, requestedPage, retry, filters) {
             loading = true
             failed = false
@@ -258,12 +294,37 @@ class CatalogScreen(private val service: CatalogService, private val layout: Hom
                             item != null -> details?.let { Details(it) } ?: Header(item.title)
                             currentSection == HomeDestination.Playlists -> profile?.let { playlistView.Content(it, viewport, scope) }
                             currentSection == HomeDestination.Search -> Browse()
-                            currentSection == HomeDestination.Account || currentSection == HomeDestination.Settings -> {
+                            currentSection == HomeDestination.Account -> {
                                 Column(Modifier.fillMaxSize().padding(16.dp)) {
-                                    if (currentSection == HomeDestination.Account) {
-                                        Header(label("account.title", "Account"))
-                                        profileScreen.Account(::open)
+                                    Header(label("account.title", "Account"))
+                                    profileScreen.Account(::open)
+                                }
+                            }
+                            currentSection == HomeDestination.Settings -> {
+                                val controller = settingsController
+                                if (controller != null) {
+                                    if (layout == HomeLayout.Phone) {
+                                        SettingsScreen(
+                                            controller = controller,
+                                            layout = layout,
+                                            initialTarget = pendingSettingsTarget,
+                                            onOpenDownloadUrl = onOpenDownloadUrl,
+                                            onBack = { pendingSettingsTarget = null; back() }
+                                        ).Content()
                                     } else {
+                                        Column(Modifier.fillMaxSize().padding(16.dp)) {
+                                            Header(label("settings.title", "Settings"))
+                                            SettingsScreen(
+                                                controller = controller,
+                                                layout = layout,
+                                                initialTarget = pendingSettingsTarget,
+                                                onOpenDownloadUrl = onOpenDownloadUrl,
+                                                onBack = { pendingSettingsTarget = null; back() }
+                                            ).Content()
+                                        }
+                                    }
+                                } else {
+                                    Column(Modifier.fillMaxSize().padding(16.dp)) {
                                         Header(label("settings.title", "Settings"))
                                         if (layout == HomeLayout.Phone) mobileSettings.Content() else profileScreen.Settings()
                                     }
@@ -366,7 +427,7 @@ class CatalogScreen(private val service: CatalogService, private val layout: Hom
                     }
                     if (watched?.season != null && watched.episode != null) {
                         item {
-                            Button(onClick = { navigation.play(info, watched.season, watched.episode) }) {
+                            Button(onClick = { onPlayVod?.invoke(info, watched.season, watched.episode) ?: navigation.play(info, watched.season, watched.episode) }) {
                                 Text(label("details.resume", "Resume") + " · S${watched.season} E${watched.episode}")
                             }
                         }
@@ -377,11 +438,11 @@ class CatalogScreen(private val service: CatalogService, private val layout: Hom
                         }
                     }
                     if (info.title.type == "movie") item {
-                        Button(onClick = { navigation.play(info) }) { Text(label("details.play", "Play")) }
+                        Button(onClick = { onPlayVod?.invoke(info, null, null) ?: navigation.play(info) }) { Text(label("details.play", "Play")) }
                     }
                     info.trailer?.let { key ->
                         item {
-                            OutlinedButton(onClick = { navigation.leave("trailer", info.title, trailer = key) }) {
+                            OutlinedButton(onClick = { onPlayTrailer?.invoke(info.title, key) ?: navigation.leave("trailer", info.title, trailer = key) }) {
                                 Text(label("details.watchTrailer", "Watch trailer"))
                             }
                         }
@@ -412,7 +473,7 @@ class CatalogScreen(private val service: CatalogService, private val layout: Hom
                 } else {
                     if (episodes.isEmpty() && !loading) item { Text(label("details.noEpisodes", "No episodes")) }
                     items(episodes, key = { it.number }) { episode ->
-                        Surface(onClick = { navigation.play(info, current, episode.number) }) {
+                        Surface(onClick = { onPlayVod?.invoke(info, current, episode.number) ?: navigation.play(info, current, episode.number) }) {
                             Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AsyncImage(episode.image, null, Modifier.width(120.dp).aspectRatio(16f / 9f))
                                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {

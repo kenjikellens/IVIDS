@@ -217,7 +217,7 @@ internal class NetworkVodProvider(
             } else {
                 media.imdbId.trim()
             }
-            return "$cleanBase/stream/${stremioType.encodeURLPathPart()}/${streamId.encodeURLPathPart()}.json"
+            return "$cleanBase/stream/${stremioType.encodeURLParameter()}/${streamId.encodeURLParameter()}.json"
         }
 
         /** Parses a Stremio stream JSON payload into [VodRawCandidate] items. */

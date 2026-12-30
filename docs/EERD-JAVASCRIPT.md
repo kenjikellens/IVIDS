@@ -266,6 +266,7 @@ Parsed from the browser assets and Electron hosts. Lists declared top-level bind
 - `binding PAGE_TEMPLATE_CACHE_VERSION`
 - `binding _initialLoadComplete`
 - `binding _loadGeneration`
+- `binding _androidCatalogVodRevision`
 - `binding _activeAbortController`
 - `binding _activePageModule`
 - `binding NAV_HISTORY_STORAGE_KEY`
@@ -289,6 +290,7 @@ Parsed from the browser assets and Electron hosts. Lists declared top-level bind
 - `field Router._catalogOpen`
 - `field Router._catalogResume`
 - `operation Router.catalogSettings`
+- `operation Router.openAndroidCatalogVod`
 - `operation Router.saveCatalogSettings`
 - `operation Router.signOutCatalog`
 - `operation Router.openCatalog`
@@ -690,6 +692,8 @@ Parsed from the browser assets and Electron hosts. Lists declared top-level bind
 ## [app/src/main/assets/main/gui/pages/livetv.js](../app/src/main/assets/main/gui/pages/livetv.js)
 
 - `operation loadMergedSettings`
+- `operation captureDesktopLiveGuide`
+- `operation serializeCanonicalChannel`
 - `binding allChannels`
 - `binding filteredChannels`
 - `binding searchQuery`
@@ -860,11 +864,13 @@ Parsed from the browser assets and Electron hosts. Lists declared top-level bind
 - `operation init`
 - `operation checkForNextEpisode`
 - imports [app/src/main/assets/main/logic/api.js](../app/src/main/assets/main/logic/api.js)
+- imports [app/src/main/assets/main/logic/account-helper.js](../app/src/main/assets/main/logic/account-helper.js)
 - imports [app/src/main/assets/main/gui/js/router.js](../app/src/main/assets/main/gui/js/router.js)
 - imports [app/src/main/assets/main/logic/recentlyWatched.js](../app/src/main/assets/main/logic/recentlyWatched.js)
 - imports [app/src/main/assets/main/gui/js/error-handler.js](../app/src/main/assets/main/gui/js/error-handler.js)
 - imports [app/src/main/assets/main/gui/js/spatial-nav.js](../app/src/main/assets/main/gui/js/spatial-nav.js)
 - imports [app/src/main/assets/main/logic/vod/vod-stream-resolver.js](../app/src/main/assets/main/logic/vod/vod-stream-resolver.js)
+- imports [app/src/main/assets/main/logic/vod/desktop-vod-eligibility.js](../app/src/main/assets/main/logic/vod/desktop-vod-eligibility.js)
 - imports [app/src/main/assets/main/gui/js/utils/proxy.js](../app/src/main/assets/main/gui/js/utils/proxy.js)
 - imports [app/src/main/assets/main/gui/js/utils/stream-options-drawer.js](../app/src/main/assets/main/gui/js/utils/stream-options-drawer.js)
 - imports [app/src/main/assets/main/gui/js/hls-loader.js](../app/src/main/assets/main/gui/js/hls-loader.js)
@@ -1950,6 +1956,14 @@ Parsed from the browser assets and Electron hosts. Lists declared top-level bind
 - imports [app/src/main/assets/main/gui/js/spatial-nav.js](../app/src/main/assets/main/gui/js/spatial-nav.js)
 - imports [app/src/main/assets/main/logic/spatial-nav/spatial-nav-helpers.js](../app/src/main/assets/main/logic/spatial-nav/spatial-nav-helpers.js)
 
+## [app/src/main/assets/main/logic/vod/desktop-vod-eligibility.js](../app/src/main/assets/main/logic/vod/desktop-vod-eligibility.js)
+
+- `class DesktopVodEligibility`
+- `operation progressive`
+- `operation allows`
+- `class DesktopVodDirectReceipt`
+- `operation find`
+
 ## [app/src/main/assets/main/logic/vod/http-stream-provider.js](../app/src/main/assets/main/logic/vod/http-stream-provider.js)
 
 - `class HttpStreamProvider`
@@ -2026,6 +2040,7 @@ Parsed from the browser assets and Electron hosts. Lists declared top-level bind
 - `class DesktopLiveHost`
 - `operation constructor`
 - `operation open`
+- `operation openCanonical`
 - `operation openNativeFixture`
 - `operation openSearchFixture`
 - `operation openOwned`
@@ -2065,6 +2080,9 @@ Parsed from the browser assets and Electron hosts. Lists declared top-level bind
 - `operation constructor`
 - `operation validate`
 - `operation open`
+- `operation digestSource`
+- `operation acceptDirectResult`
+- `operation finishedResult`
 - `operation requestRefresh`
 - `operation refresh`
 - `operation cancel`

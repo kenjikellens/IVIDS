@@ -32,14 +32,39 @@ data class ProfileSettingsSnapshot(
     val xtream: XtreamConfig?
 )
 
+/** Port for reading and persisting global installation settings in the local database. */
+interface InstallationSettingsPort {
+    /** Reads the installation-wide global settings. */
+    fun loadGlobal(): GlobalSettings
+
+    /** Persists updated installation-wide global settings. */
+    fun saveGlobal(settings: GlobalSettings)
+}
+
 /** Synchronizes GlobalSettings and encrypted ProfileSettings across SQLite and platform secure storage. */
 class SettingsRepository(
-    private val openStore: () -> LibraryStore,
+    private val installation: InstallationSettingsPort,
     private val secure: SecurePreferenceStore
 ) {
+    /** Convenience constructor wrapping a store factory in an [InstallationSettingsPort]. */
+    constructor(openStore: () -> LibraryStore, secure: SecurePreferenceStore) : this(
+        installation = object : InstallationSettingsPort {
+            override fun loadGlobal(): GlobalSettings {
+                val store = openStore()
+                return try { store.globalSettings() } finally { store.close() }
+            }
+
+            override fun saveGlobal(settings: GlobalSettings) {
+                val store = openStore()
+                try { store.updateGlobalSettings(settings) } finally { store.close() }
+            }
+        },
+        secure = secure
+    )
+
     /** Reads global installation preferences, preferring the encrypted preference store when present. */
     fun loadGlobal(): GlobalSettings {
-        val dbGlobal = withStore { it.globalSettings() }
+        val dbGlobal = installation.loadGlobal()
         val secureJson = secure.getString(GLOBAL_KEY)?.let(::parseObject) ?: return dbGlobal
         return GlobalSettings(
             language = secureJson.text("language") ?: dbGlobal.language,
@@ -62,7 +87,7 @@ class SettingsRepository(
             put("delayAction", normalized.delayAction)
         }.toString()
         secure.setString(GLOBAL_KEY, payload)
-        withStore { it.updateGlobalSettings(normalized) }
+        installation.saveGlobal(normalized)
     }
 
     /** Loads profile-scoped settings and credential status for [owner] without exposing the API key string. */
@@ -195,15 +220,6 @@ class SettingsRepository(
             }
         }.toString()
         secure.setString(profileKey(owner), payload)
-    }
-
-    private fun <T> withStore(block: (LibraryStore) -> T): T {
-        val store = openStore()
-        return try {
-            block(store)
-        } finally {
-            store.close()
-        }
     }
 
     private fun profileKey(owner: String): String =
