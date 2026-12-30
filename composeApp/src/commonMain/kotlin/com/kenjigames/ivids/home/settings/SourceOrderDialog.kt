@@ -99,6 +99,7 @@ internal class SourceOrderDialog(
         }
     }
 
+    /** Returns a copy of [list] with elements at [from] and [to] swapped. */
     private fun swapAdjacent(list: List<String>, from: Int, to: Int): List<String> =
         list.toMutableList().apply {
             val item = removeAt(from)

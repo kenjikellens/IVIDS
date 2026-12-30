@@ -292,9 +292,13 @@ internal class NetworkVodProvider(
             return parsed
         }
 
+        /** Extracts a string field from a JSON object, or returns `null`. */
         private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+        /** Extracts an integer field from a JSON object, or returns `null`. */
         private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
 
+        /** Creates the default Ktor OkHttp client with VOD connect and request timeouts. */
         private fun defaultClient(): HttpClient = HttpClient(OkHttp) {
             followRedirects = true
             install(HttpTimeout) {

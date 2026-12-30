@@ -79,4 +79,39 @@ class LiveRepositoryTest {
         ))
         assertEquals(mapOf("User-Agent" to "A+B"), rows.single().headers)
     }
+
+    /** Links up to 4 mirror fallback URLs by tvgId or name+country and applies optimizer and broken filter. */
+    @Test fun linksMirrorsAndOptimizesStreams() = runBlocking {
+        val deadUrl = "https://dead.example.test/stream.m3u8"
+        val brokenFilter = BrokenChannelFilter(setOf(BrokenChannelFilter.healthId(deadUrl)!!))
+        val source = LiveSource("s1", "https://example.test/list", 1, "General", "belgium")
+        val transport = PlaylistTransport {
+            buildString {
+                appendLine("#EXTM3U")
+                appendLine("#EXTINF:-1 tvg-id=\"VRT.be\",VRT 1")
+                appendLine("https://tv.streambox.fr/canal/main.m3u8")
+                appendLine("#EXTINF:-1 tvg-id=\"vrt.be\",VRT 1 Mirror 1")
+                appendLine("https://mirror1.test/vrt.m3u8")
+                appendLine("#EXTINF:-1 tvg-id=\"vrt.be\",VRT 1 Mirror 2")
+                appendLine("https://mirror2.test/vrt.m3u8")
+                appendLine("#EXTINF:-1 tvg-id=\"vrt.be\",VRT 1 Mirror 3")
+                appendLine("https://mirror3.test/vrt.m3u8")
+                appendLine("#EXTINF:-1 tvg-id=\"vrt.be\",VRT 1 Mirror 4")
+                appendLine("https://mirror4.test/vrt.m3u8")
+                appendLine("#EXTINF:-1 tvg-id=\"vrt.be\",VRT 1 Mirror 5")
+                appendLine("https://mirror5.test/vrt.m3u8")
+                appendLine("#EXTINF:-1,Dead Channel")
+                appendLine(deadUrl)
+            }
+        }
+        val repo = LiveRepository(transport, brokenFilter = brokenFilter)
+        var loaded = emptyList<LiveChannel>()
+        repo.load(listOf(source)) { loaded = it }
+        assertTrue(loaded.none { it.url == deadUrl })
+        val primary = loaded.first()
+        assertEquals("http://92.114.85.87:8019/play/a003/index.m3u8", primary.url)
+        assertEquals("VLC/3.0.20 LibVLC/3.0.20", primary.headers["User-Agent"])
+        assertEquals(4, primary.fallbackUrls.size)
+        assertTrue("https://tv.streambox.fr/canal/main.m3u8" in primary.fallbackUrls)
+    }
 }

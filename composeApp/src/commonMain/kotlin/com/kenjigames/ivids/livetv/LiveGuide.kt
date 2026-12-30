@@ -3,6 +3,7 @@ package com.kenjigames.ivids.livetv
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.kenjigames.ivids.data.I18nCatalog
 import kotlin.math.abs
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -13,7 +14,15 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 
-data class LiveProgram(val title: String, val start: String, val end: String, val progress: Float? = null)
+/** Represents a single scheduled EPG broadcast entry with optional playback progress. */
+data class LiveProgram(val title: String, val start: String, val end: String, val progress: Float? = null) {
+    /** Formats the broadcast window as `HH:mm – HH:mm` when both bounds are available. */
+    fun timeRange(): String = when {
+        start.isNotBlank() && end.isNotBlank() -> "$start – $end"
+        start.isNotBlank() -> start
+        else -> end
+    }
+}
 
 data class LiveCategory(val key: String, val label: String, val count: Int)
 
@@ -27,6 +36,7 @@ data class LiveGuideState(
     override fun toString() = "LiveGuideState(categoryKey=$categoryKey, selectedIndex=$selectedIndex)"
 }
 
+/** Represents a playable Live TV channel with its stream endpoints, headers, and EPG schedule. */
 class LiveChannel(
     val id: String,
     val name: String,
@@ -38,27 +48,40 @@ class LiveChannel(
     val fallbackUrls: List<String> = emptyList(),
     val countries: Set<String> = emptySet(),
     val isSports: Boolean = false,
-    programs: List<LiveProgram> = emptyList()
+    programs: List<LiveProgram> = emptyList(),
+    val groupTags: List<String> = emptyList()
 ) {
     var programs by mutableStateOf(programs)
         internal set
 
     private val searchableName = name.lowercase()
     private val searchableGroup = group.lowercase()
+    private val searchableCountries = countries.map { it.lowercase() }
+    private val searchableGroupTags = groupTags.map { it.lowercase() }
 
-    internal fun matches(query: String) = query in searchableName || query in searchableGroup
+    /** Evaluates whether [query] matches the channel's name, group, countries, or group tags. */
+    internal fun matches(query: String): Boolean {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return true
+        return q in searchableName ||
+            q in searchableGroup ||
+            searchableCountries.any { q in it } ||
+            searchableGroupTags.any { q in it }
+    }
 
     /** Keeps the preferred endpoint and its headers when regional lists add countries. */
     internal fun withCountries(tags: Set<String>) = LiveChannel(
-        id, name, url, logo, group, tvgId, headers, fallbackUrls, tags, isSports, programs
+        id, name, url, logo, group, tvgId, headers, fallbackUrls, tags, isSports, programs, groupTags
     )
 }
 
 /** One guide per active profile. Changes run on the UI thread, never during rendering. */
 class LiveGuide(
     val channels: List<LiveChannel>,
-    favorites: Set<String> = emptySet()
+    favorites: Set<String> = emptySet(),
+    i18n: I18nCatalog? = null
 ) {
+    private var catalogI18n: I18nCatalog? = i18n
     var favorites by mutableStateOf(favorites.toSet())
         private set
     private val buckets = buildBuckets()
@@ -166,16 +189,61 @@ class LiveGuide(
         return result
     }
 
+    /** Updates category display labels using the supplied [i18n] localization catalog. */
+    fun localize(i18n: I18nCatalog) {
+        catalogI18n = i18n
+        categories = buildCategories()
+    }
+
     private fun buildCategories() = buckets.map { (key, items) ->
-        val label = when (key) {
+        LiveCategory(key, categoryLabel(key), items.size)
+    }
+
+    /** Resolves a localized display label for [key] from [catalogI18n] with an English fallback. */
+    private fun categoryLabel(key: String): String {
+        val translationKey = categoryI18nKeys[key]
+        val defaultLabel = when (key) {
             "all" -> "All Channels"
             "favorites" -> "Favorites"
-            else -> key.substringAfter(':').split(' ').joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
+            else -> defaultCountryLabels[key] ?: key.substringAfter(':').split(' ')
+                .joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
         }
-        LiveCategory(key, label, items.size)
+        return if (translationKey != null) catalogI18n?.text(translationKey, defaultLabel) ?: defaultLabel else defaultLabel
     }
 
     companion object {
+        private val defaultCountryLabels = mapOf(
+            "country:united kingdom" to "United Kingdom",
+            "country:united states" to "United States"
+        )
+        private val categoryI18nKeys = mapOf(
+            "all" to "livetv.allChannels",
+            "favorites" to "livetv.favorites",
+            "sports" to "livetv.catSports",
+            "country:netherlands" to "livetv.countryNetherlands",
+            "country:belgium" to "livetv.countryBelgium",
+            "country:france" to "livetv.countryFrance",
+            "country:spain" to "livetv.countrySpain",
+            "country:germany" to "livetv.countryGermany",
+            "country:portugal" to "livetv.countryPortugal",
+            "country:italy" to "livetv.countryItaly",
+            "country:united kingdom" to "livetv.countryUk",
+            "country:united states" to "livetv.countryUs",
+            "genre:news" to "livetv.catNews",
+            "genre:movies" to "livetv.catMovies",
+            "genre:entertainment" to "livetv.catEntertainment",
+            "genre:music" to "livetv.catMusic",
+            "genre:kids" to "livetv.catKids",
+            "genre:documentary" to "livetv.catDocumentary",
+            "genre:general" to "livetv.catGeneral",
+            "genre:series" to "livetv.catSeries",
+            "genre:comedy" to "livetv.catComedy",
+            "genre:lifestyle" to "livetv.catLifestyle",
+            "genre:culture" to "livetv.catCulture",
+            "genre:education" to "livetv.catEducation",
+            "genre:science" to "livetv.catScience"
+        )
+
         fun readPrograms(items: JsonArray): List<LiveProgram> = items.mapNotNull { item ->
             val program = item as? JsonObject ?: return@mapNotNull null
             val title = program.text("title")
@@ -189,15 +257,21 @@ class LiveGuide(
         private val genres = listOf("news", "movies", "entertainment", "music", "kids", "documentary",
             "general", "series", "comedy", "lifestyle", "culture", "education", "science")
 
-        fun fromJson(json: String, favorites: Set<String> = emptySet()) =
-            fromData(Json.parseToJsonElement(json), favorites)
+        /** Parses a serialized guide JSON string with optional [favorites] and [i18n] catalog. */
+        fun fromJson(json: String, favorites: Set<String> = emptySet(), i18n: I18nCatalog? = null) =
+            fromData(Json.parseToJsonElement(json), favorites, i18n)
 
-        internal fun fromData(data: kotlinx.serialization.json.JsonElement, favorites: Set<String> = emptySet()): LiveGuide {
+        /** Builds a [LiveGuide] from a decoded JSON tree with optional [favorites] and [i18n] catalog. */
+        internal fun fromData(
+            data: kotlinx.serialization.json.JsonElement,
+            favorites: Set<String> = emptySet(),
+            i18n: I18nCatalog? = null
+        ): LiveGuide {
             val root = data as? JsonObject
             val rows = data as? JsonArray ?: root?.array("channels").orEmpty()
             val channels = rows.mapNotNull { (it as? JsonObject)?.let(ChannelReader::read) }
             val saved = root?.array("favorites").orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
-            val guide = LiveGuide(channels, favorites + saved)
+            val guide = LiveGuide(channels, favorites + saved, i18n)
             if (root != null) {
                 val selection = root["selected"] as? JsonObject
                 guide.restore(LiveGuideState(
@@ -234,6 +308,7 @@ internal object ChannelReader {
         val group = data.text("group").trim().ifEmpty { "General" }
         val tvgId = data.text("tvgId").trim()
         val tags = group.split(';', '|') + data.strings("groupTags")
+        val normalizedTags = tags.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.distinct()
         val countries = data.strings("countries").mapNotNull { aliases[it.lowercase()] }.toMutableSet()
         if (countries.isEmpty() && name.none { it in '\u0400'..'\u04ff' }) {
             val suffix = tvgId.substringBefore('@').substringAfterLast('.', "")
@@ -250,7 +325,7 @@ internal object ChannelReader {
             name = name, url = url, logo = data.text("logo"), group = group, tvgId = tvgId,
             headers = headers, fallbackUrls = data.strings("fallbackUrls").distinct().filterNot { it == url },
             countries = countries, isSports = sportsFlag ?: sports.containsMatchIn("$name $group"),
-            programs = programs
+            programs = programs, groupTags = normalizedTags
         )
     }
 

@@ -46,6 +46,9 @@ class SettingsController(
     var catalog by mutableStateOf(initialCatalog)
         private set
 
+    /** Active `#RRGGBB` accent color configured on the current profile. */
+    val accentColorHex: String get() = profileSnapshot.settings.accentColor
+
     /** Resolves a translation key from the active [I18nCatalog] with an English fallback. */
     fun text(key: String, defaultText: String = key): String = catalog.text(key, defaultText)
 
@@ -168,7 +171,7 @@ class SettingsController(
             if (!isValidHttpUrl(trimmedUrl)) {
                 return SettingsUpdateResult.Invalid("settings.urlRequired", "Please enter a valid URL before saving.")
             }
-            val cleanName = source.name.trim().ifBlank { "Server ${index + 1}" }
+            val cleanName = source.name.trim().ifBlank { "${text("settings.playerProvider", "Player Provider")} ${index + 1}" }
             val cleanId = source.id.trim().ifBlank { "custom_${index + 1}" }
             sanitized += Source(cleanId, cleanName, trimmedUrl, source.isCustom)
         }
@@ -213,7 +216,7 @@ class SettingsController(
             if (!isValidHttpUrl(trimmedUrl)) {
                 return SettingsUpdateResult.Invalid("settings.urlRequired", "Please enter a valid URL before saving.")
             }
-            val cleanName = source.name.trim().ifBlank { "Playlist ${index + 1}" }
+            val cleanName = source.name.trim().ifBlank { "${text("playlists.type_label", "Playlist")} ${index + 1}" }
             val cleanId = source.id.trim().ifBlank { "m3u_${index + 1}" }
             sanitized += Source(cleanId, cleanName, trimmedUrl, source.isCustom)
         }
@@ -356,6 +359,7 @@ class SettingsController(
             return result
         }
 
+        /** Validates a `:port` authority suffix as an integer within TCP range `1..65535`. */
         private fun isValidPortSuffix(suffix: String): Boolean {
             if (!suffix.startsWith(":")) return false
             val port = suffix.drop(1).toIntOrNull() ?: return false

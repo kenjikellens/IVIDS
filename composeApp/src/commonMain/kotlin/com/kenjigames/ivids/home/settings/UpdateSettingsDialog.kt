@@ -55,6 +55,7 @@ internal class UpdateSettingsDialog(
         }
     }
 
+    /** Renders the update mode picker (`auto`, `manual`, `advanced`, `none`) with developer warning. */
     @Composable
     private fun ModeSelectorContent() {
         val modes = listOf(
@@ -85,6 +86,7 @@ internal class UpdateSettingsDialog(
         ).Content()
     }
 
+    /** Runs the GitHub Releases check and renders either update status or the developer build list. */
     @Composable
     private fun CheckAndReleasesContent() {
         val scope = rememberCoroutineScope()
@@ -93,6 +95,7 @@ internal class UpdateSettingsDialog(
         var result by remember { mutableStateOf<UpdateCheckResult?>(null) }
         var selectedRelease by remember { mutableStateOf<AppRelease?>(null) }
 
+        /** Starts an asynchronous update check against [AppUpdateClient]. */
         fun triggerCheck() {
             checking = true
             selectedRelease = null
@@ -292,6 +295,7 @@ internal class UpdateSettingsDialog(
         }
     }
 
+    /** Renders release changelog text and an optional platform download action for [release]. */
     @Composable
     private fun ReleaseNotesCard(release: AppRelease) {
         Text(

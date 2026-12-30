@@ -1,9 +1,17 @@
 package com.kenjigames.ivids.player
 
+/** Represents the next playback transition decided by [SourceSelection]. */
 sealed interface PlaybackStep {
+    /** Attempt native playback using [source] at 1-based [number] out of [total]. */
     data class Attempt(val source: StreamSource, val number: Int, val total: Int) : PlaybackStep
+
+    /** Present server selection after a manual attempt at [number] failed with [reason]. */
     data class ChooseServer(val number: Int, val reason: String) : PlaybackStep
+
+    /** Request a fresh batch of stream URLs after exhausting known candidates. */
     data object RefreshLinks : PlaybackStep
+
+    /** Fall back to the embedded web player when no native stream remains. */
     data object OpenWebPlayer : PlaybackStep
 }
 
@@ -17,6 +25,9 @@ class SourceSelection(initial: List<StreamSource>) {
     private var remaining = 0
     val size get() = sources.size
 
+    /** Returns an immutable snapshot of deduplicated candidate sources. */
+    fun sources(): List<StreamSource> = sources.toList()
+
     /** Maps the resolver's original URL to its deduplicated playback index. */
     fun indexOf(url: String): Int = sources.indexOfFirst { it.url == url }
 
@@ -29,6 +40,7 @@ class SourceSelection(initial: List<StreamSource>) {
         return if (sources.isEmpty()) PlaybackStep.OpenWebPlayer else attempt(initialIndex.coerceIn(sources.indices))
     }
 
+    /** Selects the 1-based candidate [number] manually without automatic fallback on failure. */
     fun select(number: Int): PlaybackStep.Attempt {
         require(number in 1..sources.size)
         manual = true
@@ -36,6 +48,7 @@ class SourceSelection(initial: List<StreamSource>) {
         return attempt(number - 1)
     }
 
+    /** Handles failure of [attempt] and returns the next [PlaybackStep], or `null` if stale. */
     fun failed(attempt: PlaybackStep.Attempt, reason: String, rateLimited: Boolean = false): PlaybackStep? {
         if (active !== attempt) return null
         active = null
@@ -48,6 +61,7 @@ class SourceSelection(initial: List<StreamSource>) {
         return PlaybackStep.RefreshLinks
     }
 
+    /** Appends newly discovered unique [links] and advances to the first new candidate. */
     fun refreshed(links: List<StreamSource>): PlaybackStep? {
         if (!refreshing) return null
         refreshing = false
@@ -58,6 +72,7 @@ class SourceSelection(initial: List<StreamSource>) {
         return if (sources.size == firstNew) PlaybackStep.OpenWebPlayer else attempt(firstNew)
     }
 
+    /** Builds an [PlaybackStep.Attempt] for zero-based [index] and marks it active. */
     private fun attempt(index: Int): PlaybackStep.Attempt =
         PlaybackStep.Attempt(sources[index], index + 1, sources.size).also { active = it }
 

@@ -99,6 +99,7 @@ internal class AppInfoDialog(
         }
     }
 
+    /** Renders one labeled metadata row inside the App Info details card. */
     @Composable
     private fun InfoRow(label: String, value: String) {
         Row(

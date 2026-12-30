@@ -18,7 +18,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.io.ByteArrayOutputStream
 
 /** Represents a remote subtitle track returned by the Stremio OpenSubtitles v3 addon. */
 data class ExternalSubtitle(
@@ -131,20 +130,25 @@ internal class OpenSubtitlesClient(
             val contentLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull()
             if (contentLength != null && contentLength > maxBytes) return null
             val channel = response.bodyAsChannel()
-            val out = ByteArrayOutputStream()
+            var accumulated = ByteArray(0)
             val buffer = ByteArray(8192)
             while (true) {
                 val read = channel.readAvailable(buffer, 0, buffer.size)
                 if (read < 0) break
                 if (read == 0) continue
-                if (out.size() + read > maxBytes) return null
-                out.write(buffer, 0, read)
+                if (accumulated.size + read > maxBytes) return null
+                val next = ByteArray(accumulated.size + read)
+                accumulated.copyInto(next)
+                buffer.copyInto(next, destinationOffset = accumulated.size, startIndex = 0, endIndex = read)
+                accumulated = next
             }
-            return out.toByteArray().decodeToString()
+            return accumulated.decodeToString()
         }
 
+        /** Extracts a string field from a JSON object, or returns `null`. */
         private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
 
+        /** Builds the default Ktor OkHttp client with bounded subtitle fetch timeouts. */
         private fun defaultClient(): HttpClient = HttpClient(OkHttp) {
             followRedirects = true
             install(HttpTimeout) {

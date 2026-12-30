@@ -26,12 +26,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.kenjigames.ivids.data.I18nCatalog
 import com.kenjigames.ivids.player.PlayerSession
 import com.kenjigames.ivids.player.StreamOptions
 import com.kenjigames.ivids.player.VideoEngine
 import kotlinx.coroutines.delay
 
-/** Reuses the actual engine settings while rendering the original live-only overlay. */
+/** Reuses the actual engine settings while rendering the original live-only fullscreen overlay. */
 internal class LivePlayerScreen(
     private val session: PlayerSession,
     private val engine: VideoEngine,
@@ -39,7 +40,8 @@ internal class LivePlayerScreen(
     private val hud: LiveHudController,
     private val mobile: Boolean,
     private val accent: Color = Color(0xff46d369),
-    private val webFallback: (() -> Unit)? = null
+    private val webFallback: (() -> Unit)? = null,
+    private val i18n: I18nCatalog? = null
 ) {
     private val settings = FocusRequester()
     private val retry = FocusRequester()
@@ -47,8 +49,13 @@ internal class LivePlayerScreen(
     private val options = StreamOptions(session, mobile, accent, ::back, live = true,
         dismissOutside = { session.dismissLiveOptions(); hud.reveal(false) }, webFallback = webFallback)
 
+    /** Resolves a localized label from [i18n] with a clean English fallback. */
+    private fun t(key: String, defaultText: String): String = i18n?.text(key, defaultText) ?: defaultText
+
+    /** Dismisses an open player drawer or returns from fullscreen playback to the guide. */
     private fun back() { session.back(); hud.reveal() }
 
+    /** Renders the fullscreen video surface, localized live HUD, media-key handlers, and error recovery actions. */
     @Composable
     fun Content(video: @Composable () -> Unit) {
         val focus = LocalFocusManager.current
@@ -58,11 +65,7 @@ internal class LivePlayerScreen(
         Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             if (event.key == Key.Escape || event.key == Key.Back) { back(); return@onPreviewKeyEvent true }
-            if (menu == null && event.key == Key.MediaPlayPause) {
-                session.noteInteraction()
-                if (engine.isPlaying) engine.pause() else engine.resume()
-                hud.reveal(); return@onPreviewKeyEvent true
-            }
+            if (menu == null && handleMediaKey(event.key)) return@onPreviewKeyEvent true
             if (menu != null && event.key == Key.DirectionLeft) { back(); return@onPreviewKeyEvent true }
             if (!hud.visible && menu == null) { hud.reveal(); return@onPreviewKeyEvent true }
             hud.reveal()
@@ -92,29 +95,62 @@ internal class LivePlayerScreen(
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                         0f to Color.Black.copy(alpha = .55f), .5f to Color.Transparent,
                         .72f to Color.Black.copy(alpha = .25f), 1f to Color.Black.copy(alpha = .84f))))
-                    Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(20.dp),
+                    Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = if (mobile) 14.dp else 20.dp, vertical = if (mobile) 12.dp else 20.dp),
                         horizontalArrangement = Arrangement.SpaceBetween) {
-                        Action(Icons.AutoMirrored.Filled.ArrowBack, "Back", click = ::back)
-                        Action(Icons.Filled.Settings, "Stream Options", Modifier.focusRequester(settings)) { session.openOptions() }
+                        Action(Icons.AutoMirrored.Filled.ArrowBack, t("details.back", "Back"), click = ::back)
+                        Action(Icons.Filled.Settings, t("livetv.streamOptions", "Stream Options"), Modifier.focusRequester(settings)) {
+                            session.openOptions()
+                        }
                     }
-                    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth(.7f).padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(42.dp).background(Color.White.copy(alpha = .08f), RoundedCornerShape(8.dp))
-                            .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(8.dp)).padding(5.dp), contentAlignment = Alignment.Center) {
+                    Row(
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth(if (mobile) 0.88f else 0.72f)
+                            .padding(horizontal = if (mobile) 16.dp else 24.dp, vertical = if (mobile) 18.dp else 24.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(if (mobile) 40.dp else 42.dp)
+                            .background(Color.White.copy(alpha = .08f), RoundedCornerShape(8.dp))
+                            .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(8.dp))
+                            .padding(5.dp), contentAlignment = Alignment.Center) {
                             if (channel.logo.isBlank()) Icon(Icons.Outlined.LiveTv, null, tint = Color.White)
                             else AsyncImage(channel.logo, null, Modifier.fillMaxSize())
                         }
-                        Column(Modifier.padding(start = 12.dp)) {
+                        Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(channel.name, color = Color.White, fontWeight = FontWeight.ExtraBold,
-                                fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            hud.program?.let { program -> Text(program.title, color = Color.White.copy(alpha = .82f),
-                                fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                fontSize = if (mobile) 17.sp else 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            hud.program?.let { program ->
+                                val range = hud.formattedTimeRange(program)
+                                val summary = if (range.isNotEmpty()) "${t("livetv.playingNow", "Playing Now")}: ${program.title} ($range)"
+                                else program.title
+                                Text(summary, color = Color.White.copy(alpha = .86f),
+                                    fontSize = if (mobile) 12.sp else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            hud.upcomingPrograms.firstOrNull()?.let { next ->
+                                val range = hud.formattedTimeRange(next)
+                                val summary = if (range.isNotEmpty()) "${t("livetv.upcoming", "Upcoming Programs")}: ${next.title} ($range)"
+                                else "${t("livetv.upcoming", "Upcoming Programs")}: ${next.title}"
+                                Text(summary, color = Color.White.copy(alpha = .66f),
+                                    fontSize = if (mobile) 11.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                 }
-                if (error != null) Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Channel offline", color = Color.White, fontSize = 20.sp)
-                    Button(onClick = { session.retry(); hud.reveal() }, modifier = Modifier.focusRequester(retry)) { Text("Retry") }
-                    webFallback?.let { TextButton(onClick = it) { Text("Use web player") } }
+                if (error != null) Column(
+                    Modifier.align(Alignment.Center).padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(t("livetv.streamOffline", "Channel offline"), color = Color.White, fontSize = if (mobile) 17.sp else 20.sp)
+                    Button(
+                        onClick = { session.retry(); hud.reveal() },
+                        modifier = Modifier.focusRequester(retry).heightIn(min = if (mobile) 48.dp else 40.dp)
+                    ) {
+                        Text(t("livetv.retry", "Retry"))
+                    }
+                    webFallback?.let {
+                        TextButton(onClick = it, modifier = Modifier.heightIn(min = 44.dp)) {
+                            Text(t("livetv.useWebPlayer", "Use web player"))
+                        }
+                    }
                 }
             }
         }
@@ -130,17 +166,57 @@ internal class LivePlayerScreen(
         }
     }
 
+    /** Handles hardware and keyboard media transport keys (`MediaPlay`, `MediaPause`, `MediaPlayPause`, `MediaStop`). */
+    private fun handleMediaKey(key: Key): Boolean = when (key) {
+        Key.MediaPlayPause -> {
+            session.noteInteraction()
+            if (engine.isPlaying) engine.pause() else engine.resume()
+            hud.reveal()
+            true
+        }
+        Key.MediaPlay -> {
+            session.noteInteraction()
+            if (!engine.isPlaying) engine.resume()
+            hud.reveal()
+            true
+        }
+        Key.MediaPause -> {
+            session.noteInteraction()
+            if (engine.isPlaying) engine.pause()
+            hud.reveal()
+            true
+        }
+        Key.MediaStop -> {
+            session.noteInteraction()
+            engine.stop()
+            back()
+            true
+        }
+        else -> false
+    }
+
+    /** Renders a borderless touch icon on mobile or a circular top-bar HUD action with D-pad focus border on TV/Desktop. */
     @Composable
     private fun Action(icon: ImageVector, label: String, modifier: Modifier = Modifier, click: () -> Unit) {
         var focused by remember { mutableStateOf(false) }
-        Surface(onClick = { hud.reveal(); click() }, color = Color.Black.copy(alpha = .6f), shape = CircleShape,
-            border = BorderStroke(if (focused) 2.dp else 1.dp, Color.White.copy(alpha = if (focused) 1f else .3f)),
-            modifier = modifier.size(44.dp).onFocusChanged { focused = it.isFocused }) {
+        val border = when {
+            mobile -> null
+            focused -> BorderStroke(2.dp, Color.White)
+            else -> BorderStroke(1.dp, Color.White.copy(alpha = .3f))
+        }
+        Surface(
+            onClick = { hud.reveal(); click() },
+            color = if (mobile) Color.Transparent else Color.Black.copy(alpha = .55f),
+            shape = CircleShape,
+            border = border,
+            modifier = modifier.size(44.dp).onFocusChanged { focused = it.isFocused }
+        ) {
             Box(contentAlignment = Alignment.Center) { Icon(icon, label, tint = Color.White) }
         }
     }
 }
 
+/** Renders a transient top-right channel name badge while zapping in fullscreen mode. */
 @Composable
 internal fun LiveZapBadge(name: String, accent: Color, modifier: Modifier) {
     Row(modifier.padding(top = 20.dp, end = 24.dp).widthIn(min = 160.dp)

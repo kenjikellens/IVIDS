@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,15 +27,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,11 +78,11 @@ internal data class SettingsPalette(
     val background: Color get() = if (isPhone) Color(0xff090909) else Color(0xff101010)
     val sectionSurface: Color get() = Color(0xff171717)
     val controlSurface: Color get() = Color(0xff222222)
-    val dialogSurface: Color get() = Color(0xff151515)
+    val dialogSurface: Color get() = if (isPhone) Color(0xff181818) else Color(0xff151515)
     val divider: Color get() = Color.White.copy(alpha = 0.09f)
     val mutedText: Color get() = Color(0xffa3a3a3)
-    val warningBg: Color get() = Color(0x33ff9800)
-    val warningText: Color get() = Color(0xffffcc80)
+    val warningBg: Color get() = Color(0x33ff6b35)
+    val warningText: Color get() = Color(0xffffb08f)
     val dangerBg: Color get() = Color(0xffb92b23)
     val focusBorder: BorderStroke get() = BorderStroke(2.dp, Color.White)
 
@@ -126,7 +131,7 @@ internal fun SettingsButton(
     )
 }
 
-/** Circular icon button with a `2.dp` white D-pad focus outline on Desktop and Television. */
+/** Icon button with a `2.dp` white D-pad focus outline on Desktop and Television, supporting circle or square shapes. */
 @Composable
 internal fun SettingsIconButton(
     onClick: () -> Unit,
@@ -136,23 +141,24 @@ internal fun SettingsIconButton(
     modifier: Modifier = Modifier,
     tint: Color = Color.White,
     containerColor: Color = palette.controlSurface,
+    shape: Shape = CircleShape,
     size: Dp = 40.dp
 ) {
     var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        shape = shape,
         color = if (focused && !palette.isPhone) Color.White.copy(alpha = 0.18f) else containerColor,
         border = if (focused && !palette.isPhone) palette.focusBorder else null,
         modifier = modifier.size(size).onFocusChanged { focused = it.isFocused }
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(18.dp))
         }
     }
 }
 
-/** Rounded category card container used on Desktop and Television settings screens. */
+/** Rounded category card container matching `global.css` Desktop/TV Settings sections. */
 @Composable
 internal fun SettingsSectionCard(
     title: String,
@@ -167,17 +173,22 @@ internal fun SettingsSectionCard(
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Icon(icon, null, tint = palette.accent, modifier = Modifier.size(20.dp))
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 2.dp)
+            ) {
+                Icon(icon, null, tint = Color.White.copy(alpha = 0.68f), modifier = Modifier.size(16.dp))
                 Text(
-                    title,
-                    color = Color.White,
-                    fontSize = if (palette.isTv) 20.sp else 17.sp,
+                    title.uppercase(),
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = if (palette.isTv) 15.sp else 13.sp,
+                    letterSpacing = 0.5.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
-            HorizontalDivider(color = palette.divider)
+            HorizontalDivider(color = Color.White.copy(alpha = 0.07f))
             content()
         }
     }
@@ -206,8 +217,8 @@ internal fun SettingsControlRow(
             Text(
                 title,
                 color = Color.White,
-                fontSize = if (palette.isTv) 17.sp else 15.sp,
-                fontWeight = FontWeight.Medium,
+                fontSize = if (palette.isTv) 17.sp else 16.sp,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -222,38 +233,64 @@ internal fun SettingsControlRow(
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             content = trailing
         )
     }
 }
 
-/** Flat touch navigation row with trailing chevron and bottom divider for Phone settings menus. */
+/** YouTube-style flat touch row with leading icon, label, muted value summary, trailing chevron, and hairline divider. */
 @Composable
 internal fun SettingsTouchRow(
     title: String,
     palette: SettingsPalette,
+    leadingIcon: ImageVector? = null,
     subtitle: String? = null,
+    showDivider: Boolean = true,
     onClick: () -> Unit
 ) {
     Surface(onClick = onClick, color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (leadingIcon != null) {
+                Icon(
+                    leadingIcon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.78f),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = Color.White, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    title,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
                 if (!subtitle.isNullOrBlank()) {
-                    Text(subtitle, color = palette.mutedText, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        subtitle,
+                        color = palette.mutedText,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = palette.mutedText)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = palette.mutedText, modifier = Modifier.size(20.dp))
         }
     }
-    HorizontalDivider(color = palette.divider)
+    if (showDivider) {
+        HorizontalDivider(color = palette.divider)
+    }
 }
 
-/** Selectable option row or card supporting checkmark indicator and Desktop/TV focus outline. */
+/** Selectable option row or card supporting checkmark indicator, accent selection, and Desktop/TV focus outline. */
 @Composable
 internal fun SettingsOptionItem(
     label: String,
@@ -266,16 +303,20 @@ internal fun SettingsOptionItem(
     var focused by remember { mutableStateOf(false) }
     val shape = if (palette.isPhone) RoundedCornerShape(0.dp) else RoundedCornerShape(10.dp)
     val bgColor = when {
-        selected && !palette.isPhone -> palette.accent.copy(alpha = 0.2f)
-        selected && palette.isPhone -> Color.White.copy(alpha = 0.08f)
+        selected && palette.isPhone -> palette.accent.copy(alpha = 0.09f)
+        selected && !palette.isPhone -> palette.accent.copy(alpha = 0.14f)
         focused && !palette.isPhone -> Color.White.copy(alpha = 0.12f)
         palette.isPhone -> Color.Transparent
         else -> palette.controlSurface
     }
     val border = when {
         focused && !palette.isPhone -> palette.focusBorder
-        selected && !palette.isPhone -> BorderStroke(1.dp, palette.accent)
+        selected && !palette.isPhone -> BorderStroke(2.dp, palette.accent)
         else -> null
+    }
+    val labelColor = when {
+        selected -> palette.accent
+        else -> Color.White
     }
     Column(modifier.fillMaxWidth()) {
         Surface(
@@ -286,14 +327,17 @@ internal fun SettingsOptionItem(
             modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }
         ) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = if (palette.isPhone) 54.dp else 52.dp)
+                    .padding(horizontal = if (palette.isPhone) 18.dp else 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 if (leading != null) leading()
                 Text(
                     label,
-                    color = Color.White,
+                    color = labelColor,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     fontSize = if (palette.isTv) 16.sp else 15.sp,
                     modifier = Modifier.weight(1f),
@@ -304,7 +348,7 @@ internal fun SettingsOptionItem(
                     Icon(
                         Icons.Filled.Check,
                         contentDescription = null,
-                        tint = if (palette.isPhone) Color.White else palette.accent,
+                        tint = palette.accent,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -316,7 +360,8 @@ internal fun SettingsOptionItem(
     }
 }
 
-/** Shared modal dialog shell with back button, optional scroll body, error banner, and footer actions. */
+/** Shared modal shell rendering a YouTube-style bottom sheet on Phone and a centered dialog on Desktop/TV. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsDialogShell(
     title: String,
@@ -328,35 +373,34 @@ internal fun SettingsDialogShell(
     onApply: (() -> Unit)? = null,
     errorText: String? = null,
     maxWidth: Dp = 560.dp,
+    edgeToEdgeMobile: Boolean = false,
     scrollableBody: Boolean = true,
     body: @Composable ColumnScope.() -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = palette.dialogSurface,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-            modifier = Modifier
-                .padding(horizontal = if (palette.isPhone) 12.dp else 24.dp, vertical = 20.dp)
-                .widthIn(max = maxWidth)
-                .fillMaxWidth()
-                .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown &&
-                        (event.key == Key.Escape || event.key == Key.Back)
-                    ) {
-                        onDismiss()
-                        true
-                    } else false
-                }
+    if (palette.isPhone) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+            containerColor = palette.dialogSurface,
+            contentColor = Color.White,
+            scrimColor = Color.Black.copy(alpha = 0.7f),
+            dragHandle = {
+                BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.28f))
+            }
         ) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Row(
-                    Modifier.fillMaxWidth(),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     SettingsIconButton(
                         onClick = onDismiss,
@@ -369,56 +413,142 @@ internal fun SettingsDialogShell(
                     Text(
                         title,
                         color = Color.White,
-                        fontSize = if (palette.isTv) 22.sp else 19.sp,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                 }
+                HorizontalDivider(color = palette.divider)
                 val bodyModifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = if (palette.isTv) 480.dp else 440.dp)
+                    .heightIn(max = 460.dp)
+                    .then(if (!edgeToEdgeMobile) Modifier.padding(horizontal = 16.dp) else Modifier)
                     .then(if (scrollableBody) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                Column(bodyModifier, verticalArrangement = Arrangement.spacedBy(10.dp), content = body)
+                Column(bodyModifier, verticalArrangement = Arrangement.spacedBy(if (edgeToEdgeMobile) 0.dp else 10.dp), content = body)
 
                 if (!errorText.isNullOrBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = palette.dangerBg.copy(alpha = 0.25f),
-                        border = BorderStroke(1.dp, palette.dangerBg),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            errorText,
-                            color = Color(0xffffb4ab),
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
+                    ErrorBanner(errorText, palette, Modifier.padding(horizontal = 16.dp))
                 }
-
                 if (cancelLabel != null || (applyLabel != null && onApply != null)) {
+                    DialogFooter(cancelLabel, applyLabel, onApply, onDismiss, palette, Modifier.padding(horizontal = 16.dp))
+                }
+            }
+        }
+    } else {
+        Dialog(
+            onDismissRequest = onDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = palette.dialogSurface,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                modifier = Modifier
+                    .padding(horizontal = 24.dp, vertical = 20.dp)
+                    .widthIn(max = maxWidth)
+                    .fillMaxWidth()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown &&
+                            (event.key == Key.Escape || event.key == Key.Back)
+                        ) {
+                            onDismiss()
+                            true
+                        } else false
+                    }
+            ) {
+                Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        if (cancelLabel != null) {
-                            SettingsButton(onClick = onDismiss, palette = palette) {
-                                Text(cancelLabel, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        if (cancelLabel != null && applyLabel != null && onApply != null) {
-                            Spacer(Modifier.width(10.dp))
-                        }
-                        if (applyLabel != null && onApply != null) {
-                            SettingsButton(onClick = onApply, palette = palette, primary = true) {
-                                Text(applyLabel, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        SettingsIconButton(
+                            onClick = onDismiss,
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = backContentDescription,
+                            palette = palette,
+                            containerColor = Color.Transparent,
+                            size = 38.dp
+                        )
+                        Text(
+                            title,
+                            color = Color.White,
+                            fontSize = if (palette.isTv) 22.sp else 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    val bodyModifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = if (palette.isTv) 480.dp else 440.dp)
+                        .then(if (scrollableBody) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                    Column(bodyModifier, verticalArrangement = Arrangement.spacedBy(10.dp), content = body)
+
+                    if (!errorText.isNullOrBlank()) {
+                        ErrorBanner(errorText, palette)
+                    }
+
+                    if (cancelLabel != null || (applyLabel != null && onApply != null)) {
+                        DialogFooter(cancelLabel, applyLabel, onApply, onDismiss, palette)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Renders the validation error banner inside modal dialogs and bottom sheets. */
+@Composable
+private fun ErrorBanner(
+    errorText: String,
+    palette: SettingsPalette,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = palette.dangerBg.copy(alpha = 0.25f),
+        border = BorderStroke(1.dp, palette.dangerBg),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Text(
+            errorText,
+            color = Color(0xffffb4ab),
+            fontSize = 13.sp,
+            modifier = Modifier.padding(10.dp)
+        )
+    }
+}
+
+/** Renders the Cancel and Apply footer action row inside settings dialogs and sheets. */
+@Composable
+private fun DialogFooter(
+    cancelLabel: String?,
+    applyLabel: String?,
+    onApply: (() -> Unit)?,
+    onDismiss: () -> Unit,
+    palette: SettingsPalette,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (cancelLabel != null) {
+            SettingsButton(onClick = onDismiss, palette = palette) {
+                Text(cancelLabel, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (cancelLabel != null && applyLabel != null && onApply != null) {
+            Spacer(Modifier.width(10.dp))
+        }
+        if (applyLabel != null && onApply != null) {
+            SettingsButton(onClick = onApply, palette = palette, primary = true) {
+                Text(applyLabel, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -447,11 +577,11 @@ internal fun SettingsTextField(
         visualTransformation = visualTransformation,
         trailingIcon = trailingIcon,
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = palette.accent,
+            focusedBorderColor = if (palette.isPhone) palette.accent else Color.White,
             unfocusedBorderColor = Color.White.copy(alpha = 0.24f),
             focusedTextColor = Color.White,
             unfocusedTextColor = Color.White,
-            focusedLabelColor = palette.accent,
+            focusedLabelColor = if (palette.isPhone) palette.accent else Color.White,
             unfocusedLabelColor = palette.mutedText,
             cursorColor = palette.accent,
             focusedContainerColor = Color(0xff101010),
@@ -464,7 +594,7 @@ internal fun SettingsTextField(
     )
 }
 
-/** Reusable modal picker for discrete options, auto-applying on Phone and confirming on Desktop/TV. */
+/** Reusable modal picker for discrete options, auto-applying on Phone sheets and confirming on Desktop/TV. */
 internal class SettingsChoiceDialog<T>(
     private val title: String,
     private val options: List<Pair<T, String>>,
@@ -486,6 +616,7 @@ internal class SettingsChoiceDialog<T>(
             backContentDescription = controller.text("details.back", "Back"),
             cancelLabel = if (palette.isPhone) null else controller.text("common.cancel", "Cancel"),
             applyLabel = if (palette.isPhone) null else controller.text("common.apply", "Apply"),
+            edgeToEdgeMobile = palette.isPhone,
             onApply = if (palette.isPhone) null else ({ onConfirm(selected) })
         ) {
             options.forEach { (value, label) ->
@@ -505,8 +636,10 @@ internal class SettingsChoiceDialog<T>(
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = palette.warningBg,
-                    border = BorderStroke(1.dp, Color(0xffff9800).copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
+                    border = BorderStroke(1.dp, Color(0xffff6b35).copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (palette.isPhone) Modifier.padding(horizontal = 16.dp, vertical = 8.dp) else Modifier)
                 ) {
                     Text(
                         warning,

@@ -1,24 +1,33 @@
 package com.kenjigames.ivids.livetv
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.*
-import com.kenjigames.ivids.home.HomeLayout
-import com.kenjigames.ivids.data.DesktopLibrary
+import com.kenjigames.ivids.data.I18nCatalog
 import com.kenjigames.ivids.data.LibraryStore
+import com.kenjigames.ivids.data.PersistedLiveState
 import com.kenjigames.ivids.data.Profile
+import com.kenjigames.ivids.home.HomeLayout
 import com.kenjigames.ivids.player.*
 import java.io.File
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 import kotlinx.coroutines.*
 
-internal class DesktopLive(private val exitGuide: () -> Unit, private val host: GuideHost = GuideHost(),
-                  private val fixtureGuide: LiveGuide? = null,
-                  private val fixturePreview: ((PreviewState, Boolean) -> Unit)? = null,
-                  private val fixtureStage: ((NativeButtonStage) -> Unit)? = null) : LiveNavigation {
+/** Coordinates the desktop Compose Live TV guide, inline preview, fullscreen player, and web fallback handoff. */
+internal class DesktopLive(
+    private val exitGuide: () -> Unit,
+    private val host: GuideHost = GuideHost(),
+    private val fixtureGuide: LiveGuide? = null,
+    private val fixturePreview: ((PreviewState, Boolean) -> Unit)? = null,
+    private val fixtureStage: ((NativeButtonStage) -> Unit)? = null
+) : LiveNavigation {
     private val library = host.library
     private var guide by mutableStateOf(LiveGuide(emptyList()))
     private val playback = LivePlayback { guide }
@@ -30,7 +39,7 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
     private var error by mutableStateOf(false)
     private var storage: LibraryStore? = null
     private var owner = Profile.GUEST_ID
-    private var hostedPreviewHandoff: ((LiveChannel) -> Boolean)? = null
+    private var i18nCatalog by mutableStateOf<I18nCatalog?>(null)
     private var fallbackPending by mutableStateOf(false)
     private var fallbackError by mutableStateOf(false)
 
@@ -38,7 +47,7 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
     private var nextFallbackId = 0
     private var uncancelledFallbackId: Int? = null
 
-    /** The parent receives a commit only from the same authoritative guide/mode/selection visit. */
+    /** Hands the current authorized channel off to Electron's web player as an explicit fallback. */
     private fun useWebPlayer(channel: LiveChannel, scope: CoroutineScope, engine: DesktopVideoEngine): Boolean {
         if (!host.fallbackAvailable || fallbackPending || nextFallbackId >= 1_000_000_000 || !media.isCurrent(engine)) return false
         val active = guide
@@ -101,11 +110,13 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
         return true
     }
 
+    /** Opens a local M3U/JSON playlist file in standalone desktop mode. */
     fun open(input: File) { if (fixtureGuide == null) { routeRevision++; file = input } }
 
     /** Opens the existing profile settings in the host or a local file in standalone mode. */
     override fun settings() {
         routeRevision++
+        persistLiveState()
         if (fixtureGuide != null) return exitGuide()
         if (host.settings()) return exitGuide()
         val chooser = JFileChooser(file?.parentFile)
@@ -122,6 +133,7 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
             error = true
         }
     }
+
     /** Handles window-level Escape even when the preview has no Compose focus. */
     fun handleGuideBack(): Boolean {
         if (error || fallbackError) return false
@@ -129,35 +141,65 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
             playback.back()
             return true
         }
-        if (guide.searchQuery.isNotEmpty()) guide.search("") else back()
+        if (guide.searchQuery.isNotEmpty()) {
+            guide.search("")
+            persistLiveState()
+        } else {
+            back()
+        }
         return true
     }
 
-    override fun back() { routeRevision++; exitGuide() }
+    /** Persists the active filter/selection and exits the desktop Live TV window. */
+    override fun back() {
+        routeRevision++
+        persistLiveState()
+        exitGuide()
+    }
 
+    /** Reports whether playback or handoff interactions are currently unlocked. */
     override fun canPlay(): Boolean = !fallbackPending
 
+    /** Opens native fullscreen playback first in every desktop mode, reserving web fallback for explicit errors or user choice. */
     override fun play(channel: LiveChannel, channels: List<LiveChannel>) {
         if (!canPlay()) return
-        if (host.canonicalLive && hostedPreviewHandoff?.invoke(channel) == true) return
+        persistLiveState()
         playback.play(channel, channels)
     }
 
-    /** Combines the active profile's providers and regional catalog without persisting URLs. */
-    private suspend fun regional(db: LibraryStore, personal: List<LiveSource>) {
-        val sources = withContext(Dispatchers.IO) {
+    /** Combines the active profile's providers, curated sports, and regional catalog without persisting URLs. */
+    private suspend fun regional(
+        db: LibraryStore,
+        personal: List<LiveSource>,
+        loadedI18n: I18nCatalog,
+        savedState: PersistedLiveState?
+    ) {
+        val (sources, sportsIds, curatedSports, brokenFilter) = withContext(Dispatchers.IO) {
             val resource = checkNotNull(javaClass.getResourceAsStream("/regional-sources.js"))
-            personal + resource.bufferedReader().use { LiveCatalog().read(it.readText()) }
+            val catalog = personal + resource.bufferedReader().use { LiveCatalog().read(it.readText()) }
+            val sportsModule = javaClass.getResourceAsStream("/sports-provider.js")?.bufferedReader()?.use { it.readText() }
+            val legacyIds = sportsModule?.let { SportsLegacyIds().read(it) } ?: DesktopSportIds().read()
+            val sportsChannels = sportsModule?.let { SportsProviderCatalog.parse(it) }.orEmpty()
+            val brokenJson = javaClass.getResourceAsStream("/broken-channels.json")?.bufferedReader()?.use { it.readText() }
+                ?: File("app/src/main/assets/main/logic/livetv/broken-channels.json").takeIf { it.isFile }?.readText()
+                ?: ""
+            Quadruple(catalog, legacyIds, sportsChannels, BrokenChannelFilter.fromJson(brokenJson))
         }
         val transport = HttpPlaylistTransport()
         try {
-            val repository = LiveRepository(transport)
-            val sports = DesktopSportIds().read()
+            val repository = LiveRepository(transport, brokenFilter = brokenFilter)
+            var restoredInitial = false
             while (currentCoroutineContext().isActive) {
-                repository.loadWithSports(sources, sports) { channels ->
-                    val next = withContext(Dispatchers.Default) { LiveGuide(channels) }
+                repository.loadWithSports(sources, sportsIds, curatedSports) { channels ->
+                    val next = withContext(Dispatchers.Default) { LiveGuide(channels, i18n = loadedI18n) }
                     db.bindGuide(owner, next)
-                    next.restore(guide.snapshot())
+                    val targetState = if (!restoredInitial && guide.channels.isEmpty() && savedState != null) {
+                        restoredInitial = true
+                        LiveGuideState(savedState.categoryKey, savedState.searchQuery, savedState.lastChannelId.ifBlank { null }, 0)
+                    } else {
+                        guide.snapshot()
+                    }
+                    next.restore(targetState)
                     guide = next
                     error = false
                 }
@@ -168,12 +210,37 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
         }
     }
 
-    /** Prioritizes explicit files, then profile providers, remembered files and the public catalog. */
+    /** Loads the packaged [I18nCatalog] for [languageCode] with English fallback. */
+    private fun loadI18nCatalog(languageCode: String): I18nCatalog {
+        val fallback = resourceText("/lang/en.json").orEmpty()
+        val primary = if (languageCode.equals("en", ignoreCase = true)) fallback
+        else resourceText("/lang/$languageCode.json") ?: fallback
+        return I18nCatalog(primary, fallback)
+    }
+
+    /** Reads a UTF-8 classpath resource when bundled in the desktop distribution. */
+    private fun resourceText(path: String): String? =
+        javaClass.getResourceAsStream(path)?.bufferedReader()?.use { it.readText() }
+
+    /** Persists the current category, search query, and selected channel ID to SQLite. */
+    private fun persistLiveState(activeGuide: LiveGuide = guide) {
+        if (fixtureGuide != null || activeGuide.channels.isEmpty()) return
+        val db = storage ?: return
+        runCatching {
+            db.saveLiveState(
+                owner,
+                PersistedLiveState(activeGuide.categoryKey, activeGuide.searchQuery, activeGuide.selected?.id.orEmpty())
+            )
+        }
+    }
+
+    /** Prioritizes explicit files, then canonical host catalogs, profile providers, remembered files, and the public catalog. */
     @Composable
     fun Content() {
         DisposableEffect(Unit) {
             onDispose {
                 routeRevision++
+                persistLiveState()
                 storage?.close()
                 storage = null
                 file = null
@@ -203,20 +270,31 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
                 val active = db.activeId()
                 if (active != owner) { playback.exit(); guide = LiveGuide(emptyList()) }
                 owner = active
+                val loadedI18n = withContext(Dispatchers.IO) { loadI18nCatalog(db.globalSettings().language) }
+                i18nCatalog = loadedI18n
+                val savedState = db.loadLiveState(owner)
                 if (host.canonicalLive) {
                     val loaded = withContext(Dispatchers.IO) { host.readCanonicalGuide(active) }
+                    loaded.localize(loadedI18n)
                     db.bindGuide(owner, loaded)
+                    savedState?.let {
+                        loaded.restore(LiveGuideState(it.categoryKey, it.searchQuery, it.lastChannelId.ifBlank { null }, 0))
+                    }
                     guide = loaded
                     error = false
                     return@LaunchedEffect
                 }
                 val personal = if (input == null) withContext(Dispatchers.IO) { library.sources.read(active) } else emptyList()
                 val source = input ?: if (personal.isEmpty()) db.lastFile(owner)?.let(::File)?.takeIf { it.isFile } else null
-                if (source == null) regional(db, personal)
+                if (source == null) regional(db, personal, loadedI18n, savedState)
                 else {
                     val loaded = withContext(Dispatchers.IO) { DesktopGuideFile(source).read() }
                     require(loaded.channels.isNotEmpty())
+                    loaded.localize(loadedI18n)
                     db.bindGuide(owner, loaded, source.absolutePath)
+                    savedState?.let {
+                        loaded.restore(LiveGuideState(it.categoryKey, it.searchQuery, it.lastChannelId.ifBlank { null }, 0))
+                    }
                     guide = loaded
                 }
                 error = false
@@ -231,7 +309,11 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
         }
         val epg = remember { NativeEpg() }
         DisposableEffect(epg) { onDispose { epg.close() } }
+        val activeI18n = i18nCatalog
         val uiState = key(guide) { rememberLiveGuideUiState(guide) }
+        LaunchedEffect(guide, guide.categoryKey, guide.searchQuery, guide.selected?.id) {
+            persistLiveState(guide)
+        }
         val channel = playback.channel
         if (channel == null) {
             val selected = guide.selected
@@ -247,18 +329,29 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
                     delay(60_000)
                 }
             }
-            val screen = remember(guide) { LiveScreen(guide, HomeLayout.Desktop, this) }
+            val screen = remember(guide, activeI18n) { LiveScreen(guide, HomeLayout.Desktop, this, i18n = activeI18n) }
             screen.Content(uiState, detailsEntered = fixtureStage?.let { stage -> { stage(NativeButtonStage.DETAILS_ENTERED) } }) {
                 key(mediaRevision) { Preview(it) }
             }
-        } else playback.Content { key(mediaRevision) { Watch(it, epg) } }
-        if (error || fallbackError) androidx.compose.material3.AlertDialog(
+        } else playback.Content { key(mediaRevision) { Watch(it, epg, activeI18n) } }
+        if (error || fallbackError) AlertDialog(
             onDismissRequest = { error = false; fallbackError = false },
-            text = { Text(if (fallbackError) "Web player unavailable" else "Could not read or save the channel list.") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { error = false; fallbackError = false }) { Text("OK") } }
+            text = {
+                Text(
+                    if (fallbackError) activeI18n?.text("error.contentLoadFailed", "Web player unavailable") ?: "Web player unavailable"
+                    else activeI18n?.text("livetv.noChannels", "Could not read or save the channel list.")
+                        ?: "Could not read or save the channel list."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { error = false; fallbackError = false }) {
+                    Text(activeI18n?.text("common.close", "OK") ?: "OK")
+                }
+            }
         )
     }
 
+    /** Renders the muted desktop preview surface with optional web-player fallback on failure. */
     @Composable
     private fun Preview(channel: LiveChannel) {
         fixtureStage?.invoke(NativeButtonStage.PREVIEW_ENTERED)
@@ -277,17 +370,9 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
         fixtureStage?.invoke(NativeButtonStage.ENGINE_CREATED)
         DisposableEffect(engine) {
             media.mount(engine)
-            val handoff: (LiveChannel) -> Boolean = { selected ->
-                // The selected row may change before Compose recomposes its preview. Release the
-                // actual owned current engine; useWebPlayer validates the exact selected guide row.
-                if (host.canonicalLive && host.fallbackAvailable && media.isCurrent(engine)) {
-                    useWebPlayer(selected, scope, engine)
-                } else false
-            }
-            if (host.canonicalLive) hostedPreviewHandoff = handoff
             onDispose {
-                if (hostedPreviewHandoff === handoff) hostedPreviewHandoff = null
-                preview.detach(); media.unmount(engine)
+                preview.detach()
+                media.unmount(engine)
             }
         }
         var initializationFailed by remember(engine) { mutableStateOf(false) }
@@ -306,15 +391,20 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
         } else null)
     }
 
-    /** Keeps zapping on the original list and resolves the selection against the updated guide. */
+    /** Keeps zapping on the original list and opens native fullscreen [LivePlayerScreen] first. */
     @Composable
-    private fun Watch(channel: LiveChannel, epg: NativeEpg) {
+    private fun Watch(channel: LiveChannel, epg: NativeEpg, i18n: I18nCatalog?) {
         val scope = rememberCoroutineScope()
         val request = playback.generation
         val session = remember { playback.session(channel, scope) }
         val engine = remember { DesktopVideoEngine(session::ready, session::failed) }
-        val screen = remember { LivePlayerScreen(session, engine, channel, playback.hud, mobile = false,
-            webFallback = if (host.fallbackAvailable) ({ useWebPlayer(channel, scope, engine); Unit }) else null) }
+        val screen = remember(channel, i18n) {
+            LivePlayerScreen(
+                session, engine, channel, playback.hud, mobile = false,
+                webFallback = if (host.fallbackAvailable) ({ useWebPlayer(channel, scope, engine); Unit }) else null,
+                i18n = i18n
+            )
+        }
         var started by remember { mutableStateOf(false) }
         DisposableEffect(session) {
             media.mount(engine)
@@ -334,8 +424,10 @@ internal class DesktopLive(private val exitGuide: () -> Unit, private val host: 
             }
         }
         if (started) screen.Content { DesktopVideoSurface(engine) }
-        else Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
-            androidx.compose.material3.CircularProgressIndicator()
+        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
         }
     }
+
+    private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 }

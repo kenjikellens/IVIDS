@@ -1,0 +1,151 @@
+package com.kenjigames.ivids.data
+
+import kotlin.io.path.createTempDirectory
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Verifies [I18nCatalog] localization fallback and [SettingsRepository] encrypted persistence round-trips. */
+class SettingsRepositoryTest {
+    private val folder = createTempDirectory("ivids-settings-repo").toFile()
+    private val factory = DesktopLibrary(folder)
+
+    /** Removes the temporary test SQLite directory after each test. */
+    @AfterTest
+    fun clean() {
+        folder.deleteRecursively()
+    }
+
+    /** Verifies 37 supported languages, RTL detection, English fallback, and placeholder substitution. */
+    @Test
+    fun i18nCatalogResolvesFallbacksFormattingAndRtl() {
+        assertEquals(37, I18nCatalog.AVAILABLE_LANGUAGES.size)
+        val fallback = """{"settings":{"title":"Settings","serversCount":"{count} Servers","empty":"   "}}"""
+        val primary = """{"settings":{"title":"Instellingen"}}"""
+        val catalog = I18nCatalog(primary, fallback)
+
+        assertEquals("Instellingen", catalog.text("settings.title", "Fallback"))
+        assertEquals("{count} Servers", catalog.text("settings.serversCount", "Fallback"))
+        assertEquals("Custom Default", catalog.text("settings.empty", "Custom Default"))
+        assertEquals("Missing Key", catalog.text("settings.unknown", "Missing Key"))
+        assertEquals("7 Servers", catalog.format("settings.serversCount", "0", "count" to "7"))
+        assertTrue(catalog.isRtl("ar"))
+        assertTrue(catalog.isRtl("FA"))
+        assertTrue(catalog.isRtl("he"))
+        assertFalse(catalog.isRtl("en"))
+    }
+
+    /** Verifies GlobalSettings round-trips through SecurePreferenceStore and SQLite with clamping. */
+    @Test
+    fun globalSettingsRoundTripAndClamping() {
+        val secure = InMemorySecurePreferenceStore()
+        val repo = SettingsRepository({ factory.open() }, secure)
+
+        val initial = repo.loadGlobal()
+        assertEquals("en", initial.language)
+        assertEquals("1.0", initial.uiScale)
+        assertEquals(100, initial.delayAction)
+
+        repo.saveGlobal(GlobalSettings(language = "nl", updateMode = "advanced", uiScale = "3.4", delayAction = 5000))
+        val reloaded = repo.loadGlobal()
+        assertEquals("nl", reloaded.language)
+        assertEquals("advanced", reloaded.updateMode)
+        assertEquals("2.0", reloaded.uiScale)
+        assertEquals(2000, reloaded.delayAction)
+
+        // Ensure SQLite row also received the normalized values when secure store is absent.
+        val dbOnlyRepo = SettingsRepository({ factory.open() }, InMemorySecurePreferenceStore())
+        val fromDb = dbOnlyRepo.loadGlobal()
+        assertEquals("nl", fromDb.language)
+        assertEquals("2.0", fromDb.uiScale)
+        assertEquals(2000, fromDb.delayAction)
+    }
+
+    /** Verifies profile settings, Real-Debrid key isolation, `.env` backup fallback, and Xtream lifecycle. */
+    @Test
+    fun profileSettingsRoundTripSecretsAndXtream() {
+        val secure = InMemorySecurePreferenceStore(envBackupToken = "env-backup-token")
+        val repo = SettingsRepository({ factory.open() }, secure)
+
+        val initial = repo.loadProfile(Profile.GUEST_ID)
+        assertFalse(initial.apiKeyConfigured)
+        assertTrue(initial.envBackupAvailable)
+        assertEquals("env-backup-token", repo.loadDebridApiKey(Profile.GUEST_ID))
+        assertEquals(AppConstants.defaultPlayerProviders().size, initial.settings.playerProviders.size)
+
+        val customProviders = listOf(Source("custom_1", "My Server", "https://stream.example.org/embed", true))
+        val playlists = listOf(Source("m3u_1", "Main TV", "https://tv.example.org/list.m3u", true))
+        val nextSettings = ProfileSettings(
+            playerProviders = customProviders,
+            debridConfig = DebridConfig("https://torrentio.example.org", "https://http.example.org"),
+            uiScale = "0.2",
+            accentColor = "#00d4ff",
+            m3uPlaylists = playlists,
+            includeAdult = true,
+            dataSaver = true
+        )
+        repo.saveProfile(
+            owner = "alice",
+            settings = nextSettings,
+            apiKeyUpdate = "rd-secret-key",
+            xtreamUpdate = XtreamConfig("https://xtream.example.org:8080", "aliceUser", "alicePass")
+        )
+
+        val loaded = repo.loadProfile("alice")
+        assertTrue(loaded.apiKeyConfigured)
+        assertEquals("rd-secret-key", repo.loadDebridApiKey("alice"))
+        assertEquals("#00d4ff", loaded.settings.accentColor)
+        assertEquals("0.5", loaded.settings.uiScale)
+        assertTrue(loaded.settings.includeAdult)
+        assertTrue(loaded.settings.dataSaver)
+        assertEquals(listOf("direct_http", "debrid_primary", "embed_servers"), loaded.settings.playbackSourceOrder)
+        assertEquals("https://stream.example.org/embed", loaded.settings.playerBaseUrl)
+        assertEquals("https://tv.example.org/list.m3u", loaded.settings.m3uUrl)
+        assertNotNull(loaded.xtream)
+        assertEquals("aliceUser", loaded.xtream?.username)
+
+        // Updating non-secret settings without apiKeyUpdate preserves existing secret and Xtream credentials.
+        repo.saveProfile("alice", loaded.settings)
+        assertEquals("rd-secret-key", repo.loadDebridApiKey("alice"))
+        assertNotNull(repo.loadProfile("alice").xtream)
+
+        // Clearing Xtream removes only Xtream fields while preserving API key and preferences.
+        repo.saveProfile("alice", loaded.settings, clearXtream = true)
+        val afterClear = repo.loadProfile("alice")
+        assertNull(afterClear.xtream)
+        assertTrue(afterClear.apiKeyConfigured)
+    }
+
+    /** Verifies legacy single `m3uUrl` payloads migrate automatically into `m3uPlaylists`. */
+    @Test
+    fun legacyM3uUrlMigratesIntoPlaylists() {
+        val secure = InMemorySecurePreferenceStore()
+        secure.setString("ivids-anon-settings", """{"m3uUrl":"https://legacy.example.org/iptv.m3u"}""")
+        val repo = SettingsRepository({ factory.open() }, secure)
+
+        val loaded = repo.loadProfile(Profile.GUEST_ID)
+        assertEquals(1, loaded.settings.m3uPlaylists.size)
+        assertEquals("https://legacy.example.org/iptv.m3u", loaded.settings.m3uPlaylists.single().url)
+    }
+
+    private class InMemorySecurePreferenceStore(
+        private val envBackupToken: String? = null
+    ) : SecurePreferenceStore {
+        private val entries = mutableMapOf<String, String>()
+
+        override fun getString(key: String): String? = entries[key]
+
+        override fun setString(key: String, value: String): Boolean {
+            entries[key] = value
+            return true
+        }
+
+        override fun hasEnvDebridBackup(): Boolean = !envBackupToken.isNullOrBlank()
+
+        override fun resolveEnvDebridToken(): String? = envBackupToken
+    }
+}

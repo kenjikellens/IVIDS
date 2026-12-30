@@ -145,9 +145,9 @@ internal class SourceListEditorDialog(
                 onClick = {
                     errorText = null
                     val defaultName = if (mode == SourceListMode.PlayerProviders) {
-                        "Custom Server $nextCustomCounter"
+                        "${controller.text("settings.playerProvider", "Player Provider")} $nextCustomCounter"
                     } else {
-                        "Custom Playlist $nextCustomCounter"
+                        "${controller.text("playlists.type_label", "Playlist")} $nextCustomCounter"
                     }
                     val newEntry = Source(
                         id = "custom_${nextCustomCounter++}",
@@ -224,6 +224,7 @@ internal class SourceListEditorDialog(
         }
     }
 
+    /** Renders one editable provider or playlist card with reorder and custom-only delete controls. */
     @Composable
     private fun SourceEntryCard(
         index: Int,

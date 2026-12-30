@@ -1,7 +1,9 @@
 package com.kenjigames.ivids.livetv
 
+import com.kenjigames.ivids.data.XtreamConfig
 import java.io.ByteArrayOutputStream
 import java.time.Instant
+import java.util.Base64
 import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
@@ -83,5 +85,62 @@ class DesktopEpgTest {
             assertEquals(EpgLookupResult.Resolved(emptyList()), empty.programs("known.be"))
             assertEquals(EpgLookupResult.Unavailable, empty.programs("unknown.be"))
         } finally { empty.close() }
+    }
+
+    /** Verifies `guides.json` feed resolution, language-based epgshare01 fallback, and Xtream short EPG parsing. */
+    @Test fun guidesMetadataLanguageFallbackAndXtreamShortEpg() = runBlocking {
+        val nowSec = System.currentTimeMillis() / 1000L
+        val encodedTitle = Base64.getEncoder().encodeToString("Live Match".toByteArray(Charsets.UTF_8))
+        val epg = NativeEpg(object : GuideScheduleTransport {
+            override suspend fun fetch(url: String): GuideSchedule = GuideSchedule(emptyMap(), emptySet())
+            override suspend fun fetchText(url: String): String = when {
+                url == "https://iptv-org.github.io/api/guides.json" -> """[
+                    {"channel":"NPO1.nl","feed":"HD","lang":"nld"},
+                    {"channel":"CustomFeed","feed":"","lang":"fra"},
+                    {"channel":"ESPN.us","feed":"","lang":"eng"}
+                ]"""
+                "action=get_short_epg" in url -> """{
+                    "epg_listings": [
+                        {"title":"$encodedTitle","start_timestamp":${nowSec - 600},"stop_timestamp":${nowSec + 1200}}
+                    ]
+                }"""
+                else -> ""
+            }
+            override fun close() = Unit
+        })
+        try {
+            assertEquals(
+                listOf(
+                    "https://epgshare01.online/epgshare01/epg_ripper_NL1.xml.gz",
+                    "https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/guide.xml.gz"
+                ),
+                epg.feedsFor("NPO1.nl@HD")
+            )
+            assertEquals(
+                listOf(
+                    "https://epgshare01.online/epgshare01/epg_ripper_FR1.xml.gz",
+                    "https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/guide.xml.gz"
+                ),
+                epg.feedsFor("CustomFeed")
+            )
+            assertEquals(
+                listOf("https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/US_guide.xml.gz"),
+                epg.feedsFor("ESPN.us")
+            )
+            assertEquals(
+                listOf(
+                    "https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz",
+                    "https://raw.githubusercontent.com/acidjesuz/EPGTalk/master/guide.xml.gz"
+                ),
+                epg.feedsFor("UnknownGermanChannel", languageHint = "deu")
+            )
+            val xtreamChannel = LiveChannel("xtream_99", "Xtream 99", "https://tv.test/live/u/p/99.m3u8")
+            val shortResult = epg.programs(xtreamChannel, XtreamConfig("https://tv.test", "u", "p"))
+            val resolved = assertIs<EpgLookupResult.Resolved>(shortResult)
+            assertEquals("Live Match", resolved.programs.single().title)
+            assertNotNull(resolved.programs.single().progress)
+        } finally {
+            epg.close()
+        }
     }
 }

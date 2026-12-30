@@ -5,7 +5,6 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
@@ -50,32 +49,54 @@ sealed interface UpdateCheckResult {
 }
 
 /** Queries GitHub Releases via Ktor OkHttp and performs semantic version comparison for IVIDS updates. */
-class AppUpdateClient(
-    private val client: HttpClient = createDefaultClient(),
-    private val ownsClient: Boolean = true,
-    private val releasesEndpoint: String = RELEASES_ENDPOINT
+class AppUpdateClient private constructor(
+    private val client: HttpClient?,
+    private val ownsClient: Boolean,
+    private val releasesEndpoint: String,
+    private val fetcher: suspend (String) -> String
 ) {
+    /** Creates an [AppUpdateClient] backed by Ktor [HttpClient] with OkHttp transport. */
+    constructor(
+        client: HttpClient = createDefaultClient(),
+        ownsClient: Boolean = true,
+        releasesEndpoint: String = RELEASES_ENDPOINT
+    ) : this(
+        client = client,
+        ownsClient = ownsClient,
+        releasesEndpoint = releasesEndpoint,
+        fetcher = { url ->
+            val response = client.get(url) {
+                header("Accept", "application/vnd.github+json")
+                header("User-Agent", "IVIDS-KMP-Updater")
+            }
+            check(response.status.isSuccess()) { "GitHub API HTTP ${response.status.value}" }
+            response.bodyAsText()
+        }
+    )
+
+    /** Internal constructor allowing deterministic offline transport injection in unit tests. */
+    internal constructor(
+        releasesEndpoint: String = RELEASES_ENDPOINT,
+        fetcher: suspend (String) -> String
+    ) : this(
+        client = null,
+        ownsClient = false,
+        releasesEndpoint = releasesEndpoint,
+        fetcher = fetcher
+    )
+
     /** Fetches the latest published release from GitHub Releases. */
     suspend fun fetchLatestRelease(): Result<AppRelease> = runCatching {
-        val response = client.get("$releasesEndpoint/latest") {
-            header("Accept", "application/vnd.github+json")
-            header("User-Agent", "IVIDS-KMP-Updater")
-        }
-        check(response.status.isSuccess()) { "GitHub API HTTP ${response.status.value}" }
-        val element = Json.parseToJsonElement(response.bodyAsText()) as? JsonObject
+        val raw = fetcher("$releasesEndpoint/latest")
+        val element = Json.parseToJsonElement(raw) as? JsonObject
             ?: error("Unexpected latest release JSON payload")
         parseRelease(element) ?: error("Missing release tag_name")
     }
 
     /** Fetches recent official and pre-release builds from GitHub Releases for developer mode. */
     suspend fun fetchReleases(limit: Int = 20): Result<List<AppRelease>> = runCatching {
-        val response = client.get(releasesEndpoint) {
-            header("Accept", "application/vnd.github+json")
-            header("User-Agent", "IVIDS-KMP-Updater")
-            parameter("per_page", limit.coerceIn(1, 50))
-        }
-        check(response.status.isSuccess()) { "GitHub API HTTP ${response.status.value}" }
-        val array = Json.parseToJsonElement(response.bodyAsText()) as? JsonArray
+        val raw = fetcher("$releasesEndpoint?per_page=${limit.coerceIn(1, 50)}")
+        val array = Json.parseToJsonElement(raw) as? JsonArray
             ?: error("Unexpected releases JSON array")
         array.mapNotNull { (it as? JsonObject)?.let(::parseRelease) }
     }
@@ -110,13 +131,14 @@ class AppUpdateClient(
 
     /** Releases the underlying Ktor HTTP client if owned by this [AppUpdateClient]. */
     fun close() {
-        if (ownsClient) client.close()
+        if (ownsClient) client?.close()
     }
 
     companion object {
         const val RELEASES_ENDPOINT = "https://api.github.com/repos/kenjikellens/IVIDS/releases"
         const val REPO_RELEASES_WEB_URL = "https://github.com/kenjikellens/IVIDS/releases"
 
+        /** Builds the default Ktor OkHttp client with GitHub API timeouts. */
         private fun createDefaultClient(): HttpClient = HttpClient(OkHttp) {
             install(HttpTimeout) {
                 connectTimeoutMillis = 6000
@@ -189,6 +211,7 @@ class AppUpdateClient(
 
         private data class ParsedVersion(val numbers: List<Int>, val prerelease: String?)
 
+        /** Parses a `vX.Y.Z[-prerelease]` string into numeric segments and an optional pre-release tag. */
         private fun parseVersion(raw: String): ParsedVersion? {
             val trimmed = raw.trim().removePrefix("v").removePrefix("V").substringBefore('+')
             if (trimmed.isEmpty()) return null
@@ -201,6 +224,7 @@ class AppUpdateClient(
             return ParsedVersion(numbers, pre)
         }
 
+        /** Reads a string field from a JSON object or returns null when absent. */
         private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
     }
 }

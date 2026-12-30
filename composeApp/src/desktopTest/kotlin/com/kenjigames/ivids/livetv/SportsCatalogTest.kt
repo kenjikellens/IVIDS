@@ -55,4 +55,22 @@ class SportsCatalogTest {
             assertEquals("One", rows.single().name)
         }
     }
+
+    /** Parses all curated sports entries directly from the bundled `sports-provider.js` module. */
+    @Test fun parsesFullSportsProviderCatalog() {
+        val module = checkNotNull(javaClass.getResourceAsStream("/sports-provider.js")).bufferedReader().use { it.readText() }
+        val channels = SportsProviderCatalog.parse(module)
+        assertTrue(channels.size >= 100, "Expected >= 100 curated sports channels, got ${channels.size}")
+        assertTrue(channels.all { it.isSports && it.id.startsWith("sport_") && it.url.isNotBlank() })
+        val lequipe = channels.single { it.id == "sport_lequipe_fr" }
+        assertEquals("L'Équipe Live (FR)", lequipe.name)
+        assertEquals(setOf("france"), lequipe.countries)
+        assertEquals("LEquipe.fr@SD", lequipe.tvgId)
+        val womens = channels.single { it.id == "sport_womens_sports" }
+        assertEquals("Women's Sports Network", womens.name)
+        assertEquals(setOf("united states"), womens.countries)
+        val tennis = channels.single { it.id == "sport_tennis_channel" }
+        assertEquals(setOf("netherlands"), tennis.countries)
+        assertTrue("tennis" in tennis.groupTags)
+    }
 }

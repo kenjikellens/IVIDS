@@ -3,7 +3,6 @@ package com.kenjigames.ivids.player
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -21,16 +20,19 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kenjigames.ivids.data.I18nCatalog
 
+/** Renders the hierarchical Stream Options, Select Server, and Track selection overlay. */
 class StreamOptions(
     private val session: PlayerSession,
     private val mobile: Boolean,
@@ -38,68 +40,90 @@ class StreamOptions(
     private val back: () -> Unit,
     private val live: Boolean = false,
     private val dismissOutside: (() -> Unit)? = null,
-    private val webFallback: (() -> Unit)? = null
+    private val webFallback: (() -> Unit)? = null,
+    private val i18n: I18nCatalog? = null
 ) {
     private class RowItem(
-        val label: String, val value: String, val active: Boolean,
+        val label: String,
+        val value: String,
+        val active: Boolean,
         val action: () -> Unit
     )
 
+    /** Composes the active Stream Options menu sheet or TV/Desktop modal. */
     @Composable
     fun Content() {
         val menu = session.menu
         val servers = menu == PlayerSession.Menu.Servers
         val track = session.tracks.firstOrNull { it.kind == session.category }
+        val serverItems = if (servers || menu == PlayerSession.Menu.Options) session.serverMenuItems() else emptyList()
         val rows = if (servers) {
-            val names = (1..session.sourceCount).map { "HTTP $it" } + session.servers.map { it.name }
             buildList {
-                names.forEachIndexed { index, name ->
-                    add(RowItem(name, "", name == session.currentServer) { session.select(index) })
+                serverItems.forEach { item ->
+                    add(RowItem(item.label, item.subtitle.orEmpty(), item.active) {
+                        session.selectServerItem(item)
+                    })
                 }
                 // Only a failed manual Windows VOD choice exposes this exact-source recovery.
                 if (!live) session.directWebChoice?.let { choice ->
-                    add(RowItem("Use web player", "", false) { session.useDirectWeb(choice) })
+                    add(RowItem(text("player.useWebPlayer", "Use web player"), "", false) {
+                        session.useDirectWeb(choice)
+                    })
                 }
             }
         } else if (menu == PlayerSession.Menu.Tracks) {
             track?.options.orEmpty().map { choice ->
                 RowItem(choice.label, "", choice.active) { session.chooseTrack(choice) }
             }
-        } else buildList {
-            if (session.sourceCount > 0 || session.servers.isNotEmpty()) {
-                add(RowItem("Select Server", session.currentServer, false, session::openServers))
+        } else {
+            buildList {
+                if (serverItems.isNotEmpty() || session.sourceCount > 0 || session.servers.isNotEmpty()) {
+                    add(RowItem(text("player.selectServer", "Select Server"), session.currentServer, false, session::openServers))
+                }
+                session.tracks.forEach { group ->
+                    val value = group.options.firstOrNull { it.active }?.label.orEmpty()
+                    add(RowItem(group.kind.displayTitle(i18n), value, false) { session.openTracks(group.kind) })
+                }
+                session.nextEpisode?.let {
+                    add(RowItem(text("player.nextEpisode", "Next Episode"), it.label, false, session::nextEpisode))
+                }
+                if (live) webFallback?.let {
+                    add(RowItem(text("player.useWebPlayer", "Use web player"), "", false, it))
+                }
             }
-            session.tracks.forEach { group ->
-                val value = group.options.firstOrNull { it.active }?.label.orEmpty()
-                add(RowItem(group.kind.name, value, false) { session.openTracks(group.kind) })
-            }
-            session.next?.let { add(RowItem("Next Episode", it.label, false, session::nextEpisode)) }
-            if (live) webFallback?.let { add(RowItem("Use web player", "", false, it)) }
         }
         val selected = when (menu) {
-            PlayerSession.Menu.Servers -> session.focusedServer
+            PlayerSession.Menu.Servers -> {
+                val activeIdx = serverItems.indexOfFirst { it.active }
+                if (activeIdx >= 0) activeIdx else session.focusedServer
+            }
             PlayerSession.Menu.Tracks -> rows.indexOfFirst { it.active }.coerceAtLeast(0)
             else -> if (track == null) 0 else session.tracks.indexOf(track) +
-                if (session.sourceCount > 0 || session.servers.isNotEmpty()) 1 else 0
+                if (serverItems.isNotEmpty() || session.sourceCount > 0 || session.servers.isNotEmpty()) 1 else 0
         }.coerceIn(0, rows.lastIndex.coerceAtLeast(0))
+
         val focus = remember(menu, selected) { FocusRequester() }
         var pending by remember(focus) { mutableStateOf(true) }
         val initialFocus = Modifier.focusRequester(focus).onGloballyPositioned {
             if (pending && focus.requestFocus()) pending = false
         }
         val list = rememberLazyListState()
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (live) 0f else 0.78f))
-            .padding(if (mobile || live) 0.dp else 24.dp),
-            contentAlignment = if (live) Alignment.CenterEnd else Alignment.Center) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (live) 0f else 0.78f))
+                .padding(if (mobile || live) 0.dp else 24.dp),
+            contentAlignment = if (live) Alignment.CenterEnd else Alignment.Center
+        ) {
             val scale = if (mobile) 1f else (maxWidth.value / 1280f).coerceIn(1f, 1.28f)
-            val drawerWidth = if (mobile) minOf(270.dp, maxWidth * .8f) else minOf(maxWidth, (maxWidth * .28f).coerceIn(300.dp, 390.dp))
+            val drawerWidth = if (mobile) minOf(270.dp, maxWidth * .8f)
+            else minOf(maxWidth, (maxWidth * .28f).coerceIn(300.dp, 390.dp))
             if (live && dismissOutside != null) {
-                Box(Modifier.align(Alignment.CenterStart).width(maxWidth - drawerWidth).fillMaxHeight()
-                    .pointerInput(dismissOutside) { detectTapGestures { dismissOutside.invoke() } })
+                Box(
+                    Modifier.align(Alignment.CenterStart).width(maxWidth - drawerWidth).fillMaxHeight()
+                        .pointerInput(dismissOutside) { detectTapGestures { dismissOutside.invoke() } }
+                )
             }
             val panel = if (live) {
-                Modifier.width(drawerWidth)
-                    .fillMaxHeight().safeDrawingPadding()
+                Modifier.width(drawerWidth).fillMaxHeight().safeDrawingPadding()
             } else if (mobile) {
                 Modifier.fillMaxSize().background(Color(0xff090909)).safeDrawingPadding()
             } else {
@@ -111,17 +135,27 @@ class StreamOptions(
                 shape = RoundedCornerShape(if (mobile || live) 0.dp else 14.dp),
                 border = if (mobile && !live) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
             ) {
-                Column(Modifier.padding(horizontal = if (live) 16.dp else if (mobile) 0.dp else 24.dp,
-                    vertical = if (live) 16.dp else if (mobile) 0.dp else 20.dp)) {
+                Column(
+                    Modifier.padding(
+                        horizontal = if (live) 16.dp else if (mobile) 0.dp else 24.dp,
+                        vertical = if (live) 16.dp else if (mobile) 0.dp else 20.dp
+                    )
+                ) {
                     val title = when (menu) {
-                        PlayerSession.Menu.Servers -> "Select Server"
-                        PlayerSession.Menu.Tracks -> track?.kind?.name.orEmpty()
-                        else -> "Stream Options"
+                        PlayerSession.Menu.Servers -> text("player.selectServer", "Select Server")
+                        PlayerSession.Menu.Tracks -> track?.kind?.displayTitle(i18n).orEmpty()
+                        else -> text("livetv.streamOptions", "Stream Options")
                     }
-                    Header(title, if (rows.isEmpty()) initialFocus else Modifier, scale)
-                    if (servers) session.error?.let {
-                        Text("HTTP ${session.focusedServer + 1} · $it", color = Color(0xffff938d),
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
+                    Header(title, if (rows.isEmpty()) initialFocus else Modifier, scale, menu == PlayerSession.Menu.Options)
+                    if (servers) session.error?.let { errMsg ->
+                        val bannerText = if (session.isVodMode || session.rateLimitSeconds != null) errMsg
+                        else "HTTP ${session.focusedServer + 1} · $errMsg"
+                        Text(
+                            bannerText,
+                            color = Color(0xffff938d),
+                            fontSize = 14.sp * scale,
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                        )
                     }
                     LazyColumn(
                         state = list,
@@ -129,8 +163,12 @@ class StreamOptions(
                         verticalArrangement = Arrangement.spacedBy(if (mobile) 0.dp else 8.dp)
                     ) {
                         itemsIndexed(rows) { index, item ->
-                            Option(item, menu != PlayerSession.Menu.Options,
-                                if (index == selected) initialFocus else Modifier, scale)
+                            Option(
+                                item = item,
+                                choice = menu != PlayerSession.Menu.Options,
+                                modifier = if (index == selected) initialFocus else Modifier,
+                                scale = scale
+                            )
                         }
                     }
                 }
@@ -141,9 +179,11 @@ class StreamOptions(
         }
     }
 
+    /** Renders the panel header with back button and localized section title. */
     @Composable
-    private fun Header(title: String, focus: Modifier, scale: Float) {
+    private fun Header(title: String, focus: Modifier, scale: Float, rootMenu: Boolean) {
         var focused by remember { mutableStateOf(false) }
+        val backLabel = if (rootMenu) text("livetv.close", "Close") else text("details.back", "Back")
         Box(
             Modifier.fillMaxWidth().heightIn(min = 56.dp * scale)
                 .padding(horizontal = if (mobile) 8.dp else 0.dp),
@@ -159,14 +199,20 @@ class StreamOptions(
                 border = if (focused && !mobile) BorderStroke(2.dp, Color.White) else null
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", Modifier.size(22.dp * scale), tint = Color.White)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, backLabel, Modifier.size(22.dp * scale), tint = Color.White)
                 }
             }
             if (live) LiveTitle(title, scale)
-            else Text(title, fontSize = if (mobile) 19.sp else 23.sp * scale, color = Color.White,
+            else Text(
+                title,
+                fontSize = if (mobile) 19.sp else 23.sp * scale,
+                color = Color.White,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 52.dp * scale),
                 textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
     }
@@ -182,12 +228,19 @@ class StreamOptions(
             val fit = LiveDrawerHeaderPolicy.fit(available, if (mobile) 19f else 23f * scale) { size ->
                 measure.measure(AnnotatedString(title), style.copy(fontSize = size.sp), softWrap = false, maxLines = 1).size.width
             }
-            Text(title, style = style, color = Color.White, fontSize = fit.fontSp.sp,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), textAlign = TextAlign.Center,
-                maxLines = if (fit.wrap) Int.MAX_VALUE else 1)
+            Text(
+                title,
+                style = style,
+                color = Color.White,
+                fontSize = fit.fontSp.sp,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                textAlign = TextAlign.Center,
+                maxLines = if (fit.wrap) Int.MAX_VALUE else 1
+            )
         }
     }
 
+    /** Renders a single option row styled for Phone touch lists or TV/Desktop focusable cards. */
     @Composable
     private fun Option(item: RowItem, choice: Boolean, modifier: Modifier, scale: Float) {
         var focused by remember { mutableStateOf(false) }
@@ -214,20 +267,48 @@ class StreamOptions(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(item.label, modifier = Modifier.weight(1f), color = if (item.active) accent else Color.White,
-                    fontWeight = FontWeight.Medium, fontSize = 16.sp * scale)
+                Text(
+                    item.label,
+                    modifier = Modifier.weight(1f),
+                    color = if (item.active) accent else Color.White,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 16.sp * scale
+                )
                 if (choice) {
+                    if (item.value.isNotEmpty()) {
+                        Text(
+                            item.value,
+                            color = Color(0xffbcbcbc),
+                            fontSize = 14.sp * scale,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(0.75f),
+                            textAlign = TextAlign.End
+                        )
+                    }
                     if (item.active) Icon(Icons.Filled.Check, null, Modifier.size(18.dp * scale), tint = accent)
                 } else {
-                    Text(item.value, color = Color(0xffbcbcbc),
-                        fontSize = 15.sp * scale, maxLines = 1,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.8f),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End)
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(16.dp * scale),
-                        tint = Color(0xffa3a3a3))
+                    Text(
+                        item.value,
+                        color = Color(0xffbcbcbc),
+                        fontSize = 15.sp * scale,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(0.8f),
+                        textAlign = TextAlign.End
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        null,
+                        Modifier.size(16.dp * scale),
+                        tint = Color(0xffa3a3a3)
+                    )
                 }
             }
         }
         if (mobile) HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
     }
+
+    /** Resolves a localized label for [key] with [fallback]. */
+    private fun text(key: String, fallback: String): String = i18n?.text(key, fallback) ?: fallback
 }

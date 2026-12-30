@@ -5,11 +5,13 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -27,33 +29,53 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.kenjigames.ivids.data.I18nCatalog
 import com.kenjigames.ivids.home.HomeLayout
 import com.kenjigames.ivids.resources.Res
 import com.kenjigames.ivids.resources.outfit
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.Font
 
+/** Navigation callbacks emitted by [LiveScreen] to the hosting Android or Desktop controller. */
 interface LiveNavigation {
     /** A decoder handoff can temporarily own the selected route. */
     fun canPlay(): Boolean = true
+
+    /** Opens fullscreen playback for [channel] using [channels] as the zapping sequence. */
     fun play(channel: LiveChannel, channels: List<LiveChannel>)
+
+    /** Navigates back to the previous application route. */
     fun back()
+
+    /** Opens Live TV or playlist settings. */
     fun settings()
+
+    /** Persists a favorite toggle for [channel]. */
     fun favorite(channel: LiveChannel, enabled: Boolean)
 }
 
+/** Responsive Compose Live TV channel guide supporting Phone, Television, and Desktop form factors. */
 class LiveScreen(
     private val guide: LiveGuide,
     private val layout: HomeLayout,
     private val navigation: LiveNavigation,
-    private val accent: Color = Color(0xff46d369)
+    private val accent: Color = Color(0xff46d369),
+    private val i18n: I18nCatalog? = null
 ) {
     private val phone = layout == HomeLayout.Phone
     private val layoutPolicy = LiveGuideLayoutPolicy()
     private val muted = Color(0xffc2c2c8)
     private val panel = Color(0xff1a1a1c)
     private val widePanel = Color(0xff111113)
+    private val mobileSurface = Color(0xff141416)
+    private val mobileBorder = Color.White.copy(alpha = 0.10f)
+    private val mobileChipBorder = Color.White.copy(alpha = 0.16f)
+    private val epgPanelSurface = Color.White.copy(alpha = 0.035f)
     private val shape = RoundedCornerShape(12.dp)
+    private val searchMobileShape = RoundedCornerShape(24.dp)
+
+    /** Resolves a localized string from [i18n] with an English fallback. */
+    private fun t(key: String, defaultText: String): String = i18n?.text(key, defaultText) ?: defaultText
 
     /** Renders the guide using the route's scroll state, including after fullscreen playback. */
     @Composable
@@ -63,6 +85,7 @@ class LiveScreen(
         key(guide) { ContentVisit(uiState, detailsEntered, preview) }
     }
 
+    /** Hosts the D-pad key handler and adaptive three-pane layout for a single [guide] visit. */
     @Composable
     private fun ContentVisit(uiState: LiveGuideUiState, detailsEntered: (() -> Unit)?, preview: @Composable (LiveChannel) -> Unit) {
         val manager = LocalFocusManager.current
@@ -115,63 +138,146 @@ class LiveScreen(
     /** Header actions keep their normal back and settings routes on every viewport. */
     @Composable
     private fun Toolbar(metrics: GuideLayoutMetrics) {
-        Row(Modifier.fillMaxWidth().padding(top = metrics.topPadding), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = metrics.topPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (phone) 4.dp else 8.dp)
+        ) {
             Action(metrics, navigation::back) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, t("details.back", "Back"), tint = Color.White)
             }
-            Text("Live TV", fontSize = metrics.title, fontWeight = FontWeight.Bold)
+            Text(t("livetv.title", "Live TV"), fontSize = metrics.title, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            if (!navigation.canPlay()) Text("Opening web player…", color = muted, maxLines = 1)
-            Action(metrics, navigation::settings) { Icon(Icons.Outlined.Settings, "Settings", tint = Color.White) }
+            if (!navigation.canPlay()) {
+                Text(t("livetv.openingWebPlayer", "Opening web player…"), color = muted, maxLines = 1)
+            }
+            Action(metrics, navigation::settings) {
+                Icon(Icons.Outlined.Settings, t("livetv.settings", "Settings"), tint = Color.White)
+            }
         }
     }
 
+    /** Renders touch pill chips on Phone/compact layouts and rounded vertical cards on TV/Desktop. */
     @Composable
     private fun Categories(metrics: GuideLayoutMetrics, horizontal: Boolean, modifier: Modifier, state: LazyListState) {
         val categories = guide.categories
         val content: LazyListScope.() -> Unit = {
             items(categories, key = { it.key }) { category ->
                 val active = category.key == guide.categoryKey
-                val width = if (horizontal) Modifier else Modifier.fillMaxWidth()
-                Entry(metrics, width, active, { guide.selectCategory(category.key) }) {
-                    if (category.key == "favorites") {
-                        Icon(Icons.Outlined.FavoriteBorder, null, Modifier.size(20.dp), tint = if (active) accent else muted)
-                        Spacer(Modifier.width(8.dp))
+                if (phone && horizontal) {
+                    MobileCategoryChip(category, active) { guide.selectCategory(category.key) }
+                } else {
+                    val width = if (horizontal) Modifier else Modifier.fillMaxWidth()
+                    Entry(metrics, width, active, { guide.selectCategory(category.key) }) {
+                        if (category.key == "favorites") {
+                            Icon(Icons.Outlined.FavoriteBorder, null, Modifier.size(20.dp), tint = if (active) accent else muted)
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        Text(category.label, if (horizontal) Modifier else Modifier.weight(1f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (active) accent else Color.White)
+                        if (!horizontal) {
+                            Box(
+                                Modifier.background(
+                                    if (active) accent.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.08f),
+                                    CircleShape
+                                ).padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(category.count.toString(), color = if (active) accent else muted, fontSize = metrics.countLabel)
+                            }
+                        }
                     }
-                    Text(category.label, if (horizontal) Modifier else Modifier.weight(1f),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (active) accent else Color.White)
-                    if (!horizontal) Text(category.count.toString(), color = if (active) accent else muted, fontSize = metrics.countLabel)
                 }
             }
         }
-        if (horizontal) LazyRow(modifier, state, horizontalArrangement = Arrangement.spacedBy(6.dp), content = content)
-        else LazyColumn(modifier, state, verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        if (horizontal) {
+            LazyRow(modifier, state, horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 6.dp), content = content)
+        } else {
+            LazyColumn(modifier, state, verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
+        }
     }
 
+    /** Renders a touch-sized OLED pill chip for mobile Live TV categories matching `global-mobile.css`. */
+    @Composable
+    private fun MobileCategoryChip(category: LiveCategory, active: Boolean, onClick: () -> Unit) {
+        Surface(
+            onClick = onClick,
+            shape = CircleShape,
+            color = if (active) accent.copy(alpha = 0.14f) else mobileSurface,
+            border = BorderStroke(1.dp, if (active) accent else mobileChipBorder),
+            modifier = Modifier.heightIn(min = 44.dp)
+        ) {
+            Row(
+                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (category.key == "favorites") {
+                    Icon(Icons.Outlined.FavoriteBorder, null, Modifier.size(16.dp), tint = if (active) accent else muted)
+                }
+                Text(
+                    category.label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (active) accent else Color.White
+                )
+                Text(
+                    category.count.toString(),
+                    fontSize = 12.sp,
+                    color = if (active) accent.copy(alpha = 0.85f) else muted
+                )
+            }
+        }
+    }
+
+    /** Renders the channel search field with responsive mobile/TV styling and clear button. */
     @Composable
     private fun Search(metrics: GuideLayoutMetrics, onFocus: (Boolean) -> Unit) {
         var focused by remember { mutableStateOf(false) }
-        BasicTextField(guide.searchQuery, guide::search, Modifier.fillMaxWidth().onFocusChanged {
-            focused = it.isFocused
-            onFocus(focused)
-        }.background(panel, shape).border(2.dp, if (focused) Color.White else Color.Transparent, shape),
-            textStyle = LocalTextStyle.current, singleLine = true, cursorBrush = SolidColor(accent),
+        val fieldShape = if (phone) searchMobileShape else shape
+        val fieldBorder = when {
+            focused && !phone -> Color.White
+            focused && phone -> accent
+            phone -> mobileBorder
+            else -> Color.Transparent
+        }
+        val borderWidth = if (phone && !focused) 1.dp else 2.dp
+        BasicTextField(
+            guide.searchQuery,
+            guide::search,
+            Modifier.fillMaxWidth().onFocusChanged {
+                focused = it.isFocused
+                onFocus(focused)
+            }.background(if (phone) mobileSurface else panel, fieldShape)
+                .border(borderWidth, fieldBorder, fieldShape),
+            textStyle = LocalTextStyle.current,
+            singleLine = true,
+            cursorBrush = SolidColor(accent),
             decorationBox = { input ->
-                Row(Modifier.height(metrics.searchHeight).padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.height(metrics.searchHeight).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(Icons.Outlined.Search, null, tint = muted)
                     Spacer(Modifier.width(10.dp))
                     Box(Modifier.weight(1f)) {
-                        if (guide.searchQuery.isEmpty()) Text("Search for channels.", color = muted, maxLines = 1)
+                        if (guide.searchQuery.isEmpty()) {
+                            Text(t("livetv.searchPlaceholder", "Search channels..."), color = muted, maxLines = 1)
+                        }
                         input()
                     }
                     if (guide.searchQuery.isNotEmpty()) Action(metrics, { guide.search("") }) {
-                        Icon(Icons.Outlined.Close, "Clear search", tint = Color.White)
+                        Icon(Icons.Outlined.Close, t("common.close", "Close"), tint = Color.White)
                     }
                 }
-            })
+            }
+        )
     }
 
+    /** Renders flush hairline channel rows on Phone and rounded D-pad focus cards on TV/Desktop. */
     @Composable
     private fun Channels(metrics: GuideLayoutMetrics, state: LazyListState) {
         val channels = guide.filteredChannels
@@ -195,12 +301,17 @@ class LiveScreen(
             }
         }
         if (channels.isEmpty()) {
-            Text("No channels found", Modifier.padding(12.dp), color = muted)
-            TextButton(onClick = navigation::settings) { Text("Open settings") }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(t("livetv.noChannels", "No channels found"), color = muted)
+                Button(onClick = navigation::settings) { Text(t("livetv.settings", "Open settings")) }
+            }
         }
-        LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(4.dp),
-            contentPadding = PaddingValues(bottom = 16.dp)) {
-            items(channels, key = guide::rowKey) { channel ->
+        LazyColumn(
+            state = state,
+            verticalArrangement = Arrangement.spacedBy(if (phone) 0.dp else 4.dp),
+            contentPadding = PaddingValues(bottom = 16.dp)
+        ) {
+            itemsIndexed(channels, key = { _, channel -> guide.rowKey(channel) }) { index, channel ->
                 val active = guide.selected === channel
                 val favorite = channel.id in guide.favorites
                 val target = if (initial === channel) Modifier.focusRequester(requester) else Modifier
@@ -214,42 +325,164 @@ class LiveScreen(
                         }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Entry(metrics, target.weight(1f).onFocusChanged { if (it.isFocused && navigation.canPlay()) guide.select(channel) },
-                        active, { play(channel) }, { if (navigation.canPlay()) guide.select(channel) }, enabled = navigation.canPlay()) {
-                        val logo = Modifier.size(metrics.logoSize)
-                        if (channel.logo.isBlank()) Icon(Icons.Outlined.LiveTv, null, logo.padding(4.dp),
-                            tint = if (active) accent else muted)
-                        else AsyncImage(channel.logo, null, logo)
-                        Spacer(Modifier.width(12.dp))
-                        Text(channel.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-                    }
-                    Action(metrics, {
-                        guide.toggleFavorite(channel)
-                        navigation.favorite(channel, channel.id in guide.favorites)
-                    }) {
-                        Icon(if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            if (favorite) "Remove from favorites" else "Add to favorites",
-                            tint = if (favorite) accent else muted)
+                if (phone) {
+                    if (index == 0) HorizontalDivider(color = mobileBorder)
+                    MobileChannelRow(channel, active, favorite)
+                    HorizontalDivider(color = mobileBorder)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Entry(
+                            metrics,
+                            target.weight(1f).onFocusChanged { if (it.isFocused && navigation.canPlay()) guide.select(channel) },
+                            active,
+                            { play(channel) },
+                            { if (navigation.canPlay()) guide.select(channel) },
+                            enabled = navigation.canPlay()
+                        ) {
+                            ChannelRowContent(channel, active, logoSize = metrics.logoSize, mobileRow = false)
+                        }
+                        Action(metrics, {
+                            guide.toggleFavorite(channel)
+                            navigation.favorite(channel, channel.id in guide.favorites)
+                        }) {
+                            Icon(
+                                if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                t("livetv.favorites", "Favorites"),
+                                tint = if (favorite) accent else muted
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
+    /** Renders a YouTube-style edge-to-edge mobile touch row with generous 56dp target and 44dp favorite tap box. */
+    @Composable
+    private fun MobileChannelRow(channel: LiveChannel, active: Boolean, favorite: Boolean) {
+        Row(
+            Modifier.fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .background(if (active) accent.copy(alpha = 0.12f) else Color.Transparent)
+                .clickable(enabled = navigation.canPlay()) { play(channel) }
+                .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (active) {
+                Box(Modifier.width(3.dp).height(28.dp).background(accent, RoundedCornerShape(2.dp)))
+                Spacer(Modifier.width(8.dp))
+            } else {
+                Spacer(Modifier.width(11.dp))
+            }
+            Box(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ChannelRowContent(channel, active, logoSize = 36.dp, mobileRow = true)
+                }
+            }
+            IconButton(
+                onClick = {
+                    guide.toggleFavorite(channel)
+                    navigation.favorite(channel, channel.id in guide.favorites)
+                },
+                modifier = Modifier.size(44.dp)
+            ) {
+                Icon(
+                    if (favorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    t("livetv.favorites", "Favorites"),
+                    tint = if (favorite) accent else muted
+                )
+            }
+        }
+    }
+
+    /** Renders channel logo, title, optional primary category subtitle on mobile, and active-preview indicator. */
+    @Composable
+    private fun RowScope.ChannelRowContent(
+        channel: LiveChannel,
+        active: Boolean,
+        logoSize: androidx.compose.ui.unit.Dp,
+        mobileRow: Boolean
+    ) {
+        val logoBoxShape = RoundedCornerShape(8.dp)
+        Box(
+            Modifier.size(logoSize)
+                .background(Color.White.copy(alpha = 0.06f), logoBoxShape)
+                .border(1.dp, if (mobileRow) mobileBorder else Color.Transparent, logoBoxShape)
+                .padding(4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (channel.logo.isBlank()) {
+                Icon(Icons.Outlined.LiveTv, null, Modifier.fillMaxSize(), tint = if (active) accent else muted)
+            } else {
+                AsyncImage(channel.logo, null, Modifier.fillMaxSize())
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                channel.name,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                color = if (active) accent else Color.White
+            )
+            if (mobileRow && channel.group.isNotBlank()) {
+                Text(
+                    channel.group.substringBefore(';').substringBefore('|').trim(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 12.sp,
+                    color = muted
+                )
+            }
+        }
+        if (active) {
+            Spacer(Modifier.width(8.dp))
+            PreviewRowIndicator()
+            if (!mobileRow) {
+                Spacer(Modifier.width(6.dp))
+                Box(Modifier.width(3.dp).height(18.dp).background(accent, RoundedCornerShape(2.dp)))
+            }
+        }
+    }
+
+    /** Displays an inline active-preview pill on the currently previewed channel row. */
+    @Composable
+    private fun PreviewRowIndicator() {
+        Row(
+            Modifier.background(accent.copy(alpha = 0.18f), RoundedCornerShape(6.dp))
+                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Icon(Icons.Filled.PlayArrow, null, Modifier.size(13.dp), tint = accent)
+            Text(t("livetv.live", "LIVE"), color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+
+    /** Opens fullscreen playback for [channel] when playback navigation is available. */
     private fun play(channel: LiveChannel) {
         if (!navigation.canPlay()) return
         guide.select(channel)
         navigation.play(channel, guide.filteredChannels)
     }
 
+    /** Renders a touch-clean icon action on Phone or a D-pad white-bordered icon button on TV/Desktop. */
     @Composable
     private fun Action(metrics: GuideLayoutMetrics, click: () -> Unit, content: @Composable () -> Unit) {
         var focused by remember { mutableStateOf(false) }
-        IconButton(onClick = click, modifier = Modifier.size(metrics.actionSize).onFocusChanged { focused = it.isFocused }
-            .border(2.dp, if (focused) Color.White else Color.Transparent, shape), content = content)
+        val borderColor = if (focused && !phone) Color.White else Color.Transparent
+        IconButton(
+            onClick = click,
+            modifier = Modifier.size(metrics.actionSize)
+                .onFocusChanged { focused = it.isFocused }
+                .border(2.dp, borderColor, shape),
+            content = content
+        )
     }
 
+    /** Renders an interactive category or channel row with hover, active accent, and white D-pad focus border. */
     @Composable
     private fun Entry(metrics: GuideLayoutMetrics, modifier: Modifier, active: Boolean, click: () -> Unit,
                       hover: () -> Unit = {}, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
@@ -263,35 +496,77 @@ class LiveScreen(
             else -> Color.Transparent
         }
         Row(modifier.heightIn(min = metrics.rowHeight).clip(shape).background(color)
-            .border(2.dp, if (focused) Color.White else Color.Transparent, shape)
+            .border(2.dp, if (focused && !phone) Color.White else Color.Transparent, shape)
             .onFocusChanged { focused = it.isFocused }
             .clickable(interactionSource = interactions, indication = LocalIndication.current, enabled = enabled, onClick = click)
             .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, content = content)
     }
 
+    /** Renders the live preview surface and clean EPG panel matching `livetv.html` & `global.css` / `global-mobile.css`. */
     @Composable
     private fun Details(channel: LiveChannel, modifier: Modifier, metrics: GuideLayoutMetrics,
                         preview: @Composable (LiveChannel) -> Unit, videoSize: Modifier = Modifier) {
         var focused by remember { mutableStateOf(false) }
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(if (metrics.portrait) 8.dp else 12.dp)) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(if (metrics.portrait) 8.dp else 10.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(videoSize.aspectRatio(16f / 9f).clip(shape).background(panel)
-                    .border(2.dp, if (focused) Color.White else Color.Transparent, shape)
+                    .border(2.dp, if (focused && !phone) Color.White else Color.Transparent, shape)
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable(enabled = navigation.canPlay(), onClickLabel = "Watch " + channel.name) { play(channel) }, contentAlignment = Alignment.Center) {
+                    .clickable(enabled = navigation.canPlay(), onClickLabel = "${t("livetv.watchLive", "Watch Live")} ${channel.name}") {
+                        play(channel)
+                    }, contentAlignment = Alignment.Center) {
                     preview(channel)
                 }
             }
-            Text(channel.name, fontSize = metrics.detailTitle,
-                fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (channel.programs.isEmpty() && metrics.epgRows > 0) Text("No program info available", color = muted)
-            for (program in channel.programs.take(metrics.epgRows)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(program.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(program.start + " - " + program.end, color = muted)
+            val epgShape = RoundedCornerShape(if (phone) 10.dp else 14.dp)
+            val epgContainerModifier = if (phone) {
+                Modifier.fillMaxWidth().background(widePanel, epgShape).border(1.dp, mobileBorder, epgShape)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            } else {
+                Modifier.fillMaxWidth().background(epgPanelSurface, epgShape)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            }
+            Column(epgContainerModifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    channel.name,
+                    fontSize = metrics.detailTitle,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (channel.programs.isEmpty() && metrics.epgRows > 0) {
+                    Text(t("livetv.noEpgInfo", "No program info available"), color = muted, fontSize = metrics.countLabel)
+                } else if (metrics.epgRows > 0) {
+                    val visiblePrograms = channel.programs.take(metrics.epgRows)
+                    val currentProgram = visiblePrograms.firstOrNull { it.progress != null }
+                    val upcomingPrograms = visiblePrograms.filter { it.progress == null }
+                    if (currentProgram != null) {
+                        Text(t("livetv.playingNow", "Playing Now"), color = accent, fontSize = metrics.countLabel, fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(currentProgram.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                            Text(currentProgram.timeRange(), color = muted, fontSize = metrics.countLabel)
+                        }
+                        currentProgram.progress?.let {
+                            LinearProgressIndicator(
+                                progress = { it },
+                                modifier = Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),
+                                color = accent,
+                                trackColor = Color.White.copy(alpha = 0.12f)
+                            )
+                        }
+                    }
+                    if (upcomingPrograms.isNotEmpty()) {
+                        if (currentProgram != null) HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                        Text(t("livetv.upcoming", "Upcoming Programs"), color = muted, fontSize = metrics.countLabel, fontWeight = FontWeight.SemiBold)
+                        for (program in upcomingPrograms) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(program.timeRange(), color = muted, fontSize = metrics.countLabel)
+                                Text(program.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White.copy(alpha = 0.85f))
+                            }
+                        }
+                    }
                 }
-                program.progress?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth()) }
             }
         }
     }

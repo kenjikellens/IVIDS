@@ -1,12 +1,11 @@
 package com.kenjigames.ivids.player
 
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
+import com.kenjigames.ivids.data.I18nCatalog
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.MessageDigest
@@ -68,6 +67,7 @@ internal class VodConnection : AutoCloseable {
     override fun close() = socket.close()
 }
 
+/** Hosts the Electron-bridged Desktop VOD window or standalone [DesktopVodScreen] session. */
 class DesktopVod {
     /** Opens the player after the parent has supplied the real title and its source queue. */
     @Composable
@@ -91,6 +91,7 @@ class DesktopVod {
     @Composable
     private fun player(app: ApplicationScope, connection: VodConnection, data: JsonObject) {
         val scope = rememberCoroutineScope()
+        val i18n = remember { loadI18n(data["language"]?.jsonPrimitive?.contentOrNull) }
         fun returnDirect(source: StreamSource?): Boolean = runCatching {
             // The original renderer owns the URL. Send only a fixed action or exact source digest.
             val digest = source?.let { MessageDigest.getInstance("SHA-256").digest(it.url.toByteArray(Charsets.UTF_8))
@@ -113,42 +114,72 @@ class DesktopVod {
                     runCatching { connection.send(result) }
                     app.exitApplication()
                 }
+
                 /** Requests the selected server in the original app window. */
                 override fun openWebPlayer(server: WebServer) = finish("web:" + server.id)
+
                 /** Uses the existing episode route and its history handling. */
                 override fun nextEpisode(episode: Episode) = finish("next")
+
                 /** Returns to the originating details page. */
                 override fun exit() = finish("back")
             }
-            PlayerSession(data.getValue("title").jsonPrimitive.content,
-                connection.links(data.getValue("sources").jsonArray), servers, next, navigation, scope,
-                reload = connection::refresh, directWebFallback = ::returnDirect)
+            PlayerSession(
+                title = data.getValue("title").jsonPrimitive.content,
+                sources = connection.links(data.getValue("sources").jsonArray),
+                servers = servers,
+                next = next,
+                navigation = navigation,
+                scope = scope,
+                reload = connection::refresh,
+                directWebFallback = ::returnDirect,
+                i18n = i18n
+            )
         }
-        val engine = remember { DesktopVideoEngine(session::ready, session::failed) }
+        val engine = remember { DesktopVideoEngine(session::ready, session::failed, i18n = i18n) }
         val screen = remember {
             val accent = data["accent"]?.jsonPrimitive?.content?.removePrefix("#")?.toIntOrNull(16)
-            PlayerScreen(session, engine, false, Color((accent ?: 0x46d369) or 0xff000000.toInt()))
+            PlayerScreen(session, engine, false, Color((accent ?: 0x46d369) or 0xff000000.toInt()), i18n = i18n)
         }
         val bounds = connection.bounds
-        Window(onCloseRequest = { runCatching { connection.send("back") }; app.exitApplication() },
-            title = session.title, onPreviewKeyEvent = { event ->
+        Window(
+            onCloseRequest = { runCatching { connection.send("back") }; app.exitApplication() },
+            title = session.title,
+            onPreviewKeyEvent = { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
                     screen.back()
                     true
                 } else false
-            }, state = rememberWindowState(width = (bounds?.get(2) ?: 1280).dp, height = (bounds?.get(3) ?: 720).dp,
-                position = if (bounds == null) WindowPosition.PlatformDefault else WindowPosition(bounds[0].dp, bounds[1].dp))) {
+            },
+            state = rememberWindowState(
+                width = (bounds?.get(2) ?: 1280).dp,
+                height = (bounds?.get(3) ?: 720).dp,
+                position = if (bounds == null) WindowPosition.PlatformDefault else WindowPosition(bounds[0].dp, bounds[1].dp)
+            )
+        ) {
             var initialized by remember { mutableStateOf(false) }
             DisposableEffect(session) { onDispose { session.close(); engine.close() } }
             LaunchedEffect(session) {
                 if (!engine.initialize() && returnDirect(null)) return@LaunchedEffect
-                session.start(engine, data.getValue("index").jsonPrimitive.int,
-                    manual = data["manual"]?.jsonPrimitive?.booleanOrNull == true)
+                session.start(
+                    engine,
+                    data.getValue("index").jsonPrimitive.int,
+                    manual = data["manual"]?.jsonPrimitive?.booleanOrNull == true
+                )
                 initialized = true
             }
             LaunchedEffect(session) { connection.send("ready") }
             if (initialized) screen.Content { DesktopVideoSurface(engine) }
             else DesktopVideoSurface(engine, loading = true)
         }
+    }
+
+    /** Loads the packaged translation bundle for [language] with English fallback. */
+    private fun loadI18n(language: String?): I18nCatalog {
+        val code = language?.takeIf { it.isNotBlank() } ?: "en"
+        val en = javaClass.getResourceAsStream("/lang/en.json")?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val primary = if (code == "en") en
+        else javaClass.getResourceAsStream("/lang/$code.json")?.bufferedReader()?.use { it.readText() } ?: en
+        return I18nCatalog(primary, en)
     }
 }
