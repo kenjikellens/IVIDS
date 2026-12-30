@@ -176,7 +176,12 @@
     "tierDirectHttp": "بث HTTP مباشر (مجاني)",
     "directHttpAddon": "رابط إضافة HTTP مجانية",
     "urlRequired": "يرجى إدخال عنوان URL صالح قبل الحفظ.",
-    "playbackSourcesMobile": "مصادر التشغيل"
+    "playbackSourcesMobile": "مصادر التشغيل",
+    "appearanceInput": "عام والمظهر",
+    "contentData": "المحتوى والبيانات",
+    "playbackSources": "التشغيل والمصادر",
+    "updatesAbout": "التحديثات وحول التطبيق",
+    "xtreamServerUrl": "عنوان خادم Xtream"
   },
   "common": {
     "close": "إغلاق",
@@ -572,7 +577,8 @@
     "countryUk": "المملكة المتحدة",
     "countryUs": "الولايات المتحدة",
     "previewUnavailable": "تعذر تشغيل البث حاليًا",
-    "useWebPlayer": "استخدام مشغل الويب"
+    "useWebPlayer": "استخدام مشغل الويب",
+    "openingWebPlayer": "جارٍ فتح مشغل الويب..."
   },
   "settings_livetv": {
     "title": "تكوين البث المباشر",

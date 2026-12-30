@@ -176,7 +176,12 @@
     "tierDirectHttp": "직접 HTTP (무료)",
     "directHttpAddon": "무료 HTTP 애드온 URL",
     "urlRequired": "저장하기 전에 유효한 URL을 입력하세요.",
-    "playbackSourcesMobile": "재생 소스"
+    "playbackSourcesMobile": "재생 소스",
+    "appearanceInput": "일반 및 화면",
+    "contentData": "콘텐츠 및 데이터",
+    "playbackSources": "재생 및 소스",
+    "updatesAbout": "업데이트 및 정보",
+    "xtreamServerUrl": "Xtream 서버 URL"
   },
   "common": {
     "close": "닫기",
@@ -572,7 +577,8 @@
     "countryUk": "영국",
     "countryUs": "미국",
     "previewUnavailable": "현재 스트림을 재생할 수 없습니다",
-    "useWebPlayer": "웹 플레이어 사용"
+    "useWebPlayer": "웹 플레이어 사용",
+    "openingWebPlayer": "웹 플레이어 여는 중..."
   },
   "settings_livetv": {
     "title": "라이브 TV 설정",

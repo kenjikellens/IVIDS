@@ -176,7 +176,12 @@
     "tierDirectHttp": "ダイレクトHTTP（無料）",
     "directHttpAddon": "無料HTTPアドオンURL",
     "urlRequired": "保存する前に有効なURLを入力してください。",
-    "playbackSourcesMobile": "再生ソース"
+    "playbackSourcesMobile": "再生ソース",
+    "appearanceInput": "一般と外観",
+    "contentData": "コンテンツとデータ",
+    "playbackSources": "再生とソース",
+    "updatesAbout": "アップデートと情報",
+    "xtreamServerUrl": "Xtream サーバー URL"
   },
   "common": {
     "close": "閉じる",
@@ -572,7 +577,8 @@
     "countryUk": "イギリス",
     "countryUs": "アメリカ合衆国",
     "previewUnavailable": "現在このストリームは再生できません",
-    "useWebPlayer": "ウェブプレーヤーを使用"
+    "useWebPlayer": "ウェブプレーヤーを使用",
+    "openingWebPlayer": "ウェブプレーヤーを開いています..."
   },
   "settings_livetv": {
     "title": "ライブTV設定",

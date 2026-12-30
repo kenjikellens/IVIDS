@@ -176,7 +176,12 @@
     "tierDirectHttp": "Direkt HTTP (Gratis)",
     "directHttpAddon": "Gratis HTTP-tillägg URL",
     "urlRequired": "Ange en giltig URL innan du sparar.",
-    "playbackSourcesMobile": "Uppspelningskällor"
+    "playbackSourcesMobile": "Uppspelningskällor",
+    "appearanceInput": "Allmänt och utseende",
+    "contentData": "Innehåll och data",
+    "playbackSources": "Uppspelning och källor",
+    "updatesAbout": "Uppdateringar och om",
+    "xtreamServerUrl": "Xtream-server-URL"
   },
   "common": {
     "close": "Stäng",
@@ -572,7 +577,8 @@
     "countryUk": "Storbritannien",
     "countryUs": "USA",
     "previewUnavailable": "Strömmen fungerar inte just nu",
-    "useWebPlayer": "Använd webbspelare"
+    "useWebPlayer": "Använd webbspelare",
+    "openingWebPlayer": "Öppnar webbspelare..."
   },
   "settings_livetv": {
     "title": "Konfiguration av Live TV",

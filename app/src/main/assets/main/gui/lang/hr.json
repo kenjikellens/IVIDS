@@ -170,7 +170,12 @@
     "tierDirectHttp": "Izravni HTTP (Besplatno)",
     "directHttpAddon": "URL besplatnog HTTP dodatka",
     "urlRequired": "Unesite valjani URL prije spremanja.",
-    "playbackSourcesMobile": "Izvori reprodukcije"
+    "playbackSourcesMobile": "Izvori reprodukcije",
+    "appearanceInput": "Općenito i izgled",
+    "contentData": "Sadržaj i podaci",
+    "playbackSources": "Reprodukcija i izvori",
+    "updatesAbout": "Ažuriranja i o aplikaciji",
+    "xtreamServerUrl": "URL Xtream poslužitelja"
   },
   "common": {
     "close": "Close",
@@ -576,7 +581,8 @@
     "countryUk": "Ujedinjeno Kraljevstvo",
     "countryUs": "Sjedinjene Države",
     "previewUnavailable": "Prijenos trenutačno nije dostupan",
-    "useWebPlayer": "Koristi web player"
+    "useWebPlayer": "Koristi web player",
+    "openingWebPlayer": "Otvaranje web reproduktora..."
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

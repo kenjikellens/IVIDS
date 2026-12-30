@@ -50,6 +50,7 @@
     "playbackSources": "Playback & Sources",
     "playbackSourcesMobile": "Playback Sources",
     "updatesAbout": "Updates & About",
+    "xtreamServerUrl": "Xtream Server URL",
     "language": "Language",
     "uiScale": "UI Scale",
     "accentColor": "Accent Color",
@@ -280,7 +281,8 @@
     "statusMessage": "The configured player provider did not respond yet. You can go back or change the player endpoint in Settings.",
     "tracksTitle": "Audio & Subtitles",
     "tryingVia": "Trying via {source}...",
-    "useWebPlayer": "Use web player"
+    "useWebPlayer": "Use web player",
+    "openingWebPlayer": "Opening web player..."
   },
   "playlists": {
     "title": "Playlists",
@@ -580,7 +582,8 @@
     "countryUk": "United Kingdom",
     "countryUs": "United States",
     "previewUnavailable": "Stream currently unavailable",
-    "useWebPlayer": "Use web player"
+    "useWebPlayer": "Use web player",
+    "openingWebPlayer": "Opening web player..."
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

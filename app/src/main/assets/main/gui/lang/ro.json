@@ -176,7 +176,12 @@
     "tierDirectHttp": "HTTP direct (Gratuit)",
     "directHttpAddon": "URL addon HTTP gratuit",
     "urlRequired": "Vă rugăm să introduceți un URL valid înainte de a salva.",
-    "playbackSourcesMobile": "Surse de redare"
+    "playbackSourcesMobile": "Surse de redare",
+    "appearanceInput": "General și aspect",
+    "contentData": "Conținut și date",
+    "playbackSources": "Redare și surse",
+    "updatesAbout": "Actualizări și despre",
+    "xtreamServerUrl": "URL server Xtream"
   },
   "common": {
     "close": "Închide",
@@ -572,7 +577,8 @@
     "countryUk": "Regatul Unit",
     "countryUs": "Statele Unite",
     "previewUnavailable": "Fluxul nu funcționează momentan",
-    "useWebPlayer": "Folosește playerul web"
+    "useWebPlayer": "Folosește playerul web",
+    "openingWebPlayer": "Se deschide playerul web..."
   },
   "settings_livetv": {
     "title": "Configurare TV în direct",

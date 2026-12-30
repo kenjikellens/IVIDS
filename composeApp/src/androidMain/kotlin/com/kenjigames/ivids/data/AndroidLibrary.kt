@@ -120,12 +120,22 @@ class AndroidLibrary(private val context: Context) {
                     db.setForeignKeyConstraintsEnabled(true)
                 }
 
-                /** Ensures new tables exist on installations created before `live_state` was added. */
+                /** Ensures existing databases have the exact `live_state(profile_id, ...)` schema from `Library.sq`. */
                 override fun onOpen(db: SupportSQLiteDatabase) {
                     super.onOpen(db)
-                    db.execSQL(
-                        "CREATE TABLE IF NOT EXISTS live_state (owner TEXT NOT NULL PRIMARY KEY REFERENCES profile(id) ON DELETE CASCADE, category_key TEXT NOT NULL DEFAULT 'all', search_query TEXT NOT NULL DEFAULT '', last_channel_id TEXT NOT NULL DEFAULT '')"
-                    )
+                    var hasOwner = false
+                    var hasProfileId = false
+                    db.query("PRAGMA table_info(${LiveStateSchemaHelper.TABLE_NAME})").use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val name = cursor.getString(1)
+                            if (name == "owner") hasOwner = true
+                            if (name == LiveStateSchemaHelper.PROFILE_ID_COLUMN) hasProfileId = true
+                        }
+                    }
+                    if (hasOwner && !hasProfileId) {
+                        db.execSQL(LiveStateSchemaHelper.DROP_TABLE_SQL)
+                    }
+                    db.execSQL(LiveStateSchemaHelper.CREATE_TABLE_SQL)
                 }
             })
         return LibraryStore(driver)

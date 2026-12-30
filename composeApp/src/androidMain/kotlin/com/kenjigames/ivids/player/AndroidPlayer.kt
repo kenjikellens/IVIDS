@@ -240,9 +240,8 @@ class AndroidPlayer(private val activity: Activity, private val browser: WebView
                 ) {
                     AndroidEmbedWebView(
                         url = embedUrl,
-                        isTv = isTv,
-                        modifier = Modifier.fillMaxSize()
-                    )
+                        isTv = isTv
+                    ).Content(modifier = Modifier.fillMaxSize())
                 } else {
                     AndroidView(
                         factory = { context -> PlayerView(context).also(video::attach) },

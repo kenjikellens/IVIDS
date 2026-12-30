@@ -170,7 +170,12 @@
     "tierDirectHttp": "Директен HTTP (Безплатен)",
     "directHttpAddon": "URL на безплатна HTTP добавка",
     "urlRequired": "Моля, въведете валиден URL адрес преди запазване.",
-    "playbackSourcesMobile": "Източници за възпроизвеждане"
+    "playbackSourcesMobile": "Източници за възпроизвеждане",
+    "appearanceInput": "Общи и облик",
+    "contentData": "Съдържание и данни",
+    "playbackSources": "Възпроизвеждане и източници",
+    "updatesAbout": "Актуализации и относно",
+    "xtreamServerUrl": "URL на Xtream сървър"
   },
   "common": {
     "close": "затвори",
@@ -576,7 +581,8 @@
     "countryUk": "Обединено кралство",
     "countryUs": "САЩ",
     "previewUnavailable": "Потокът в момента не работи",
-    "useWebPlayer": "Използвай уеб плейър"
+    "useWebPlayer": "Използвай уеб плейър",
+    "openingWebPlayer": "Отваряне на уеб плейъра..."
   },
   "settings_livetv": {
     "title": "Конфигурация на телевизия на живо",

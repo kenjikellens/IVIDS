@@ -170,7 +170,12 @@
     "tierDirectHttp": "HTTP โดยตรง (ฟรี)",
     "directHttpAddon": "URL แอดออน HTTP ฟรี",
     "urlRequired": "กรุณากรอก URL ที่ถูกต้องก่อนบันทึก",
-    "playbackSourcesMobile": "แหล่งการเล่น"
+    "playbackSourcesMobile": "แหล่งการเล่น",
+    "appearanceInput": "ทั่วไปและรูปลักษณ์",
+    "contentData": "เนื้อหาและข้อมูล",
+    "playbackSources": "การเล่นและแหล่งที่มา",
+    "updatesAbout": "อัปเดตและเกี่ยวกับ",
+    "xtreamServerUrl": "URL เซิร์ฟเวอร์ Xtream"
   },
   "common": {
     "close": "Close",
@@ -576,7 +581,8 @@
     "countryUk": "สหราชอาณาจักร",
     "countryUs": "สหรัฐอเมริกา",
     "previewUnavailable": "สตรีมไม่สามารถใช้งานได้ในขณะนี้",
-    "useWebPlayer": "ใช้เว็บเพลเยอร์"
+    "useWebPlayer": "ใช้เว็บเพลเยอร์",
+    "openingWebPlayer": "กำลังเปิดเครื่องเล่นเว็บ..."
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

@@ -176,7 +176,12 @@
     "tierDirectHttp": "HTTP trực tiếp (Miễn phí)",
     "directHttpAddon": "URL tiện ích HTTP miễn phí",
     "urlRequired": "Vui lòng nhập URL hợp lệ trước khi lưu.",
-    "playbackSourcesMobile": "Nguồn phát"
+    "playbackSourcesMobile": "Nguồn phát",
+    "appearanceInput": "Chung & Giao diện",
+    "contentData": "Nội dung & Dữ liệu",
+    "playbackSources": "Phát lại & Nguồn",
+    "updatesAbout": "Cập nhật & Giới thiệu",
+    "xtreamServerUrl": "URL máy chủ Xtream"
   },
   "common": {
     "close": "Đóng",
@@ -572,7 +577,8 @@
     "countryUk": "Vương quốc Anh",
     "countryUs": "Hoa Kỳ",
     "previewUnavailable": "Luồng phát hiện không khả dụng",
-    "useWebPlayer": "Dùng trình phát web"
+    "useWebPlayer": "Dùng trình phát web",
+    "openingWebPlayer": "Đang mở trình phát web..."
   },
   "settings_livetv": {
     "title": "Cấu hình Live TV",

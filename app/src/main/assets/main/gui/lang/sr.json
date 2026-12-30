@@ -170,7 +170,12 @@
     "tierDirectHttp": "Директни HTTP (Бесплатно)",
     "directHttpAddon": "URL бесплатног HTTP додатка",
     "urlRequired": "Унесите важећу URL адресу пре чувања.",
-    "playbackSourcesMobile": "Извори репродукције"
+    "playbackSourcesMobile": "Извори репродукције",
+    "appearanceInput": "Опште и изглед",
+    "contentData": "Садржај и подаци",
+    "playbackSources": "Репродукција и извори",
+    "updatesAbout": "Ажурирања и о апликацији",
+    "xtreamServerUrl": "URL Xtream сервера"
   },
   "common": {
     "close": "Цлосе",
@@ -576,7 +581,8 @@
     "countryUk": "Ujedinjeno Kraljevstvo",
     "countryUs": "Sjedinjene Države",
     "previewUnavailable": "Strim trenutno nije dostupan",
-    "useWebPlayer": "Користи веб плејер"
+    "useWebPlayer": "Користи веб плејер",
+    "openingWebPlayer": "Отварање веб плејера..."
   },
   "settings_livetv": {
     "title": "Ливе ТВ Цонфигуратион",

@@ -170,7 +170,12 @@
     "tierDirectHttp": "Suora HTTP (Ilmainen)",
     "directHttpAddon": "Ilmainen HTTP-lisäosan URL",
     "urlRequired": "Anna kelvollinen URL-osoite ennen tallentamista.",
-    "playbackSourcesMobile": "Toistolähteet"
+    "playbackSourcesMobile": "Toistolähteet",
+    "appearanceInput": "Yleiset ja ulkoasu",
+    "contentData": "Sisältö ja data",
+    "playbackSources": "Toisto ja lähteet",
+    "updatesAbout": "Päivitykset ja tiedot",
+    "xtreamServerUrl": "Xtream-palvelimen URL"
   },
   "common": {
     "close": "Close",
@@ -576,7 +581,8 @@
     "countryUk": "Yhdistynyt kuningaskunta",
     "countryUs": "Yhdysvallat",
     "previewUnavailable": "Striimi ei toimi juuri nyt",
-    "useWebPlayer": "Käytä verkkosoitinta"
+    "useWebPlayer": "Käytä verkkosoitinta",
+    "openingWebPlayer": "Avataan verkkosoitinta..."
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

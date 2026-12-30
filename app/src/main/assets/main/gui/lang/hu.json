@@ -170,7 +170,12 @@
     "tierDirectHttp": "Közvetlen HTTP (Ingyenes)",
     "directHttpAddon": "Ingyenes HTTP kiegészítő URL",
     "urlRequired": "Mentés előtt adjon meg egy érvényes URL-címet.",
-    "playbackSourcesMobile": "Lejátszási források"
+    "playbackSourcesMobile": "Lejátszási források",
+    "appearanceInput": "Általános és megjelenés",
+    "contentData": "Tartalom és adatok",
+    "playbackSources": "Lejátszás és források",
+    "updatesAbout": "Frissítések és névjegy",
+    "xtreamServerUrl": "Xtream szerver URL"
   },
   "common": {
     "close": "Close",
@@ -576,7 +581,8 @@
     "countryUk": "Egyesült Királyság",
     "countryUs": "Egyesült Államok",
     "previewUnavailable": "A közvetítés jelenleg nem érhető el",
-    "useWebPlayer": "Webes lejátszó használata"
+    "useWebPlayer": "Webes lejátszó használata",
+    "openingWebPlayer": "Webes lejátszó megnyitása..."
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

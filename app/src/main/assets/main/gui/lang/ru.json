@@ -176,7 +176,12 @@
     "tierDirectHttp": "Прямой HTTP (Бесплатно)",
     "directHttpAddon": "URL бесплатного HTTP-аддона",
     "urlRequired": "Пожалуйста, введите действительный URL-адрес перед сохранением.",
-    "playbackSourcesMobile": "Источники воспроизведения"
+    "playbackSourcesMobile": "Источники воспроизведения",
+    "appearanceInput": "Общие и внешний вид",
+    "contentData": "Контент и данные",
+    "playbackSources": "Воспроизведение и источники",
+    "updatesAbout": "Обновления и о программе",
+    "xtreamServerUrl": "URL сервера Xtream"
   },
   "common": {
     "close": "Закрыть",
@@ -572,7 +577,8 @@
     "countryUk": "Великобритания",
     "countryUs": "США",
     "previewUnavailable": "Поток сейчас недоступен",
-    "useWebPlayer": "Использовать веб-плеер"
+    "useWebPlayer": "Использовать веб-плеер",
+    "openingWebPlayer": "Открытие веб-плеера..."
   },
   "settings_livetv": {
     "title": "Настройка Live TV",

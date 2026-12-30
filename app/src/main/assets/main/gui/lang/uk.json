@@ -170,7 +170,12 @@
     "tierDirectHttp": "Прямий HTTP (Безкоштовно)",
     "directHttpAddon": "URL безкоштовного HTTP-додатка",
     "urlRequired": "Будь ласка, введіть дійсну URL-адресу перед збереженням.",
-    "playbackSourcesMobile": "Джерела відтворення"
+    "playbackSourcesMobile": "Джерела відтворення",
+    "appearanceInput": "Загальні та вигляд",
+    "contentData": "Вміст і дані",
+    "playbackSources": "Відтворення та джерела",
+    "updatesAbout": "Оновлення та про програму",
+    "xtreamServerUrl": "URL сервера Xtream"
   },
   "common": {
     "close": "Close",
@@ -576,7 +581,8 @@
     "countryUk": "Велика Британія",
     "countryUs": "США",
     "previewUnavailable": "Потік зараз недоступний",
-    "useWebPlayer": "Використати вебплеєр"
+    "useWebPlayer": "Використати вебплеєр",
+    "openingWebPlayer": "Відкриття вебплеєра..."
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

@@ -316,15 +316,11 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
                             activeTrailer = null
                             true
                         }
-                        activeVod != null -> {
-                            activeVod = null
-                            screen?.refreshLibrary()
-                            true
-                        }
-                        else -> {
+                        activeVod == null -> {
                             screen?.back()
                             true
                         }
+                        else -> false
                     }
                 } else false
             }

@@ -176,7 +176,12 @@
     "tierDirectHttp": "Bezpośredni HTTP (Darmowy)",
     "directHttpAddon": "URL darmowego dodatku HTTP",
     "urlRequired": "Wprowadź prawidłowy adres URL przed zapisaniem.",
-    "playbackSourcesMobile": "Źródła odtwarzania"
+    "playbackSourcesMobile": "Źródła odtwarzania",
+    "appearanceInput": "Ogólne i wygląd",
+    "contentData": "Treść i dane",
+    "playbackSources": "Odtwarzanie i źródła",
+    "updatesAbout": "Aktualizacje i informacje",
+    "xtreamServerUrl": "URL serwera Xtream"
   },
   "common": {
     "close": "Zamknij",
@@ -572,7 +577,8 @@
     "countryUk": "Wielka Brytania",
     "countryUs": "Stany Zjednoczone",
     "previewUnavailable": "Strumień jest obecnie niedostępny",
-    "useWebPlayer": "Użyj odtwarzacza webowego"
+    "useWebPlayer": "Użyj odtwarzacza webowego",
+    "openingWebPlayer": "Otwieranie odtwarzacza w przeglądarce..."
   },
   "settings_livetv": {
     "title": "Konfiguracja TV na żywo",

@@ -170,7 +170,12 @@
     "tierDirectHttp": "সরাসরি HTTP (বিনামূল্যে)",
     "directHttpAddon": "বিনামূল্যে HTTP অ্যাডঅন URL",
     "urlRequired": "সংরক্ষণ করার আগে একটি বৈধ URL লিখুন।",
-    "playbackSourcesMobile": "প্লেব্যাক উৎস"
+    "playbackSourcesMobile": "প্লেব্যাক উৎস",
+    "appearanceInput": "সাধারণ এবং চেহারা",
+    "contentData": "কনটেন্ট ও ডেটা",
+    "playbackSources": "প্লেব্যাক ও উৎস",
+    "updatesAbout": "আপডেট ও তথ্য",
+    "xtreamServerUrl": "Xtream সার্ভার URL"
   },
   "common": {
     "close": "বন্ধ",
@@ -576,7 +581,8 @@
     "countryUk": "যুক্তরাজ্য",
     "countryUs": "যুক্তরাষ্ট্র",
     "previewUnavailable": "স্ট্রীমটি বর্তমানে চলছে না",
-    "useWebPlayer": "ওয়েব প্লেয়ার ব্যবহার করুন"
+    "useWebPlayer": "ওয়েব প্লেয়ার ব্যবহার করুন",
+    "openingWebPlayer": "ওয়েব প্লেয়ার খোলা হচ্ছে..."
   },
   "settings_livetv": {
     "title": "লাইভ টিভি কনফিগারেশন",

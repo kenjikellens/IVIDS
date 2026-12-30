@@ -170,7 +170,12 @@
     "tierDirectHttp": "HTTP Terus (Percuma)",
     "directHttpAddon": "URL Tambahan HTTP Percuma",
     "urlRequired": "Sila masukkan URL yang sah sebelum menyimpan.",
-    "playbackSourcesMobile": "Sumber main balik"
+    "playbackSourcesMobile": "Sumber main balik",
+    "appearanceInput": "Umum & Penampilan",
+    "contentData": "Kandungan & Data",
+    "playbackSources": "Main Balik & Sumber",
+    "updatesAbout": "Kemas Kini & Perihal",
+    "xtreamServerUrl": "URL Pelayan Xtream"
   },
   "common": {
     "close": "Close",
@@ -576,7 +581,8 @@
     "countryUk": "United Kingdom",
     "countryUs": "Amerika Syarikat",
     "previewUnavailable": "Strim tidak tersedia buat masa ini",
-    "useWebPlayer": "Gunakan pemain web"
+    "useWebPlayer": "Gunakan pemain web",
+    "openingWebPlayer": "Membuka pemain web..."
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

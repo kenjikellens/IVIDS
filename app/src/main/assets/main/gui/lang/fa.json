@@ -170,7 +170,12 @@
     "tierDirectHttp": "HTTP مستقیم (رایگان)",
     "directHttpAddon": "نشانی افزونه HTTP رایگان",
     "urlRequired": "لطفاً پیش از ذخیره، یک نشانی URL معتبر وارد کنید.",
-    "playbackSourcesMobile": "منابع پخش"
+    "playbackSourcesMobile": "منابع پخش",
+    "appearanceInput": "عمومی و ظاهر",
+    "contentData": "محتوا و داده",
+    "playbackSources": "پخش و منابع",
+    "updatesAbout": "به‌روزرسانی و درباره",
+    "xtreamServerUrl": "نشانی سرور Xtream"
   },
   "common": {
     "close": "بستن",
@@ -576,7 +581,8 @@
     "countryUk": "بریتانیا",
     "countryUs": "ایالات متحده",
     "previewUnavailable": "پخش در حال حاضر در دسترس نیست",
-    "useWebPlayer": "استفاده از پخش‌کننده وب"
+    "useWebPlayer": "استفاده از پخش‌کننده وب",
+    "openingWebPlayer": "در حال باز کردن پخش‌کننده وب..."
   },
   "settings_livetv": {
     "title": "پیکربندی تلویزیون زنده",

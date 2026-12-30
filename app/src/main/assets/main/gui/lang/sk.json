@@ -170,7 +170,12 @@
     "tierDirectHttp": "Priamy HTTP (Zadarmo)",
     "directHttpAddon": "URL bezplatného HTTP doplnku",
     "urlRequired": "Pred uložením zadajte platnú adresu URL.",
-    "playbackSourcesMobile": "Zdroje prehrávania"
+    "playbackSourcesMobile": "Zdroje prehrávania",
+    "appearanceInput": "Všeobecné a vzhľad",
+    "contentData": "Obsah a dáta",
+    "playbackSources": "Prehrávanie a zdroje",
+    "updatesAbout": "Aktualizácie a o aplikácii",
+    "xtreamServerUrl": "URL servera Xtream"
   },
   "common": {
     "close": "Close",
@@ -576,7 +581,8 @@
     "countryUk": "Spojené kráľovstvo",
     "countryUs": "Spojené štáty",
     "previewUnavailable": "Stream momentálne nefunguje",
-    "useWebPlayer": "Použiť webový prehrávač"
+    "useWebPlayer": "Použiť webový prehrávač",
+    "openingWebPlayer": "Otvára sa webový prehrávač..."
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

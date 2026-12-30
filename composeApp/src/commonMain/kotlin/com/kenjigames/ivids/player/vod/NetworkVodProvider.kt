@@ -139,11 +139,17 @@ internal class NetworkVodProvider(
             if (!addResp.status.isSuccess()) return null
             val torrentId = parseTorrentId(addResp.bodyAsText()) ?: return null
 
-            val infoResp = client.get("$base/torrents/info/$torrentId") {
-                header(HttpHeaders.Authorization, "Bearer $token")
+            var fileId: Int? = null
+            for (attempt in 0 until 4) {
+                if (attempt > 0) kotlinx.coroutines.delay(350)
+                val infoResp = client.get("$base/torrents/info/$torrentId") {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
+                if (!infoResp.status.isSuccess()) return null
+                fileId = selectTorrentFileId(infoResp.bodyAsText(), candidate.raw.fileIndex)
+                if (fileId != null) break
             }
-            if (!infoResp.status.isSuccess()) return null
-            val fileId = selectTorrentFileId(infoResp.bodyAsText(), candidate.raw.fileIndex) ?: return null
+            if (fileId == null) return null
 
             val selectResp = client.post("$base/torrents/selectFiles/$torrentId") {
                 header(HttpHeaders.Authorization, "Bearer $token")
@@ -151,11 +157,17 @@ internal class NetworkVodProvider(
             }
             if (!selectResp.status.isSuccess()) return null
 
-            val afterInfoResp = client.get("$base/torrents/info/$torrentId") {
-                header(HttpHeaders.Authorization, "Bearer $token")
+            var firstLink: String? = null
+            for (attempt in 0 until 6) {
+                if (attempt > 0) kotlinx.coroutines.delay(450)
+                val afterInfoResp = client.get("$base/torrents/info/$torrentId") {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
+                if (!afterInfoResp.status.isSuccess()) return null
+                firstLink = parseInfoLinks(afterInfoResp.bodyAsText()).firstOrNull()
+                if (firstLink != null) break
             }
-            if (!afterInfoResp.status.isSuccess()) return null
-            val firstLink = parseInfoLinks(afterInfoResp.bodyAsText()).firstOrNull() ?: return null
+            if (firstLink == null) return null
 
             val unrestrictResp = client.post("$base/unrestrict/link") {
                 header(HttpHeaders.Authorization, "Bearer $token")

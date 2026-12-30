@@ -176,7 +176,12 @@
     "tierDirectHttp": "HTTP diretto (Gratis)",
     "directHttpAddon": "URL addon HTTP gratuito",
     "urlRequired": "Inserisci un URL valido prima di salvare.",
-    "playbackSourcesMobile": "Fonti di riproduzione"
+    "playbackSourcesMobile": "Fonti di riproduzione",
+    "appearanceInput": "Generale e aspetto",
+    "contentData": "Contenuti e dati",
+    "playbackSources": "Riproduzione e sorgenti",
+    "updatesAbout": "Aggiornamenti e info",
+    "xtreamServerUrl": "URL server Xtream"
   },
   "common": {
     "close": "Chiudi",
@@ -572,7 +577,8 @@
     "countryUk": "Regno Unito",
     "countryUs": "Stati Uniti",
     "previewUnavailable": "Lo streaming non è al momento disponibile",
-    "useWebPlayer": "Usa lettore web"
+    "useWebPlayer": "Usa lettore web",
+    "openingWebPlayer": "Apertura del lettore web..."
   },
   "settings_livetv": {
     "title": "Configurazione Live TV",

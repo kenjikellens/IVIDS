@@ -176,7 +176,12 @@
     "tierDirectHttp": "Doğrudan HTTP (Ücretsiz)",
     "directHttpAddon": "Ücretsiz HTTP Eklenti URL'si",
     "urlRequired": "Kaydetmeden önce lütfen geçerli bir URL girin.",
-    "playbackSourcesMobile": "Oynatma kaynakları"
+    "playbackSourcesMobile": "Oynatma kaynakları",
+    "appearanceInput": "Genel ve Görünüm",
+    "contentData": "İçerik ve Veri",
+    "playbackSources": "Oynatma ve Kaynaklar",
+    "updatesAbout": "Güncellemeler ve Hakkında",
+    "xtreamServerUrl": "Xtream Sunucu URL'si"
   },
   "common": {
     "close": "Kapat",
@@ -572,7 +577,8 @@
     "countryUk": "Birleşik Krallık",
     "countryUs": "Amerika Birleşik Devletleri",
     "previewUnavailable": "Yayın şu anda kullanılamıyor",
-    "useWebPlayer": "Web oynatıcıyı kullan"
+    "useWebPlayer": "Web oynatıcıyı kullan",
+    "openingWebPlayer": "Web oynatıcı açılıyor..."
   },
   "settings_livetv": {
     "title": "Canlı TV Yapılandırması",

@@ -176,7 +176,12 @@
     "tierDirectHttp": "HTTP Langsung (Gratis)",
     "directHttpAddon": "URL Addon HTTP Gratis",
     "urlRequired": "Harap masukkan URL yang valid sebelum menyimpan.",
-    "playbackSourcesMobile": "Sumber pemutaran"
+    "playbackSourcesMobile": "Sumber pemutaran",
+    "appearanceInput": "Umum & Tampilan",
+    "contentData": "Konten & Data",
+    "playbackSources": "Pemutaran & Sumber",
+    "updatesAbout": "Pembaruan & Tentang",
+    "xtreamServerUrl": "URL Server Xtream"
   },
   "common": {
     "close": "Tutup",
@@ -572,7 +577,8 @@
     "countryUk": "Britania Raya",
     "countryUs": "Amerika Serikat",
     "previewUnavailable": "Siaran sedang tidak tersedia",
-    "useWebPlayer": "Gunakan pemutar web"
+    "useWebPlayer": "Gunakan pemutar web",
+    "openingWebPlayer": "Membuka pemutar web..."
   },
   "settings_livetv": {
     "title": "Konfigurasi TV Langsung",

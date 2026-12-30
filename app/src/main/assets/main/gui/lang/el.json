@@ -170,7 +170,12 @@
     "tierDirectHttp": "Άμεσο HTTP (Δωρεάν)",
     "directHttpAddon": "URL δωρεάν πρόσθετου HTTP",
     "urlRequired": "Εισαγάγετε ένα έγκυρο URL πριν από την αποθήκευση.",
-    "playbackSourcesMobile": "Πηγές αναπαραγωγής"
+    "playbackSourcesMobile": "Πηγές αναπαραγωγής",
+    "appearanceInput": "Γενικά και εμφάνιση",
+    "contentData": "Περιεχόμενο και δεδομένα",
+    "playbackSources": "Αναπαραγωγή και πηγές",
+    "updatesAbout": "Ενημερώσεις και πληροφορίες",
+    "xtreamServerUrl": "URL διακομιστή Xtream"
   },
   "common": {
     "close": "Κοντά",
@@ -576,7 +581,8 @@
     "countryUk": "Ηνωμένο Βασίλειο",
     "countryUs": "Ηνωμένες Πολιτείες",
     "previewUnavailable": "Η ροή δεν λειτουργεί αυτή τη στιγμή",
-    "useWebPlayer": "Χρήση προγράμματος αναπαραγωγής ιστού"
+    "useWebPlayer": "Χρήση προγράμματος αναπαραγωγής ιστού",
+    "openingWebPlayer": "Άνοιγμα προγράμματος αναπαραγωγής ιστού..."
   },
   "settings_livetv": {
     "title": "Διαμόρφωση ζωντανής τηλεόρασης",

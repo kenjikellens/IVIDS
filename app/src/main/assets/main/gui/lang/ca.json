@@ -170,7 +170,12 @@
     "tierDirectHttp": "HTTP directe (Gratuït)",
     "directHttpAddon": "URL d'addon HTTP gratuït",
     "urlRequired": "Introduïu un URL vàlid abans de desar.",
-    "playbackSourcesMobile": "Fonts de reproducció"
+    "playbackSourcesMobile": "Fonts de reproducció",
+    "appearanceInput": "General i aparença",
+    "contentData": "Contingut i dades",
+    "playbackSources": "Reproducció i fonts",
+    "updatesAbout": "Actualitzacions i informació",
+    "xtreamServerUrl": "URL del servidor Xtream"
   },
   "common": {
     "close": "Tancar",
@@ -576,7 +581,8 @@
     "countryUk": "Regne Unit",
     "countryUs": "Estats Units",
     "previewUnavailable": "La transmissió no funciona ara mateix",
-    "useWebPlayer": "Usa el reproductor web"
+    "useWebPlayer": "Usa el reproductor web",
+    "openingWebPlayer": "S'està obrint el reproductor web..."
   },
   "settings_livetv": {
     "title": "Configuració de TV en directe",

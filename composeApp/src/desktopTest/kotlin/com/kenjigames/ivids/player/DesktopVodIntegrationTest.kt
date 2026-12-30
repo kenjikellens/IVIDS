@@ -585,7 +585,7 @@ class DesktopVodIntegrationTest {
             assertFalse(DesktopEmbedWebView.openInExternalBrowser("http://169.254.169.254/latest/meta-data"))
             val trailerUrl = EmbedUrlBuilder.buildTrailerUrl("dQw4w9WgXcQ")
             assertNotNull(trailerUrl)
-            embedWebView.load(trailerUrl)
+            // Keep FX WebView unloaded from live YouTube autoplay audio during automated test execution.
             val webInitialized = withTimeout(10_000L) { embedWebView.initialize() }
             if (webInitialized) {
                 assertNotNull(embedWebView.panel)
@@ -593,6 +593,57 @@ class DesktopVodIntegrationTest {
         } finally {
             embedWebView.close()
             DesktopFxRuntime.shutdown()
+        }
+    }
+
+    /** Verifies [NetworkVodProvider.resolveDebrid] polls uncached magnets until Real-Debrid returns links. */
+    @Test
+    fun networkVodProviderPollsUncachedMagnetLinks() = runBlocking {
+        val afterSelectCalls = AtomicInteger(0)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val port = server.address.port
+        val base = "http://127.0.0.1:$port"
+
+        server.createContext("/rest/1.0/torrents/addMagnet") { exchange ->
+            val body = """{"id":"TOR_POLL"}""".toByteArray()
+            exchange.sendResponseHeaders(201, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        var selectDone = false
+        server.createContext("/rest/1.0/torrents/info/TOR_POLL") { exchange ->
+            val body = when {
+                !selectDone -> """{"files":[{"id":1,"path":"/movie.mp4","bytes":5000}]}"""
+                afterSelectCalls.incrementAndGet() == 1 -> """{"links":[]}"""
+                else -> """{"links":["https://real-debrid.com/d/POLLED"]}"""
+            }.toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.createContext("/rest/1.0/torrents/selectFiles/TOR_POLL") { exchange ->
+            selectDone = true
+            exchange.sendResponseHeaders(204, -1)
+            exchange.close()
+        }
+        server.createContext("/rest/1.0/unrestrict/link") { exchange ->
+            val body = """{"download":"$base/cdn/polled.mp4"}""".toByteArray()
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        try {
+            val settings = ProfileSettings(debridConfig = DebridConfig(base, base))
+            val config = VodConfiguration("user1", settings, true)
+            val provider = NetworkVodProvider({ "rd-token" }, realDebridBaseUrl = "$base/rest/1.0")
+            val resolved = provider.resolveDebrid(
+                VodCandidate(VodRawCandidate("", "RD+", "1080p", providerReference = "abcdef123456"), VodTier.DebridPrimary),
+                config
+            )
+            assertNotNull(resolved)
+            assertEquals("$base/cdn/polled.mp4", resolved.source.url)
+            assertEquals(2, afterSelectCalls.get())
+            provider.close()
+        } finally {
+            server.stop(0)
         }
     }
 }

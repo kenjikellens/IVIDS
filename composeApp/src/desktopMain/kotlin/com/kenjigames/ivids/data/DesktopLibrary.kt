@@ -1,5 +1,6 @@
 package com.kenjigames.ivids.data
 
+import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.kenjigames.ivids.db.LibraryDatabase
 import java.io.File
@@ -20,11 +21,25 @@ class DesktopLibrary(private val directory: File = File(System.getenv("APPDATA")
         val file = File(directory, "library.db")
         val driver = JdbcSqliteDriver("jdbc:sqlite:" + file.absolutePath,
             Properties().apply { setProperty("foreign_keys", "true") }, schema = LibraryDatabase.Schema)
-        driver.execute(
-            null,
-            "CREATE TABLE IF NOT EXISTS live_state (owner TEXT NOT NULL PRIMARY KEY REFERENCES profile(id) ON DELETE CASCADE, category_key TEXT NOT NULL DEFAULT 'all', search_query TEXT NOT NULL DEFAULT '', last_channel_id TEXT NOT NULL DEFAULT '')",
-            0
-        )
+        val hasWrongColumn = driver.executeQuery(
+            identifier = null,
+            sql = "PRAGMA table_info(${LiveStateSchemaHelper.TABLE_NAME})",
+            mapper = { cursor ->
+                var hasOwner = false
+                var hasProfileId = false
+                while (cursor.next().value) {
+                    val col = cursor.getString(1)
+                    if (col == "owner") hasOwner = true
+                    if (col == LiveStateSchemaHelper.PROFILE_ID_COLUMN) hasProfileId = true
+                }
+                QueryResult.Value(hasOwner && !hasProfileId)
+            },
+            parameters = 0
+        ).value
+        if (hasWrongColumn) {
+            driver.execute(null, LiveStateSchemaHelper.DROP_TABLE_SQL, 0)
+        }
+        driver.execute(null, LiveStateSchemaHelper.CREATE_TABLE_SQL, 0)
         val store = LibraryStore(driver, ::publish)
         try {
             val transfer = File(directory, "library-v1.json")

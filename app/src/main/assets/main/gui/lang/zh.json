@@ -176,7 +176,12 @@
     "tierDirectHttp": "直接 HTTP（免费）",
     "directHttpAddon": "免费 HTTP 插件 URL",
     "urlRequired": "请在保存前输入有效的 URL。",
-    "playbackSourcesMobile": "播放源"
+    "playbackSourcesMobile": "播放源",
+    "appearanceInput": "常规与外观",
+    "contentData": "内容与数据",
+    "playbackSources": "播放与来源",
+    "updatesAbout": "更新与关于",
+    "xtreamServerUrl": "Xtream 服务器网址"
   },
   "common": {
     "close": "关闭",
@@ -572,7 +577,8 @@
     "countryUk": "英国",
     "countryUs": "美国",
     "previewUnavailable": "当前无法播放此频道",
-    "useWebPlayer": "使用网页播放器"
+    "useWebPlayer": "使用网页播放器",
+    "openingWebPlayer": "正在打开网页播放器..."
   },
   "settings_livetv": {
     "title": "电视直播配置",

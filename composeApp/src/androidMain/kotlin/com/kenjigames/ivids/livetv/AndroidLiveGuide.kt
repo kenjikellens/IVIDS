@@ -347,7 +347,7 @@ class AndroidLiveGuide @JvmOverloads constructor(
     private fun Watch(channel: LiveChannel, layout: HomeLayout, i18n: I18nCatalog?) {
         val ownerScope = rememberCoroutineScope()
         val request = playback.generation
-        val session = remember { playback.session(channel, ownerScope) }
+        val session = remember { playback.session(channel, ownerScope, i18n) }
         val engine = remember { AndroidVideoEngine(activity, session::ready, session::failed) }
         val player = remember(channel, accent, i18n) {
             LivePlayerScreen(
@@ -465,7 +465,10 @@ class AndroidLiveGuide @JvmOverloads constructor(
     }
 
     /** Cancels pending transfers and releases the overlay on route departure. */
-    fun leave() {
+    fun leave() = releaseOverlay(restoreBrowser = true)
+
+    /** Releases the native Live TV overlay, optionally keeping [browser] hidden when transitioning to native Settings. */
+    private fun releaseOverlay(restoreBrowser: Boolean) {
         persistLiveState()
         loading?.cancel()
         loading = null
@@ -481,14 +484,16 @@ class AndroidLiveGuide @JvmOverloads constructor(
         view?.let { (it.parent as? ViewGroup)?.removeView(it) }
         view = null
         guide = null
-        browser.visibility = View.VISIBLE
-        browser.requestFocus()
+        if (restoreBrowser) {
+            browser.visibility = View.VISIBLE
+            browser.requestFocus()
+        }
     }
 
     /** Returns to the web guide for the rest of the current route. */
     fun hide() {
         val index = guide?.let { it.selected?.let(it::rowKey) } ?: -1
-        leave()
+        releaseOverlay(restoreBrowser = true)
         browser.evaluateJavascript("window.kotlinLiveGuide?.resume($index)", null)
     }
 
@@ -543,14 +548,14 @@ class AndroidLiveGuide @JvmOverloads constructor(
         )
     }
 
-    /** Opens the native Kotlin settings callback when configured, or falls back to the WebView settings route. */
+    /** Opens the native Kotlin settings callback without flashing the hidden WebView, or falls back to WebView settings. */
     override fun settings() {
         persistLiveState()
         if (onOpenSettings != null) {
-            hide()
             onOpenSettings.invoke()
+            releaseOverlay(restoreBrowser = false)
         } else {
-            leave()
+            releaseOverlay(restoreBrowser = true)
             browser.evaluateJavascript("window.Router.loadPage('settings')", null)
         }
     }

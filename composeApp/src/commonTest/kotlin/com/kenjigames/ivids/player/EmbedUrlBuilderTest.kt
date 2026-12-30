@@ -57,6 +57,7 @@ class EmbedUrlBuilderTest {
         assertTrue(AdHostFilter.isAdHost("vidsrc.me", "vidlink.pro"))
         assertFalse(AdHostFilter.isAdHost("vidsrc.me", "vidsrc.me"))
         assertFalse(AdHostFilter.isAdHost("cdn.2embed.cc", "2embed.cc"))
+        assertFalse(AdHostFilter.isAdHost("2embed.cc", "www.2embed.cc"))
         assertFalse(AdHostFilter.isAdHost("download.nl", "vidlink.pro"))
     }
 }

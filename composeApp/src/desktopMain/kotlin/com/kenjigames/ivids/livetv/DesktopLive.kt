@@ -538,7 +538,7 @@ internal class DesktopLive(
     ) {
         val scope = rememberCoroutineScope()
         val request = playback.generation
-        val session = remember { playback.session(channel, scope) }
+        val session = remember { playback.session(channel, scope, i18n) }
         val engine = remember { DesktopVideoEngine(session::ready, session::failed, i18n = i18n) }
         val screen = remember(channel, activeAccent, i18n) {
             LivePlayerScreen(

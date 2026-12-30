@@ -176,7 +176,12 @@
     "tierDirectHttp": "डायरेक्ट HTTP (मुफ़्त)",
     "directHttpAddon": "मुफ़्त HTTP ऐडऑन URL",
     "urlRequired": "सहेजने से पहले कृपया एक मान्य URL दर्ज करें।",
-    "playbackSourcesMobile": "प्लेबैक स्रोत"
+    "playbackSourcesMobile": "प्लेबैक स्रोत",
+    "appearanceInput": "सामान्य और रूप",
+    "contentData": "सामग्री और डेटा",
+    "playbackSources": "प्लेबैक और स्रोत",
+    "updatesAbout": "अपडेट और जानकारी",
+    "xtreamServerUrl": "Xtream सर्वर URL"
   },
   "common": {
     "close": "बंद करें",
@@ -572,7 +577,8 @@
     "countryUk": "यूनाइटेड किंगडम",
     "countryUs": "संयुक्त राज्य",
     "previewUnavailable": "स्ट्रीम अभी उपलब्ध नहीं है",
-    "useWebPlayer": "वेब प्लेयर उपयोग करें"
+    "useWebPlayer": "वेब प्लेयर उपयोग करें",
+    "openingWebPlayer": "वेब प्लेयर खुल रहा है..."
   },
   "settings_livetv": {
     "title": "लाइव टीवी कॉन्फ़िगरेशन",

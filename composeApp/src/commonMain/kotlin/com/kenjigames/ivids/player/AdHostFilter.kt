@@ -65,8 +65,14 @@ object AdHostFilter {
         if (host.isNullOrBlank()) return false
         val normalizedHost = host.trim().lowercase()
         val allowed = allowedOriginHost?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-        if (allowed != null && (normalizedHost == allowed || normalizedHost.endsWith(".$allowed"))) {
-            return false
+        if (allowed != null) {
+            val allowedBase = allowed.removePrefix("www.")
+            val hostBase = normalizedHost.removePrefix("www.")
+            if (normalizedHost == allowed || normalizedHost.endsWith(".$allowed") ||
+                hostBase == allowedBase || hostBase.endsWith(".$allowedBase")
+            ) {
+                return false
+            }
         }
         var candidate = normalizedHost
         while (candidate.isNotEmpty()) {

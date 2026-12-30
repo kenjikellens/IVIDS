@@ -176,7 +176,12 @@
     "tierDirectHttp": "Direkte HTTP (Gratis)",
     "directHttpAddon": "Gratis HTTP addon-URL",
     "urlRequired": "Indtast venligst en gyldig URL før du gemmer.",
-    "playbackSourcesMobile": "Afspilningskilder"
+    "playbackSourcesMobile": "Afspilningskilder",
+    "appearanceInput": "Generelt og udseende",
+    "contentData": "Indhold og data",
+    "playbackSources": "Afspilning og kilder",
+    "updatesAbout": "Opdateringer og om",
+    "xtreamServerUrl": "Xtream-server-URL"
   },
   "common": {
     "close": "Luk",
@@ -572,7 +577,8 @@
     "countryUk": "Storbritannien",
     "countryUs": "USA",
     "previewUnavailable": "Streamen virker ikke lige nu",
-    "useWebPlayer": "Brug webafspiller"
+    "useWebPlayer": "Brug webafspiller",
+    "openingWebPlayer": "Åbner webafspiller..."
   },
   "settings_livetv": {
     "title": "Konfiguration af Live TV",

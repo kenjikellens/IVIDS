@@ -170,7 +170,12 @@
     "tierDirectHttp": "Direktang HTTP (Libre)",
     "directHttpAddon": "Libreng HTTP Addon URL",
     "urlRequired": "Mangyaring maglagay ng wastong URL bago i-save.",
-    "playbackSourcesMobile": "Mga pinagmulan ng playback"
+    "playbackSourcesMobile": "Mga pinagmulan ng playback",
+    "appearanceInput": "Pangkalahatan at Hitsura",
+    "contentData": "Nilalaman at Data",
+    "playbackSources": "Pag-playback at Mga Pinagmulan",
+    "updatesAbout": "Mga Update at Impormasyon",
+    "xtreamServerUrl": "URL ng Xtream Server"
   },
   "common": {
     "close": "Close",
@@ -576,7 +581,8 @@
     "countryUk": "United Kingdom",
     "countryUs": "Estados Unidos",
     "previewUnavailable": "Hindi gumagana ang stream sa ngayon",
-    "useWebPlayer": "Gamitin ang web player"
+    "useWebPlayer": "Gamitin ang web player",
+    "openingWebPlayer": "Binubuksan ang web player..."
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

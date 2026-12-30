@@ -170,7 +170,12 @@
     "tierDirectHttp": "HTTP ישיר (חינם)",
     "directHttpAddon": "כתובת תוסף HTTP חינמי",
     "urlRequired": "אנא הזן כתובת URL חוקית לפני השמירה.",
-    "playbackSourcesMobile": "מקורות ניגון"
+    "playbackSourcesMobile": "מקורות ניגון",
+    "appearanceInput": "כללי ומראה",
+    "contentData": "תוכן ונתונים",
+    "playbackSources": "הפעלה ומקורות",
+    "updatesAbout": "עדכונים ואודות",
+    "xtreamServerUrl": "כתובת שרת Xtream"
   },
   "common": {
     "close": "סגור",
@@ -576,7 +581,8 @@
     "countryUk": "הממלכה המאוחדת",
     "countryUs": "ארצות הברית",
     "previewUnavailable": "השידור אינו זמין כרגע",
-    "useWebPlayer": "השתמש בנגן האינטרנט"
+    "useWebPlayer": "השתמש בנגן האינטרנט",
+    "openingWebPlayer": "פותח נגן אינטרנט..."
   },
   "settings_livetv": {
     "title": "תצורת טלוויזיה בשידור חי",

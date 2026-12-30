@@ -2,6 +2,7 @@ package com.kenjigames.ivids.livetv
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.input.key.*
+import com.kenjigames.ivids.data.I18nCatalog
 import com.kenjigames.ivids.player.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
@@ -70,10 +71,10 @@ class LivePlayback(private val guide: () -> LiveGuide?) : PlayerNavigation {
         return true
     }
 
-    /** Creates a player with the same headers and alternatives as the preview. */
-    fun session(channel: LiveChannel, scope: CoroutineScope) = PlayerSession(channel.name,
+    /** Creates a player with the same headers, localization catalog, and alternatives as the preview. */
+    fun session(channel: LiveChannel, scope: CoroutineScope, i18n: I18nCatalog? = null) = PlayerSession(channel.name,
         (listOf(channel.url) + channel.fallbackUrls).map { StreamSource(it, channel.headers) },
-        emptyList(), null, this, scope)
+        emptyList(), null, this, scope, i18n = i18n)
 
     /** Routes hardware Back through the active player menu first. */
     fun bind(selected: LiveChannel, request: Long, player: PlayerSession): Boolean {
