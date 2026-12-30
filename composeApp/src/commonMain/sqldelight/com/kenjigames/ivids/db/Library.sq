@@ -66,6 +66,13 @@ CREATE TABLE imported (
     PRIMARY KEY (owner, collection, version)
 );
 
+CREATE TABLE live_state (
+    profile_id TEXT NOT NULL PRIMARY KEY REFERENCES profile(id),
+    category_key TEXT NOT NULL,
+    search_query TEXT NOT NULL,
+    last_channel_id TEXT NOT NULL
+);
+
 ensureProfile:
 INSERT OR IGNORE INTO profile VALUES (?, ?, ?);
 
@@ -159,3 +166,9 @@ SELECT owner, collection FROM imported WHERE version = 2 ORDER BY owner, collect
 
 acknowledge:
 DELETE FROM imported WHERE owner = ? AND collection = ? AND version = 2;
+
+saveLiveState:
+INSERT OR REPLACE INTO live_state VALUES (?, ?, ?, ?);
+
+loadLiveState:
+SELECT category_key, search_query, last_channel_id FROM live_state WHERE profile_id = ?;

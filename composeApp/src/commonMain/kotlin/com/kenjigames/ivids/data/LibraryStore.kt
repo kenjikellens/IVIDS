@@ -13,6 +13,36 @@ class LibraryStore(private val driver: SqlDriver, private val publish: ((JsonObj
     /** Reads the active owner, falling back to guest for a clean installation. */
     fun activeId(): String = sql.settings().executeAsOneOrNull()?.active_id ?: Profile.GUEST_ID
 
+    /** Reads the persisted global installation settings, using defaults on a fresh store. */
+    fun globalSettings(): GlobalSettings = sql.settings().executeAsOneOrNull()?.let {
+        GlobalSettings(it.language, it.update_mode, it.ui_scale, it.delay_action.toInt())
+    } ?: GlobalSettings()
+
+    /** Updates global installation settings in place, initializing the guest installation row if needed. */
+    fun updateGlobalSettings(settings: GlobalSettings) = database.transaction {
+        val current = sql.settings().executeAsOneOrNull()
+        val owner = current?.active_id ?: Profile.GUEST_ID
+        sql.ensureProfile(owner, owner, null)
+        sql.initialize(owner, settings.language, settings.updateMode, settings.uiScale, settings.delayAction.toLong())
+        sql.updateInstallationSettings(owner, settings.language, settings.updateMode,
+            settings.uiScale, settings.delayAction.toLong())
+    }
+
+    /** Persists the active Live TV category, search query, and last played channel for [owner]. */
+    fun saveLiveState(owner: String, state: PersistedLiveState) = database.transaction {
+        require(owner.isNotBlank())
+        sql.ensureProfile(owner, owner, null)
+        sql.saveLiveState(owner, state.categoryKey, state.searchQuery, state.lastChannelId)
+    }
+
+    /** Restores the last saved Live TV category, search query, and channel ID for [owner]. */
+    fun loadLiveState(owner: String): PersistedLiveState? {
+        if (owner.isBlank()) return null
+        return sql.loadLiveState(owner) { categoryKey, searchQuery, lastChannelId ->
+            PersistedLiveState(categoryKey, searchQuery, lastChannelId)
+        }.executeAsOneOrNull()
+    }
+
     /** Applies a complete transfer or rolls it back if any collection fails verification. */
     fun importLibrary(snapshot: JsonObject) {
         require(snapshot.getValue("version").jsonPrimitive.int == 1)

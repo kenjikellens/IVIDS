@@ -489,6 +489,7 @@ erDiagram
     profile ||..o| installation : actief
     profile ||--o{ favorite : bewaart
     profile ||--o| guide_file : heropent
+    profile ||--o| live_state : herstelt
     profile ||--o{ playlist : bezit
     playlist ||--o{ media_entry : bevat
     installation ||..o{ recent_search : deelt
@@ -565,6 +566,13 @@ CREATE TABLE imported (
     version INTEGER NOT NULL,
     item_count INTEGER NOT NULL,
     PRIMARY KEY (owner, collection, version)
+);
+
+CREATE TABLE live_state (
+    profile_id TEXT NOT NULL PRIMARY KEY REFERENCES profile(id),
+    category_key TEXT NOT NULL,
+    search_query TEXT NOT NULL,
+    last_channel_id TEXT NOT NULL
 );
 ```
 <!-- schema:end -->

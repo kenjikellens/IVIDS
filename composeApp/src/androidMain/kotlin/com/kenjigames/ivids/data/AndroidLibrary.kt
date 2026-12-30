@@ -30,6 +30,35 @@ class AndroidLibrary(private val context: Context) {
     /** Serializes profile reads and changes with transfers and favorites. */
     suspend fun catalog(block: (LibraryStore) -> CatalogProfile): CatalogProfile = scope.async { block(store.value) }.await()
 
+    /** Executes a serialized read or write operation against the underlying SQLite store. */
+    suspend fun <T> withStore(block: (LibraryStore) -> T): T = scope.async { block(store.value) }.await()
+
+    /** Records a watched VOD item on the library worker off the UI thread. */
+    fun recordWatch(owner: String, entry: HistoryEntry) {
+        scope.launch {
+            try {
+                store.value.recordWatch(owner, entry)
+            } catch (error: Exception) {
+                android.util.Log.w("IVIDS", "Watch write failed: " + error.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Saves Live TV guide filter and last played channel state on the serialized library worker. */
+    fun saveLiveState(owner: String, state: PersistedLiveState) {
+        scope.launch {
+            try {
+                store.value.saveLiveState(owner, state)
+            } catch (error: Exception) {
+                android.util.Log.w("IVIDS", "Live state write failed: " + error.javaClass.simpleName)
+            }
+        }
+    }
+
+    /** Loads the last persisted Live TV guide state for [owner] on the library worker. */
+    suspend fun loadLiveState(owner: String): PersistedLiveState? =
+        scope.async { store.value.loadLiveState(owner) }.await()
+
     /** Returns pending edits after all earlier writes have completed. */
     suspend fun changes(): String = scope.async { store.value.exportChanges().toString() }.await()
 
