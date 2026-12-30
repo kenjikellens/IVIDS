@@ -14,14 +14,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -228,6 +233,7 @@ class UiInteractionAndVisualProofTest {
         // Open Language modal and switch active language to Nederlands via click.
         uiState.applyTarget(com.kenjigames.ivids.home.CatalogSettingsTarget.Language)
         waitForIdle()
+        onAllNodes(hasScrollAction()).onLast().performScrollToNode(hasText("Nederlands"))
         onNodeWithText("Nederlands").performClick()
         waitForIdle()
         assertEquals("nl", controller.globalSettings.language)
@@ -281,7 +287,7 @@ class UiInteractionAndVisualProofTest {
         val liveSession = playback.session(ch1, CoroutineScope(Dispatchers.Unconfined), i18n = nlI18n)
         liveSession.start(fakeEngine)
         liveSession.ready()
-        assertTrue(liveSession.tracks().any { group -> group.options.any { it.label == "Passend" || it.kind == TrackKind.AspectRatio } })
+        assertTrue(liveSession.tracks.any { group -> group.options.any { it.label == "Passend" || it.kind == TrackKind.AspectRatio } })
     }
 
     /** Verifies LivePlayerScreen EPG time formatting, localized Aspect Ratio click, and Web Player fallback. */
@@ -344,6 +350,11 @@ class UiInteractionAndVisualProofTest {
         waitForIdle()
         assertEquals("fill", fakeEngine.aspectId)
 
+        session.back()
+        session.back()
+        waitForIdle()
+        session.failed("Stream offline")
+        waitForIdle()
         onNodeWithText("Use web player").performClick()
         waitForIdle()
         assertTrue(fallbackInvoked)
@@ -417,8 +428,8 @@ class UiInteractionAndVisualProofTest {
         waitForIdle()
         assertEquals("cover", fakeEngine.aspectId)
 
-        // Select external subtitle ENG #1 directly via UI click.
-        onNodeWithContentDescription("Stream Options").performClick()
+        // Step back from Aspect Ratio submenu to Stream Options and select external subtitle ENG #1.
+        onRoot().performKeyInput { pressKey(Key.Escape) }
         waitForIdle()
         onNodeWithText("Subtitles").performClick()
         waitForIdle()
@@ -649,14 +660,16 @@ class UiInteractionAndVisualProofTest {
         // 12. VOD Player Embed Server HUD (1280x720)
         val embedSession = PlayerSession(
             title = "Interstellar",
-            vodResolver = resolver,
+            sources = emptyList(),
+            servers = listOf(WebServer("vidlink", "VidLink")),
             next = null,
             navigation = nav,
             scope = CoroutineScope(Dispatchers.Unconfined),
-            subtitlesClient = subPort,
             i18n = i18n,
             initialMode = PlaybackMode.Embed
-        )
+        ).also {
+            it.start(fakeEngine, currentWebServer = WebServer("vidlink", "VidLink"))
+        }
         renderPng(File(proofDir, "player-vod-embed.png"), 1280, 720, 1f) {
             PlayerScreen(embedSession, fakeEngine, mobile = false, i18n = i18n).Content {
                 Box(Modifier.fillMaxSize())

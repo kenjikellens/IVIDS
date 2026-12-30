@@ -631,11 +631,11 @@ class DesktopVodIntegrationTest {
         }
         server.start()
         try {
-            val settings = ProfileSettings(debridConfig = DebridConfig(base, base))
+            val settings = ProfileSettings(emptyList(), DebridConfig(base, base))
             val config = VodConfiguration("user1", settings, true)
             val provider = NetworkVodProvider({ "rd-token" }, realDebridBaseUrl = "$base/rest/1.0")
             val resolved = provider.resolveDebrid(
-                VodCandidate(VodRawCandidate("", "RD+", "1080p", providerReference = "abcdef123456"), VodTier.DebridPrimary),
+                VodCandidate(VodTier.Debrid, 0, "RD+ 1080p", 100, VodRawCandidate("", "RD+", "1080p", providerReference = "abcdef123456")),
                 config
             )
             assertNotNull(resolved)
