@@ -5,10 +5,34 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
 import kotlinx.serialization.json.*
 
-data class CatalogDetails(val title: HomeTitle, val description: String, val metadata: String,
-                          val seasons: List<Int>, val poster: String, val backdrop: String,
-                          val cast: List<String>, val recommendations: List<HomeTitle>, val trailer: String?, val imdbId: String? = null)
-data class CatalogEpisode(val number: Int, val title: String, val description: String, val image: String)
+/** Full metadata, media assets, cast, extras, and recommendations for a catalog movie or series. */
+data class CatalogDetails(
+    val title: HomeTitle,
+    val description: String,
+    val metadata: String,
+    val seasons: List<Int>,
+    val poster: String,
+    val backdrop: String,
+    val cast: List<String>,
+    val recommendations: List<HomeTitle>,
+    val trailer: String?,
+    val imdbId: String? = null,
+    val genres: List<MediaGenre> = emptyList(),
+    val year: String = "",
+    val rating: String = "",
+    val certification: String = "",
+    val videos: List<MediaVideo> = emptyList(),
+    val castMembers: List<CastMember> = emptyList()
+)
+
+/** Metadata and still artwork for a single episode inside a series season. */
+data class CatalogEpisode(
+    val number: Int,
+    val title: String,
+    val description: String,
+    val image: String,
+    val runtimeMinutes: Int? = null
+)
 data class CatalogRecipe(val id: String, val name: String, val path: String, val filters: Map<String, String>)
 
 /** Reads the bundled catalog settings and owns the network client for one profile. */
@@ -51,9 +75,12 @@ class CatalogService internal constructor(
                 row.name().isNotBlank() && (includeAdult || row.text("adult") != "true")
         }
 
-    /** Builds a poster or banner address from a relative catalog image path, honoring [dataSaver]. */
-    private fun image(path: String, size: String): String =
-        if (path.startsWith('/')) "$images/$size$path" else ""
+    /** Builds a catalog image URL from a relative path honoring [dataSaver], or preserves full HTTP(S) URLs. */
+    fun image(path: String, size: String): String = when {
+        path.startsWith("https://") || path.startsWith("http://") -> path
+        path.startsWith('/') -> "$images/$size$path"
+        else -> ""
+    }
 
     /** Preserves the media type when films and series share a numeric ID. */
     private fun title(row: JsonObject, type: String? = null, banner: Boolean = false): HomeTitle {
@@ -201,38 +228,106 @@ class CatalogService internal constructor(
         return "${item.type}/${item.id}"
     }
 
-    /** Retrieves a full title record with the actual available seasons. */
+    /** Retrieves a full title record with genres, certifications, YouTube extras, cast portraits, and seasons. */
     suspend fun details(item: HomeTitle): CatalogDetails {
-        val append = if (includePlaybackExternalId) "videos,credits,recommendations,external_ids" else "videos,credits,recommendations"
+        val ratingAppend = if (item.type == "movie") "release_dates" else "content_ratings"
+        val append = if (includePlaybackExternalId) {
+            "videos,credits,recommendations,external_ids,$ratingAppend"
+        } else {
+            "videos,credits,recommendations"
+        }
         val row = request(path(item), filters = mapOf("append_to_response" to append))
         val seasons = (row["seasons"] as? JsonArray).orEmpty().mapNotNull { season ->
             (season as? JsonObject)?.text("season_number")?.toIntOrNull()?.takeIf { it >= 0 }
         }.distinct().sorted()
+        val genres = (row["genres"] as? JsonArray).orEmpty().mapNotNull { entry ->
+            val genre = entry as? JsonObject ?: return@mapNotNull null
+            val id = genre.text("id").toIntOrNull() ?: return@mapNotNull null
+            val name = genre.text("name").takeIf(String::isNotBlank) ?: return@mapNotNull null
+            MediaGenre(id, name)
+        }
         val credits = row["credits"] as? JsonObject
-        val cast = (credits?.get("cast") as? JsonArray).orEmpty().mapNotNull {
-            (it as? JsonObject)?.text("name")?.takeIf(String::isNotBlank)
+        val rawCast = (credits?.get("cast") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        val cast = rawCast.mapNotNull { it.text("name").takeIf(String::isNotBlank) }
+        val castMembers = rawCast.mapNotNull { member ->
+            val name = member.text("name").takeIf(String::isNotBlank) ?: return@mapNotNull null
+            val id = member.text("id").toIntOrNull() ?: 0
+            CastMember(id, name, member.text("character"), image(member.text("profile_path"), "w185"))
         }
         val recommendations = (row["recommendations"] as? JsonObject)?.let { data ->
             results(data, item.type).map { title(it, item.type) }
         }.orEmpty()
-        val videos = (row["videos"] as? JsonObject)?.get("results") as? JsonArray
-        val trailer = videos.orEmpty().mapNotNull { it as? JsonObject }
-            .firstOrNull { it.text("site").equals("YouTube", true) && it.text("type").equals("Trailer", true) }
-            ?.text("key")?.takeIf { it.matches(Regex("[a-zA-Z0-9_-]{1,32}")) }
+        val youtubeKeyPattern = Regex("[a-zA-Z0-9_-]{1,32}")
+        val videos = ((row["videos"] as? JsonObject)?.get("results") as? JsonArray).orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .filter { it.text("site").equals("YouTube", true) }
+            .mapNotNull { video ->
+                val key = video.text("key").takeIf { it.matches(youtubeKeyPattern) } ?: return@mapNotNull null
+                val type = video.text("type")
+                val name = video.text("name")
+                val id = video.text("id").ifBlank { key }
+                MediaVideo(id, name, key, type)
+            }
+            .sortedBy { videoSortRank(it.type) }
+        val trailer = videos.firstOrNull { it.type.equals("Trailer", true) }?.key
         val imdbId = (row["external_ids"] as? JsonObject)?.text("imdb_id")
             ?.takeIf { it.matches(Regex("tt[0-9]+")) }
-        return CatalogDetails(title(row, item.type, true), row.text("overview"), metadata(row), seasons,
-            row.text("poster_path"), row.text("backdrop_path"), cast, recommendations, trailer, imdbId)
+        val year = row.text("release_date").ifBlank { row.text("first_air_date") }.take(4)
+        val rating = row.text("vote_average").toDoubleOrNull()?.takeIf { it > 0 }
+            ?.let { (kotlin.math.round(it * 10) / 10).toString() }.orEmpty()
+        val certification = parseCertification(row, item.type)
+        return CatalogDetails(
+            title = title(row, item.type, true),
+            description = row.text("overview"),
+            metadata = metadata(row),
+            seasons = seasons,
+            poster = row.text("poster_path"),
+            backdrop = row.text("backdrop_path"),
+            cast = cast,
+            recommendations = recommendations,
+            trailer = trailer,
+            imdbId = imdbId,
+            genres = genres,
+            year = year,
+            rating = rating,
+            certification = certification,
+            videos = videos,
+            castMembers = castMembers
+        )
     }
 
-    /** Returns the numbered episodes for a selected season, including specials. */
+    /** Orders YouTube extras so trailers appear before teasers, clips, and featurettes. */
+    private fun videoSortRank(type: String): Int = when (type.lowercase()) {
+        "trailer" -> 0
+        "teaser" -> 1
+        "clip" -> 2
+        else -> 3
+    }
+
+    /** Extracts the US release or TV content rating certification from a details payload when present. */
+    private fun parseCertification(row: JsonObject, type: String): String {
+        if (type == "movie") {
+            val results = (row["release_dates"] as? JsonObject)?.get("results") as? JsonArray ?: return ""
+            val us = results.mapNotNull { it as? JsonObject }.firstOrNull { it.text("iso_3166_1") == "US" } ?: return ""
+            val dates = us["release_dates"] as? JsonArray ?: return ""
+            return dates.mapNotNull { it as? JsonObject }
+                .firstOrNull { it.text("certification").isNotBlank() }
+                ?.text("certification").orEmpty()
+        }
+        val results = (row["content_ratings"] as? JsonObject)?.get("results") as? JsonArray ?: return ""
+        val us = results.mapNotNull { it as? JsonObject }.firstOrNull { it.text("iso_3166_1") == "US" } ?: return ""
+        return us.text("rating")
+    }
+
+    /** Returns the numbered episodes with optional runtime minutes for a selected season, including specials. */
     suspend fun episodes(item: HomeTitle, season: Int): List<CatalogEpisode> {
         require(item.type == "tv" && season >= 0)
         val data = request("${path(item)}/season/$season")
         return data.getValue("episodes").jsonArray.mapNotNull { entry ->
             val row = entry as? JsonObject ?: return@mapNotNull null
             val number = row.text("episode_number").toIntOrNull() ?: return@mapNotNull null
-            CatalogEpisode(number, row.name(), row.text("overview"), image(row.text("still_path"), "w300"))
+            val runtime = row.text("runtime").toIntOrNull()?.takeIf { it > 0 }
+            CatalogEpisode(number, row.name(), row.text("overview"), image(row.text("still_path"), "w300"), runtime)
         }.sortedBy { it.number }
     }
 
