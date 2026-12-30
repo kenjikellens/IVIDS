@@ -310,13 +310,13 @@ class SettingsScreen(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 24.dp)
         ) {
+            val widgets = SettingsComponents(palette)
             itemsIndexed(entries, key = { _, item -> item.id }) { index, target ->
                 val isGroupEnd = target in groupBreaks && index < entries.lastIndex
-                SettingsTouchRow(
+                widgets.TouchRow(
                     title = controller.text(target.labelKey, target.fallback),
                     leadingIcon = iconForTarget(target),
                     subtitle = summaryForTarget(target),
-                    palette = palette,
                     showDivider = !isGroupEnd && index < entries.lastIndex,
                     onClick = {
                         when (target) {
@@ -347,6 +347,7 @@ class SettingsScreen(
         palette: SettingsPalette,
         onOpenModal: (SettingsModalRoute) -> Unit
     ) {
+        val widgets = SettingsComponents(palette)
         LazyColumn(Modifier.fillMaxSize()) {
             item {
                 Row(
@@ -367,11 +368,10 @@ class SettingsScreen(
                 HorizontalDivider(color = palette.divider)
             }
             item {
-                SettingsTouchRow(
+                widgets.TouchRow(
                     title = controller.text("settings.accentColor", "Accent Color"),
                     leadingIcon = Icons.Outlined.Palette,
                     subtitle = controller.accentColorHex,
-                    palette = palette,
                     onClick = { onOpenModal(SettingsModalRoute.AccentColor) }
                 )
             }
@@ -384,31 +384,29 @@ class SettingsScreen(
         palette: SettingsPalette,
         onOpenModal: (SettingsModalRoute) -> Unit
     ) {
+        val widgets = SettingsComponents(palette)
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                SettingsTouchRow(
+                widgets.TouchRow(
                     title = controller.text("settings.sourceOrder", "Playback Order"),
                     leadingIcon = Icons.Outlined.SwapVert,
                     subtitle = activeSourceOrderLabel(),
-                    palette = palette,
                     onClick = { onOpenModal(SettingsModalRoute.SourceOrder) }
                 )
             }
             item {
-                SettingsTouchRow(
+                widgets.TouchRow(
                     title = controller.text("settings.playerProvider", "Player Provider"),
                     leadingIcon = Icons.Outlined.PlayCircle,
                     subtitle = serversCountLabel(),
-                    palette = palette,
                     onClick = { onOpenModal(SettingsModalRoute.PlayerProviders) }
                 )
             }
             item {
-                SettingsTouchRow(
+                widgets.TouchRow(
                     title = controller.text("settings.debridConfig", "Debrid & Stremio"),
                     leadingIcon = Icons.Outlined.Key,
                     subtitle = debridStatusLabel(),
-                    palette = palette,
                     onClick = { onOpenModal(SettingsModalRoute.DebridConfig) }
                 )
             }
@@ -421,20 +419,20 @@ class SettingsScreen(
         palette: SettingsPalette,
         onOpenModal: (SettingsModalRoute) -> Unit
     ) {
+        val widgets = SettingsComponents(palette)
         val mode = controller.globalSettings.updateMode
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                SettingsTouchRow(
+                widgets.TouchRow(
                     title = controller.text("settings.updateMode", "Update Mode"),
                     leadingIcon = Icons.Outlined.SystemUpdate,
                     subtitle = updateModeLabel(mode),
-                    palette = palette,
                     onClick = { onOpenModal(SettingsModalRoute.UpdateMode) }
                 )
             }
             if (mode == "manual" || mode == "advanced") {
                 item {
-                    SettingsTouchRow(
+                    widgets.TouchRow(
                         title = controller.text("settings.checkNow", "Check for Updates"),
                         leadingIcon = Icons.Outlined.Info,
                         subtitle = if (mode == "advanced") {
@@ -442,7 +440,6 @@ class SettingsScreen(
                         } else {
                             controller.text("settings.checkNowDesc", "Manually search for new app versions")
                         },
-                        palette = palette,
                         onClick = { onOpenModal(SettingsModalRoute.CheckUpdates) }
                     )
                 }
@@ -457,6 +454,7 @@ class SettingsScreen(
         onOpenModal: (SettingsModalRoute) -> Unit,
         onBack: () -> Unit
     ) {
+        val widgets = SettingsComponents(palette)
         val updateMode = controller.globalSettings.updateMode
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
@@ -478,14 +476,12 @@ class SettingsScreen(
                     }
                 }
                 item {
-                    SettingsSectionCard(
+                    widgets.SectionCard(
                         title = controller.text("settings.appearanceInput", "General & Appearance"),
-                        icon = Icons.Outlined.Settings,
-                        palette = palette
+                        icon = Icons.Outlined.Settings
                     ) {
-                        SettingsControlRow(
-                            title = controller.text("settings.language", "Language"),
-                            palette = palette
+                        widgets.ControlRow(
+                            title = controller.text("settings.language", "Language")
                         ) {
                             Text(activeLanguageLabel(), color = palette.mutedText, fontSize = 14.sp)
                             EditTriggerButton(
@@ -494,15 +490,13 @@ class SettingsScreen(
                                 onClick = { onOpenModal(SettingsModalRoute.Language) }
                             )
                         }
-                        SettingsControlRow(
-                            title = controller.text("settings.uiScale", "UI Scale"),
-                            palette = palette
+                        widgets.ControlRow(
+                            title = controller.text("settings.uiScale", "UI Scale")
                         ) {
                             UiScaleControls(palette)
                         }
-                        SettingsControlRow(
-                            title = controller.text("settings.accentColor", "Accent Color"),
-                            palette = palette
+                        widgets.ControlRow(
+                            title = controller.text("settings.accentColor", "Accent Color")
                         ) {
                             Surface(
                                 shape = CircleShape,
@@ -516,10 +510,9 @@ class SettingsScreen(
                                 onClick = { onOpenModal(SettingsModalRoute.AccentColor) }
                             )
                         }
-                        SettingsControlRow(
+                        widgets.ControlRow(
                             title = controller.text("settings.delayAction", "Response Delay"),
-                            description = controller.text("settings.delayActionDesc", "Add a delay to button and navigation press actions"),
-                            palette = palette
+                            description = controller.text("settings.delayActionDesc", "Add a delay to button and navigation press actions")
                         ) {
                             Text("${controller.globalSettings.delayAction}ms", color = palette.mutedText, fontSize = 14.sp)
                             EditTriggerButton(
@@ -531,15 +524,13 @@ class SettingsScreen(
                     }
                 }
                 item {
-                    SettingsSectionCard(
+                    widgets.SectionCard(
                         title = controller.text("settings.contentData", "Content & Data"),
-                        icon = Icons.Outlined.Movie,
-                        palette = palette
+                        icon = Icons.Outlined.Movie
                     ) {
-                        SettingsControlRow(
+                        widgets.ControlRow(
                             title = controller.text("settings.adultContent", "Adult Content"),
-                            description = controller.text("settings.adultContentDesc", "Show adult content in browsing and search results"),
-                            palette = palette
+                            description = controller.text("settings.adultContentDesc", "Show adult content in browsing and search results")
                         ) {
                             FocusableSwitch(
                                 checked = controller.profileSnapshot.settings.includeAdult,
@@ -547,10 +538,9 @@ class SettingsScreen(
                                 onCheckedChange = { controller.updateAdultContent(it) }
                             )
                         }
-                        SettingsControlRow(
+                        widgets.ControlRow(
                             title = controller.text("settings.dataSaver", "Data Saver / Slow Internet"),
-                            description = controller.text("settings.dataSaverDesc", "Load lower quality photos and reduce network activity"),
-                            palette = palette
+                            description = controller.text("settings.dataSaverDesc", "Load lower quality photos and reduce network activity")
                         ) {
                             FocusableSwitch(
                                 checked = controller.profileSnapshot.settings.dataSaver,
@@ -561,15 +551,13 @@ class SettingsScreen(
                     }
                 }
                 item {
-                    SettingsSectionCard(
+                    widgets.SectionCard(
                         title = controller.text("settings.playbackSources", "Playback & Sources"),
-                        icon = Icons.Outlined.PlayArrow,
-                        palette = palette
+                        icon = Icons.Outlined.PlayArrow
                     ) {
-                        SettingsControlRow(
+                        widgets.ControlRow(
                             title = controller.text("settings.sourceOrder", "Playback Order"),
-                            description = controller.text("settings.sourceOrderDesc", "Choose priority order between servers and Debrid"),
-                            palette = palette
+                            description = controller.text("settings.sourceOrderDesc", "Choose priority order between servers and Debrid")
                         ) {
                             Text(activeSourceOrderLabel(), color = palette.mutedText, fontSize = 14.sp)
                             EditTriggerButton(
@@ -578,10 +566,9 @@ class SettingsScreen(
                                 onClick = { onOpenModal(SettingsModalRoute.SourceOrder) }
                             )
                         }
-                        SettingsControlRow(
+                        widgets.ControlRow(
                             title = controller.text("settings.playerProvider", "Player Provider"),
-                            description = controller.text("settings.playerProviderDesc", "Configure the embed endpoint used by the movie and series player"),
-                            palette = palette
+                            description = controller.text("settings.playerProviderDesc", "Configure the embed endpoint used by the movie and series player")
                         ) {
                             Text(serversCountLabel(), color = palette.mutedText, fontSize = 14.sp)
                             EditTriggerButton(
@@ -590,10 +577,9 @@ class SettingsScreen(
                                 onClick = { onOpenModal(SettingsModalRoute.PlayerProviders) }
                             )
                         }
-                        SettingsControlRow(
+                        widgets.ControlRow(
                             title = controller.text("settings.debridConfig", "Debrid & Stremio"),
-                            description = controller.text("settings.debridConfigDesc", "Configure Real-Debrid API key and free HTTP addon URL"),
-                            palette = palette
+                            description = controller.text("settings.debridConfigDesc", "Configure Real-Debrid API key and free HTTP addon URL")
                         ) {
                             Text(debridStatusLabel(), color = palette.mutedText, fontSize = 14.sp)
                             EditTriggerButton(
@@ -605,15 +591,13 @@ class SettingsScreen(
                     }
                 }
                 item {
-                    SettingsSectionCard(
+                    widgets.SectionCard(
                         title = controller.text("nav.livetv", "Live TV"),
-                        icon = Icons.Outlined.LiveTv,
-                        palette = palette
+                        icon = Icons.Outlined.LiveTv
                     ) {
-                        SettingsControlRow(
+                        widgets.ControlRow(
                             title = controller.text("settings_livetv.playlistSettings", "Live TV Playlists"),
-                            description = controller.text("settings_livetv.m3uUrlDesc", "Enter the URL of your IPTV playlist (.m3u)"),
-                            palette = palette
+                            description = controller.text("settings_livetv.m3uUrlDesc", "Enter the URL of your IPTV playlist (.m3u)")
                         ) {
                             Text(playlistsCountLabel(), color = palette.mutedText, fontSize = 14.sp)
                             EditTriggerButton(
@@ -625,14 +609,12 @@ class SettingsScreen(
                     }
                 }
                 item {
-                    SettingsSectionCard(
+                    widgets.SectionCard(
                         title = controller.text("settings.updatesAbout", "Updates & About"),
-                        icon = Icons.Outlined.Info,
-                        palette = palette
+                        icon = Icons.Outlined.Info
                     ) {
-                        SettingsControlRow(
-                            title = controller.text("settings.updateMode", "Update Mode"),
-                            palette = palette
+                        widgets.ControlRow(
+                            title = controller.text("settings.updateMode", "Update Mode")
                         ) {
                             Text(updateModeLabel(updateMode), color = palette.mutedText, fontSize = 14.sp)
                             EditTriggerButton(
@@ -642,14 +624,13 @@ class SettingsScreen(
                             )
                         }
                         if (updateMode == "manual" || updateMode == "advanced") {
-                            SettingsControlRow(
+                            widgets.ControlRow(
                                 title = controller.text("settings.checkNow", "Check for Updates"),
                                 description = if (updateMode == "advanced") {
                                     controller.text("settings.devConsoleDesc", "Explore bleeding-edge branch builds and release deployments")
                                 } else {
                                     controller.text("settings.checkNowDesc", "Manually search for new app versions")
-                                },
-                                palette = palette
+                                }
                             ) {
                                 ForwardTriggerButton(
                                     contentDescription = controller.text("settings.checkNow", "Check for Updates"),
@@ -658,10 +639,9 @@ class SettingsScreen(
                                 )
                             }
                         }
-                        SettingsControlRow(
+                        widgets.ControlRow(
                             title = controller.text("settings.appInfo", "App Info"),
-                            description = controller.text("settings.appInfoDesc", "View app version, system info, and changelog"),
-                            palette = palette
+                            description = controller.text("settings.appInfoDesc", "View app version, system info, and changelog")
                         ) {
                             ForwardTriggerButton(
                                 contentDescription = controller.text("settings.appInfo", "App Info"),
@@ -682,6 +662,7 @@ class SettingsScreen(
         palette: SettingsPalette,
         onBack: () -> Unit
     ) {
+        val widgets = SettingsComponents(palette)
         Row(
             Modifier
                 .fillMaxWidth()
@@ -693,11 +674,10 @@ class SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SettingsIconButton(
+            widgets.IconButton(
                 onClick = onBack,
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = controller.text("details.back", "Back"),
-                palette = palette,
                 containerColor = if (palette.isPhone) Color.Transparent else palette.controlSurface,
                 size = if (palette.isPhone) 44.dp else 40.dp
             )
@@ -713,15 +693,15 @@ class SettingsScreen(
     /** Renders `-`, percentage label, and `+` stepper buttons sized for Phone circles or Desktop/TV squares. */
     @Composable
     private fun UiScaleControls(palette: SettingsPalette) {
+        val widgets = SettingsComponents(palette)
         val buttonShape = if (palette.isPhone) CircleShape else RoundedCornerShape(8.dp)
         val buttonSize = if (palette.isPhone) 44.dp else 38.dp
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SettingsButton(
+            widgets.Button(
                 onClick = { controller.adjustUiScale(-0.1) },
-                palette = palette,
                 shape = buttonShape,
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier.size(buttonSize)
@@ -736,9 +716,8 @@ class SettingsScreen(
                 modifier = Modifier.widthIn(min = 44.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
-            SettingsButton(
+            widgets.Button(
                 onClick = { controller.adjustUiScale(0.1) },
-                palette = palette,
                 shape = buttonShape,
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier.size(buttonSize)
@@ -755,11 +734,10 @@ class SettingsScreen(
         palette: SettingsPalette,
         onClick: () -> Unit
     ) {
-        SettingsIconButton(
+        SettingsComponents(palette).IconButton(
             onClick = onClick,
             icon = Icons.Outlined.Edit,
             contentDescription = contentDescription,
-            palette = palette,
             shape = RoundedCornerShape(8.dp),
             size = 38.dp
         )
@@ -772,11 +750,10 @@ class SettingsScreen(
         palette: SettingsPalette,
         onClick: () -> Unit
     ) {
-        SettingsIconButton(
+        SettingsComponents(palette).IconButton(
             onClick = onClick,
             icon = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = contentDescription,
-            palette = palette,
             shape = RoundedCornerShape(8.dp),
             size = 38.dp
         )

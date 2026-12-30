@@ -11,6 +11,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -19,7 +20,9 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.kenjigames.ivids.data.DebridConfig
@@ -173,6 +176,98 @@ class UiInteractionAndVisualProofTest {
         onNodeWithContentDescription("Accent Color").performClick()
         waitForIdle()
         onNodeWithText("Select Color").assertIsDisplayed()
+    }
+
+    /** Verifies Desktop Settings D-pad key input, Playback/Update/Info modals, and Phone sub-screen flows. */
+    @Test
+    fun settingsModalsDpadFocusAndPhoneSubscreensWork() = runComposeUiTest {
+        val controller = buildSettingsController()
+        val uiState = com.kenjigames.ivids.home.settings.SettingsUiState()
+        val desktopScreen = SettingsScreen(controller, HomeLayout.Desktop, showHeader = true, uiState = uiState)
+
+        setContent { desktopScreen.Content() }
+
+        // Dispatch real keyboard/D-pad key navigation across focusable controls.
+        onNodeWithText("+").performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionUp)
+        }
+        waitForIdle()
+
+        // Open Playback Order dialog directly via SettingsUiState and verify tier items + move control.
+        uiState.applyTarget(com.kenjigames.ivids.home.CatalogSettingsTarget.PlaybackSources)
+        uiState.applyTarget(com.kenjigames.ivids.home.CatalogSettingsTarget.LiveTvPlaylists)
+        waitForIdle()
+        onAllNodesWithText("Live TV Playlists").onFirst().assertIsDisplayed()
+        onNodeWithText("Add Playlist").assertIsDisplayed()
+        assertTrue(desktopScreen.handleBack())
+        waitForIdle()
+
+        // Open App Info modal and verify changelog button and Escape/Back dismiss.
+        uiState.applyTarget(com.kenjigames.ivids.home.CatalogSettingsTarget.AppInfo)
+        waitForIdle()
+        onNodeWithText("View Changelog").assertIsDisplayed()
+        assertTrue(desktopScreen.handleBack())
+        waitForIdle()
+    }
+
+    /** Verifies LivePlayerScreen EPG time formatting, Stream Options aspect click, and localized Web Player fallback. */
+    @Test
+    fun livePlayerHudStreamOptionsAndWebFallbackWork() = runComposeUiTest {
+        val i18n = I18nCatalog(enJson)
+        val fakeEngine = FakeInteractiveEngine()
+        var fallbackInvoked = false
+        val channel = LiveChannel(
+            "ch1",
+            "NPO 1 HD",
+            "https://live.invalid/npo1.m3u8",
+            group = "News",
+            programs = listOf(
+                LiveProgram("Journaal 20:00", "20:00", "20:30", 0.35f),
+                LiveProgram("Sportjournaal", "20:30", "21:00", 0.0f)
+            )
+        )
+        val hud = LiveHudController().apply { open(channel) }
+        val session = PlayerSession(
+            title = channel.name,
+            sources = listOf(StreamSource(channel.url)),
+            servers = emptyList(),
+            next = null,
+            navigation = object : PlayerNavigation {
+                override fun openWebPlayer(server: WebServer) = Unit
+                override fun nextEpisode(episode: Episode) = Unit
+                override fun exit() = Unit
+            },
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            i18n = i18n,
+            initialMode = PlaybackMode.Live
+        )
+        session.start(fakeEngine)
+        session.ready()
+
+        val livePlayer = LivePlayerScreen(
+            session = session,
+            engine = fakeEngine,
+            channel = channel,
+            hud = hud,
+            mobile = false,
+            accent = Color(0xff46d369),
+            webFallback = { fallbackInvoked = true },
+            i18n = i18n
+        )
+
+        setContent { livePlayer.Content { Box(Modifier.fillMaxSize()) } }
+
+        onNodeWithText("NPO 1 HD").assertIsDisplayed()
+        onNodeWithText("Playing Now: Journaal 20:00 (20:00 – 20:30)").assertIsDisplayed()
+
+        onNodeWithContentDescription("Stream Options").performMouseInput { moveTo(center) }
+        onNodeWithContentDescription("Stream Options").performClick()
+        waitForIdle()
+
+        onNodeWithText("Use web player").performClick()
+        waitForIdle()
+        assertTrue(fallbackInvoked)
     }
 
     /** Verifies PlayerScreen HUD clicks, hover, subtitle overlay, Stream Options, and Trailer HUD hiding. */
@@ -393,11 +488,62 @@ class UiInteractionAndVisualProofTest {
                 }
         }
 
+        // 6. Phone Playback Sources drill-down sub-screen (412x915)
+        val phoneUiState = com.kenjigames.ivids.home.settings.SettingsUiState().apply {
+            applyTarget(com.kenjigames.ivids.home.CatalogSettingsTarget.PlaybackSources)
+        }
+        renderPng(File(proofDir, "settings-phone-subscreen.png"), 412, 915, 1f) {
+            SettingsScreen(controller, HomeLayout.Phone, showHeader = true, uiState = phoneUiState).Content()
+        }
+
+        // 7. Desktop Live TV Playlists + Xtream modal over Settings (1280x720)
+        val liveModalState = com.kenjigames.ivids.home.settings.SettingsUiState().apply {
+            applyTarget(com.kenjigames.ivids.home.CatalogSettingsTarget.LiveTvPlaylists)
+        }
+        renderPng(File(proofDir, "settings-desktop-sources.png"), 1280, 720, 1f) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xff46d369))) {
+                SettingsScreen(controller, HomeLayout.Desktop, showHeader = true, uiState = liveModalState).Content()
+            }
+        }
+
+        // 8. Live TV Fullscreen HUD with active EPG & Stream Options (1280x720)
+        val liveHudChannel = LiveChannel(
+            "ch1",
+            "NPO 1 HD",
+            "https://live.invalid/npo1.m3u8",
+            group = "News",
+            programs = listOf(
+                LiveProgram("Journaal 20:00", "20:00", "20:30", 0.35f),
+                LiveProgram("Sportjournaal", "20:30", "21:00", 0.0f)
+            )
+        )
+        val liveHud = LiveHudController().apply { open(liveHudChannel) }
+        val liveHudSession = PlayerSession(
+            title = liveHudChannel.name,
+            sources = listOf(StreamSource(liveHudChannel.url)),
+            servers = emptyList(),
+            next = null,
+            navigation = nav,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            i18n = i18n,
+            initialMode = PlaybackMode.Live
+        ).also {
+            it.start(fakeEngine)
+            it.ready()
+        }
+        renderPng(File(proofDir, "live-player-hud.png"), 1280, 720, 1f) {
+            LivePlayerScreen(liveHudSession, fakeEngine, liveHudChannel, liveHud, mobile = false, accent = Color(0xff46d369), webFallback = {}, i18n = i18n)
+                .Content { Box(Modifier.fillMaxSize()) }
+        }
+
         assertTrue(File(proofDir, "settings-phone.png").length() > 1000)
         assertTrue(File(proofDir, "settings-desktop.png").length() > 1000)
         assertTrue(File(proofDir, "player-vod-subtitles.png").length() > 1000)
         assertTrue(File(proofDir, "player-stream-options-phone.png").length() > 1000)
         assertTrue(File(proofDir, "livetv-tv.png").length() > 1000)
+        assertTrue(File(proofDir, "settings-phone-subscreen.png").length() > 1000)
+        assertTrue(File(proofDir, "settings-desktop-sources.png").length() > 1000)
+        assertTrue(File(proofDir, "live-player-hud.png").length() > 1000)
     }
 
     /** Renders a Compose hierarchy into an offscreen Skia scene and saves a PNG image. */

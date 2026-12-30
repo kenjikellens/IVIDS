@@ -89,6 +89,7 @@ internal class UpdateSettingsDialog(
     /** Runs the GitHub Releases check and renders either update status or the developer build list. */
     @Composable
     private fun CheckAndReleasesContent() {
+        val widgets = SettingsComponents(palette)
         val scope = rememberCoroutineScope()
         val isDeveloperMode = controller.globalSettings.updateMode.equals("advanced", ignoreCase = true)
         var checking by remember { mutableStateOf(true) }
@@ -120,9 +121,8 @@ internal class UpdateSettingsDialog(
             else -> controller.text("settings.checkNow", "Check for Updates")
         }
 
-        SettingsDialogShell(
+        widgets.DialogShell(
             title = dialogTitle,
-            palette = palette,
             onDismiss = {
                 if (selectedRelease != null) selectedRelease = null else onDismiss()
             },
@@ -132,8 +132,8 @@ internal class UpdateSettingsDialog(
         ) {
             val activeRelease = selectedRelease
             if (activeRelease != null) {
-                ReleaseNotesCard(activeRelease)
-                return@SettingsDialogShell
+                ReleaseNotesCard(activeRelease, widgets)
+                return@DialogShell
             }
 
             if (checking) {
@@ -176,17 +176,15 @@ internal class UpdateSettingsDialog(
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     if (onOpenDownloadUrl != null && current.asset != null) {
-                                        SettingsButton(
+                                        widgets.Button(
                                             onClick = { onOpenDownloadUrl.invoke(current.release, current.asset) },
-                                            palette = palette,
                                             primary = true
                                         ) {
                                             Text(controller.text("settings.downloadButton", "Download"), fontWeight = FontWeight.Bold)
                                         }
                                     }
-                                    SettingsButton(
-                                        onClick = { selectedRelease = current.release },
-                                        palette = palette
+                                    widgets.Button(
+                                        onClick = { selectedRelease = current.release }
                                     ) {
                                         Text(controller.text("settings.viewChangelog", "View Changelog"))
                                     }
@@ -207,7 +205,7 @@ internal class UpdateSettingsDialog(
                             fontSize = 14.sp
                         )
                         current.latestRelease?.let { latest ->
-                            SettingsButton(onClick = { selectedRelease = latest }, palette = palette) {
+                            widgets.Button(onClick = { selectedRelease = latest }) {
                                 Text(controller.text("settings.viewChangelog", "View Changelog"))
                             }
                         }
@@ -252,13 +250,12 @@ internal class UpdateSettingsDialog(
                                         Text(release.name, color = palette.mutedText, fontSize = 13.sp)
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        SettingsButton(onClick = { selectedRelease = release }, palette = palette) {
+                                        widgets.Button(onClick = { selectedRelease = release }) {
                                             Text(controller.text("settings.changes", "Changes"), fontSize = 13.sp)
                                         }
                                         if (onOpenDownloadUrl != null && asset != null) {
-                                            SettingsButton(
+                                            widgets.Button(
                                                 onClick = { onOpenDownloadUrl.invoke(release, asset) },
-                                                palette = palette,
                                                 primary = true
                                             ) {
                                                 Text(controller.text("settings.downloadButton", "Download"), fontSize = 13.sp)
@@ -288,7 +285,7 @@ internal class UpdateSettingsDialog(
                     null -> Unit
                 }
                 Spacer(Modifier.height(4.dp))
-                SettingsButton(onClick = { triggerCheck() }, palette = palette) {
+                widgets.Button(onClick = { triggerCheck() }) {
                     Text(controller.text("settings.refresh", "Refresh"), fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -297,7 +294,7 @@ internal class UpdateSettingsDialog(
 
     /** Renders release changelog text and an optional platform download action for [release]. */
     @Composable
-    private fun ReleaseNotesCard(release: AppRelease) {
+    private fun ReleaseNotesCard(release: AppRelease, widgets: SettingsComponents) {
         Text(
             controller.text("settings.whatsNew", "What's New:"),
             color = palette.accent,
@@ -319,9 +316,8 @@ internal class UpdateSettingsDialog(
         val asset = AppUpdateClient.selectPlatformAsset(release, controller.platformLabel, palette.isTv)
         if (onOpenDownloadUrl != null && asset != null) {
             Spacer(Modifier.height(4.dp))
-            SettingsButton(
+            widgets.Button(
                 onClick = { onOpenDownloadUrl.invoke(release, asset) },
-                palette = palette,
                 primary = true
             ) {
                 Text(controller.text("settings.downloadButton", "Download") + " (${asset.name})")

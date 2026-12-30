@@ -557,4 +557,41 @@ class DesktopVodIntegrationTest {
             server.stop(0)
         }
     }
+
+    /** Verifies real JavaFX [DesktopVideoEngine] and [DesktopEmbedWebView] initialization, track updates, and safety guards. */
+    @Test
+    fun desktopVideoEngineAndEmbedWebViewInitializeAndEnforceGuards() = runBlocking {
+        val engine = DesktopVideoEngine(onReady = {}, onError = {})
+        try {
+            val initialized = withTimeout(10_000L) { engine.initialize() }
+            if (initialized) {
+                assertNotNull(engine.panel)
+                val coverTrack = TrackOption(TrackKind.AspectRatio, AspectRatioMode.Cover.id, "Cover", false)
+                engine.choose(coverTrack)
+                val selectedAspect = engine.tracks()
+                    .first { it.kind == TrackKind.AspectRatio }
+                    .options
+                    .first { it.active }
+                assertEquals(AspectRatioMode.Cover.id, selectedAspect.id)
+            }
+        } finally {
+            engine.close()
+        }
+
+        val embedWebView = DesktopEmbedWebView()
+        try {
+            embedWebView.load("http://127.0.0.1/blocked")
+            assertFalse(EmbedUrlBuilder.isSafeEmbedUrl("http://127.0.0.1/blocked"))
+            assertFalse(DesktopEmbedWebView.openInExternalBrowser("http://169.254.169.254/latest/meta-data"))
+            val trailerUrl = EmbedUrlBuilder.buildTrailerUrl("dQw4w9WgXcQ")
+            assertNotNull(trailerUrl)
+            embedWebView.load(trailerUrl)
+            val webInitialized = withTimeout(10_000L) { embedWebView.initialize() }
+            if (webInitialized) {
+                assertNotNull(embedWebView.panel)
+            }
+        } finally {
+            embedWebView.close()
+        }
+    }
 }

@@ -104,10 +104,11 @@ class DesktopSecurePreferenceStore(private val directory: File) : SecurePreferen
                 profileKey.removePrefix("ivids-acc-").removeSuffix("-settings")
             else -> return null
         }
-        val sources = DesktopSources(directory).read(owner)
-        if (sources.isEmpty()) return null
+        val desktopSources = DesktopSources(directory)
+        val sources = desktopSources.read(owner)
+        val xtream = desktopSources.readXtream(owner)
+        if (sources.isEmpty() && xtream == null) return null
         val m3u = sources.filter { it.xtream == null }
-        val xtream = sources.firstNotNullOfOrNull { it.xtream }
         return buildJsonObject {
             m3u.firstOrNull()?.let { put("m3uUrl", it.url) }
             putJsonArray("m3uPlaylists") {

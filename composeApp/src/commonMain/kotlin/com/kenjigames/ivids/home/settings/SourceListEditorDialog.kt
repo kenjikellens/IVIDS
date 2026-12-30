@@ -54,6 +54,7 @@ internal class SourceListEditorDialog(
     /** Renders the editable source items, custom item controls, optional Xtream fields, and validation actions. */
     @Composable
     fun Content() {
+        val widgets = SettingsComponents(palette)
         val snapshot = controller.profileSnapshot
         val initialSources = remember(mode, snapshot) {
             val base = if (mode == SourceListMode.PlayerProviders) {
@@ -88,9 +89,8 @@ internal class SourceListEditorDialog(
             controller.text("settings_livetv.placeholder", "https://example.com/playlist.m3u")
         }
 
-        SettingsDialogShell(
+        widgets.DialogShell(
             title = title,
-            palette = palette,
             onDismiss = onDismiss,
             backContentDescription = controller.text("details.back", "Back"),
             cancelLabel = controller.text("common.cancel", "Cancel"),
@@ -105,13 +105,13 @@ internal class SourceListEditorDialog(
                 }
                 if (listResult is SettingsUpdateResult.Invalid) {
                     errorText = controller.text(listResult.messageKey, listResult.fallbackMessage)
-                    return@SettingsDialogShell
+                    return@DialogShell
                 }
                 if (mode == SourceListMode.M3uPlaylists) {
                     val xtreamResult = controller.saveXtreamConfig(xtreamServer, xtreamUser, xtreamPassword)
                     if (xtreamResult is SettingsUpdateResult.Invalid) {
                         errorText = controller.text(xtreamResult.messageKey, xtreamResult.fallbackMessage)
-                        return@SettingsDialogShell
+                        return@DialogShell
                     }
                 }
                 onDismiss()
@@ -123,6 +123,7 @@ internal class SourceListEditorDialog(
                     total = items.size,
                     entry = entry,
                     urlPlaceholder = urlPlaceholder,
+                    widgets = widgets,
                     onUpdate = { updated ->
                         errorText = null
                         items = items.toMutableList().apply { set(index, updated) }
@@ -141,7 +142,7 @@ internal class SourceListEditorDialog(
                 )
             }
 
-            SettingsButton(
+            widgets.Button(
                 onClick = {
                     errorText = null
                     val defaultName = if (mode == SourceListMode.PlayerProviders) {
@@ -156,8 +157,7 @@ internal class SourceListEditorDialog(
                         isCustom = true
                     )
                     items = items + newEntry
-                },
-                palette = palette
+                }
             ) {
                 Icon(Icons.Filled.Add, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
@@ -178,37 +178,33 @@ internal class SourceListEditorDialog(
                         fontSize = 15.sp
                     )
                     if (xtreamServer.isNotBlank() || xtreamUser.isNotBlank() || xtreamPassword.isNotBlank()) {
-                        SettingsButton(
+                        widgets.Button(
                             onClick = {
                                 xtreamServer = ""
                                 xtreamUser = ""
                                 xtreamPassword = ""
                                 errorText = null
-                            },
-                            palette = palette
+                            }
                         ) {
                             Text(controller.text("settings_livetv.clear", "Clear"), fontSize = 13.sp)
                         }
                     }
                 }
-                SettingsTextField(
+                widgets.TextField(
                     value = xtreamServer,
                     onValueChange = { xtreamServer = it; errorText = null },
                     label = controller.text("livetv.xtream", "Xtream Server URL"),
-                    placeholder = "https://xtream.example.com:8080",
-                    palette = palette
+                    placeholder = "https://xtream.example.com:8080"
                 )
-                SettingsTextField(
+                widgets.TextField(
                     value = xtreamUser,
                     onValueChange = { xtreamUser = it; errorText = null },
-                    label = controller.text("login.usernameLabel", "Username"),
-                    palette = palette
+                    label = controller.text("login.usernameLabel", "Username")
                 )
-                SettingsTextField(
+                widgets.TextField(
                     value = xtreamPassword,
                     onValueChange = { xtreamPassword = it; errorText = null },
                     label = controller.text("login.passwordLabel", "Password"),
-                    palette = palette,
                     visualTransformation = if (showXtreamPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
                         IconButton(onClick = { showXtreamPassword = !showXtreamPassword }) {
@@ -231,6 +227,7 @@ internal class SourceListEditorDialog(
         total: Int,
         entry: Source,
         urlPlaceholder: String,
+        widgets: SettingsComponents,
         onUpdate: (Source) -> Unit,
         onMove: (Int) -> Unit,
         onDelete: () -> Unit
@@ -255,31 +252,28 @@ internal class SourceListEditorDialog(
                         modifier = Modifier.weight(1f)
                     )
                     if (index > 0) {
-                        SettingsIconButton(
+                        widgets.IconButton(
                             onClick = { onMove(index - 1) },
                             icon = Icons.Filled.ArrowUpward,
                             contentDescription = controller.text("playlists.moveUp", "Move Item Up"),
-                            palette = palette,
                             containerColor = Color(0xff2c2c2c),
                             size = 34.dp
                         )
                     }
                     if (index < total - 1) {
-                        SettingsIconButton(
+                        widgets.IconButton(
                             onClick = { onMove(index + 1) },
                             icon = Icons.Filled.ArrowDownward,
                             contentDescription = controller.text("playlists.moveDown", "Move Item Down"),
-                            palette = palette,
                             containerColor = Color(0xff2c2c2c),
                             size = 34.dp
                         )
                     }
                     if (entry.isCustom) {
-                        SettingsIconButton(
+                        widgets.IconButton(
                             onClick = onDelete,
                             icon = Icons.Outlined.Delete,
                             contentDescription = controller.text("settings.deleteProvider", "Delete"),
-                            palette = palette,
                             tint = Color(0xffff8a80),
                             containerColor = palette.dangerBg.copy(alpha = 0.28f),
                             size = 34.dp
@@ -287,19 +281,17 @@ internal class SourceListEditorDialog(
                     }
                 }
                 if (entry.isCustom) {
-                    SettingsTextField(
+                    widgets.TextField(
                         value = entry.name,
                         onValueChange = { onUpdate(Source(entry.id, it, entry.url, true)) },
-                        label = controller.text("profiles.nameLabel", "Name"),
-                        palette = palette
+                        label = controller.text("profiles.nameLabel", "Name")
                     )
                 }
-                SettingsTextField(
+                widgets.TextField(
                     value = entry.url,
                     onValueChange = { onUpdate(Source(entry.id, entry.name, it, entry.isCustom)) },
                     label = urlPlaceholder,
-                    placeholder = urlPlaceholder,
-                    palette = palette
+                    placeholder = urlPlaceholder
                 )
             }
         }

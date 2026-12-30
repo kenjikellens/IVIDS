@@ -222,7 +222,7 @@ class CatalogScreen(
         details != null, grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset)
 
     /** Launches native VOD playback when available, enriching playlist history entries with full details first. */
-    private fun playHistoryEntry(entry: HistoryEntry) {
+    private fun playHistoryEntry(entry: PlaylistItem) {
         val saved = service.savedTitle(entry.media)
         val vodCallback = onPlayVod
         val scope = activeScope

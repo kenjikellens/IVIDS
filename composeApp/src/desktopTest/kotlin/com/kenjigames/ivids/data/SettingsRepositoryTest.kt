@@ -1,5 +1,11 @@
 package com.kenjigames.ivids.data
 
+import com.sun.jna.platform.win32.Crypt32Util
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -143,6 +149,62 @@ class SettingsRepositoryTest {
         val loaded = repo.loadProfile(Profile.GUEST_ID)
         assertEquals(1, loaded.settings.m3uPlaylists.size)
         assertEquals("https://legacy.example.org/iptv.m3u", loaded.settings.m3uPlaylists.single().url)
+    }
+
+    /** Verifies real Windows DPAPI encryption (`settings-v1.dpapi`) and Electron `live-v1.dpapi` bootstrapping. */
+    @Test
+    fun desktopSecurePreferenceStoreDpapiAndLegacyLiveFallbackRoundTrip() {
+        if (!System.getProperty("os.name").orEmpty().contains("win", ignoreCase = true)) return
+
+        val dpapiDir = createTempDirectory("ivids-dpapi-test").toFile()
+        try {
+            val transferId = "transfer-99"
+            val libraryFile = java.io.File(dpapiDir, "library-v1.json")
+            libraryFile.writeText(
+                buildJsonObject {
+                    put("activeId", "alice")
+                    put("liveTransferId", transferId)
+                    putJsonObject("global") {
+                        put("language", "nl")
+                        put("updateMode", "manual")
+                        put("uiScale", "1.2")
+                        put("delayAction", 250)
+                    }
+                }.toString()
+            )
+            val livePayload = buildJsonObject {
+                put("owner", "alice")
+                put("transferId", transferId)
+                putJsonArray("urls") { add("https://tv.example.org/main.m3u") }
+                putJsonObject("xtream") {
+                    put("server", "https://xtream.example.org:8080")
+                    put("user", "aliceUser")
+                    put("password", "aliceSecret")
+                }
+            }.toString().toByteArray(Charsets.UTF_8)
+            java.io.File(dpapiDir, "live-v1.dpapi").writeBytes(Crypt32Util.cryptProtectData(livePayload))
+
+            val store = DesktopSecurePreferenceStore(dpapiDir)
+            val repo = SettingsRepository({ DesktopLibrary(dpapiDir).open() }, store)
+
+            val global = repo.loadGlobal()
+            assertEquals("nl", global.language)
+            assertEquals("1.2", global.uiScale)
+            assertEquals(250, global.delayAction)
+
+            val bootstrapped = repo.loadProfile("alice")
+            assertEquals(1, bootstrapped.settings.m3uPlaylists.size)
+            assertEquals("https://tv.example.org/main.m3u", bootstrapped.settings.m3uPlaylists.single().url)
+            assertEquals("aliceUser", bootstrapped.xtream?.username)
+
+            repo.saveProfile("alice", bootstrapped.settings, apiKeyUpdate = "dpapi-rd-key")
+            val encryptedFile = java.io.File(dpapiDir, "settings-v1.dpapi")
+            assertTrue(encryptedFile.isFile)
+            assertFalse(encryptedFile.readText(Charsets.ISO_8859_1).contains("dpapi-rd-key"))
+            assertEquals("dpapi-rd-key", repo.loadDebridApiKey("alice"))
+        } finally {
+            dpapiDir.deleteRecursively()
+        }
     }
 
     private class InMemorySecurePreferenceStore(

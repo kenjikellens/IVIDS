@@ -53,6 +53,7 @@ internal class LanguagePickerDialog(
     /** Renders the language selection sheet on Phone or two-column modal dialog on Desktop/TV. */
     @Composable
     fun Content() {
+        val widgets = SettingsComponents(palette)
         val currentCode = controller.globalSettings.language
         var query by remember { mutableStateOf("") }
         val filtered = remember(query) {
@@ -64,28 +65,25 @@ internal class LanguagePickerDialog(
         }
 
         if (palette.isPhone) {
-            SettingsDialogShell(
+            widgets.DialogShell(
                 title = controller.text("settings.language", "Language"),
-                palette = palette,
                 onDismiss = onDismiss,
                 backContentDescription = controller.text("details.back", "Back"),
                 edgeToEdgeMobile = true,
                 scrollableBody = false
             ) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    SettingsTextField(
+                    widgets.TextField(
                         value = query,
                         onValueChange = { query = it },
-                        label = controller.text("nav.search", "Search"),
-                        palette = palette
+                        label = controller.text("nav.search", "Search")
                     )
                 }
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 380.dp)) {
                     items(filtered, key = { it.code }) { descriptor ->
-                        SettingsOptionItem(
+                        widgets.OptionItem(
                             label = descriptor.nativeName,
                             selected = descriptor.code.equals(currentCode, ignoreCase = true),
-                            palette = palette,
                             onClick = {
                                 controller.updateLanguage(descriptor.code)
                                 onDismiss()
@@ -95,13 +93,13 @@ internal class LanguagePickerDialog(
                 }
             }
         } else {
-            DesktopTvLanguageModal(currentCode = currentCode)
+            DesktopTvLanguageModal(currentCode = currentCode, widgets = widgets)
         }
     }
 
     /** Renders the two-column landscape language dialog matching `.modal--language` in `global.css`. */
     @Composable
-    private fun DesktopTvLanguageModal(currentCode: String) {
+    private fun DesktopTvLanguageModal(currentCode: String, widgets: SettingsComponents) {
         Dialog(
             onDismissRequest = onDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -135,11 +133,10 @@ internal class LanguagePickerDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.weight(0.36f).fillMaxHeight()) {
-                            SettingsIconButton(
+                            widgets.IconButton(
                                 onClick = onDismiss,
                                 icon = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = controller.text("details.back", "Back"),
-                                palette = palette,
                                 containerColor = Color.Transparent,
                                 size = 38.dp,
                                 modifier = Modifier.align(Alignment.TopStart)
@@ -162,10 +159,9 @@ internal class LanguagePickerDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(I18nCatalog.AVAILABLE_LANGUAGES, key = { it.code }) { descriptor ->
-                                SettingsOptionItem(
+                                widgets.OptionItem(
                                     label = descriptor.nativeName,
                                     selected = descriptor.code.equals(currentCode, ignoreCase = true),
-                                    palette = palette,
                                     onClick = {
                                         controller.updateLanguage(descriptor.code)
                                         onDismiss()
