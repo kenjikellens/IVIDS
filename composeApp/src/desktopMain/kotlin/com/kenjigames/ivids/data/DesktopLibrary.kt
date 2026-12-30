@@ -20,6 +20,11 @@ class DesktopLibrary(private val directory: File = File(System.getenv("APPDATA")
         val file = File(directory, "library.db")
         val driver = JdbcSqliteDriver("jdbc:sqlite:" + file.absolutePath,
             Properties().apply { setProperty("foreign_keys", "true") }, schema = LibraryDatabase.Schema)
+        driver.execute(
+            null,
+            "CREATE TABLE IF NOT EXISTS live_state (owner TEXT NOT NULL PRIMARY KEY REFERENCES profile(id) ON DELETE CASCADE, category_key TEXT NOT NULL DEFAULT 'all', search_query TEXT NOT NULL DEFAULT '', last_channel_id TEXT NOT NULL DEFAULT '')",
+            0
+        )
         val store = LibraryStore(driver, ::publish)
         try {
             val transfer = File(directory, "library-v1.json")

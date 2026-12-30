@@ -2,6 +2,7 @@ package com.kenjigames.ivids.data
 
 import com.sun.jna.platform.win32.Crypt32Util
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -162,8 +163,28 @@ class SettingsRepositoryTest {
             val libraryFile = java.io.File(dpapiDir, "library-v1.json")
             libraryFile.writeText(
                 buildJsonObject {
+                    put("version", 1)
                     put("activeId", "alice")
                     put("liveTransferId", transferId)
+                    putJsonArray("searches") {}
+                    putJsonArray("profiles") {
+                        addJsonObject {
+                            put("id", Profile.GUEST_ID)
+                            put("name", "Guest")
+                            put("color", "#46d369")
+                            putJsonArray("playlists") {}
+                            putJsonArray("history") {}
+                            putJsonArray("favorites") {}
+                        }
+                        addJsonObject {
+                            put("id", "alice")
+                            put("name", "Alice")
+                            put("color", "#00d4ff")
+                            putJsonArray("playlists") {}
+                            putJsonArray("history") {}
+                            putJsonArray("favorites") {}
+                        }
+                    }
                     putJsonObject("global") {
                         put("language", "nl")
                         put("updateMode", "manual")

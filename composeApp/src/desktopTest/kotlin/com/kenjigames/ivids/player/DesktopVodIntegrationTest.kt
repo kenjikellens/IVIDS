@@ -592,6 +592,7 @@ class DesktopVodIntegrationTest {
             }
         } finally {
             embedWebView.close()
+            DesktopFxRuntime.shutdown()
         }
     }
 }

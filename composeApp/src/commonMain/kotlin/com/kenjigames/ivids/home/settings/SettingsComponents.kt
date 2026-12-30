@@ -95,9 +95,11 @@ internal class SettingsComponents(private val palette: SettingsPalette) {
         var focused by remember { mutableStateOf(false) }
         val highlighted = (focused || hovered) && !palette.isPhone
         val targetContainer = when {
+            !enabled -> palette.controlSurface.copy(alpha = 0.5f)
             primary && palette.isPhone -> Color.White
-            primary -> palette.accent.copy(alpha = if (highlighted) 0.42f else 0.28f)
-            highlighted -> Color.White.copy(alpha = 0.16f)
+            primary -> palette.accent.copy(alpha = if (focused || hovered) 0.38f else 0.24f)
+            focused -> Color.White.copy(alpha = 0.20f)
+            hovered -> Color.White.copy(alpha = 0.16f)
             else -> palette.controlSurface
         }
         val container by animateColorAsState(
@@ -106,29 +108,34 @@ internal class SettingsComponents(private val palette: SettingsPalette) {
             label = "SettingsButtonContainer"
         )
         val borderColor by animateColorAsState(
-            targetValue = if (highlighted) Color.White else Color.Transparent,
+            targetValue = if (focused && !palette.isPhone) Color.White else Color.Transparent,
             animationSpec = tween(150),
             label = "SettingsButtonBorder"
         )
-        val contentColor = if (primary && palette.isPhone) Color(0xff090909) else Color.White
-        androidx.compose.material3.Button(
+        val contentColor = when {
+            !enabled -> palette.mutedText
+            primary && palette.isPhone -> Color(0xff090909)
+            else -> Color.White
+        }
+        Surface(
             onClick = onClick,
             enabled = enabled,
             shape = shape,
-            border = if (borderColor.alpha > 0.01f) BorderStroke(2.dp, borderColor) else null,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = container,
-                contentColor = contentColor,
-                disabledContainerColor = palette.controlSurface.copy(alpha = 0.5f),
-                disabledContentColor = palette.mutedText
-            ),
-            contentPadding = contentPadding,
+            color = container,
+            contentColor = contentColor,
+            border = BorderStroke(2.dp, borderColor),
             interactionSource = hoverInteraction,
             modifier = modifier
                 .hoverable(hoverInteraction)
-                .onFocusChanged { focused = it.isFocused },
-            content = content
-        )
+                .onFocusChanged { focused = it.isFocused }
+        ) {
+            Row(
+                modifier = Modifier.padding(contentPadding),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                content = content
+            )
+        }
     }
 
     /** Renders a circular or square icon button with animated hover fill and white `2.dp` focus border. */
@@ -146,14 +153,13 @@ internal class SettingsComponents(private val palette: SettingsPalette) {
         val hoverInteraction = remember { MutableInteractionSource() }
         val hovered by hoverInteraction.collectIsHoveredAsState()
         var focused by remember { mutableStateOf(false) }
-        val highlighted = (focused || hovered) && !palette.isPhone
         val animatedContainer by animateColorAsState(
-            targetValue = if (highlighted) Color.White.copy(alpha = 0.18f) else containerColor,
+            targetValue = if (focused || hovered) Color.White.copy(alpha = 0.18f) else containerColor,
             animationSpec = tween(150),
             label = "SettingsIconButtonContainer"
         )
         val animatedBorder by animateColorAsState(
-            targetValue = if (highlighted) Color.White else Color.Transparent,
+            targetValue = if (focused && !palette.isPhone) Color.White else Color.Transparent,
             animationSpec = tween(150),
             label = "SettingsIconButtonBorder"
         )
@@ -161,7 +167,7 @@ internal class SettingsComponents(private val palette: SettingsPalette) {
             onClick = onClick,
             shape = shape,
             color = animatedContainer,
-            border = if (animatedBorder.alpha > 0.01f) BorderStroke(2.dp, animatedBorder) else null,
+            border = BorderStroke(2.dp, animatedBorder),
             interactionSource = hoverInteraction,
             modifier = modifier
                 .size(size)
@@ -209,75 +215,50 @@ internal class SettingsComponents(private val palette: SettingsPalette) {
         }
     }
 
-    /** Renders a Desktop/TV setting row with hover/focus states and trailing control slot. */
+    /** Renders a Desktop/TV setting row keeping hover and focus highlights strictly on its interactive controls. */
     @Composable
     fun ControlRow(
         title: String,
         description: String? = null,
-        onRowClick: (() -> Unit)? = null,
+        showDivider: Boolean = false,
         trailing: @Composable RowScope.() -> Unit
     ) {
-        val hoverInteraction = remember { MutableInteractionSource() }
-        val hovered by hoverInteraction.collectIsHoveredAsState()
-        var focused by remember { mutableStateOf(false) }
-        val highlighted = (hovered || focused) && !palette.isPhone
-        val bgColor by animateColorAsState(
-            targetValue = if (highlighted) Color.White.copy(alpha = 0.05f) else Color.Transparent,
-            animationSpec = tween(150),
-            label = "SettingsControlRowBg"
-        )
-        val borderColor by animateColorAsState(
-            targetValue = when {
-                focused && !palette.isPhone -> Color.White
-                hovered && !palette.isPhone -> Color.White.copy(alpha = 0.22f)
-                else -> Color.Transparent
-            },
-            animationSpec = tween(150),
-            label = "SettingsControlRowBorder"
-        )
-        val rowShape = RoundedCornerShape(8.dp)
-        val rowModifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clip(rowShape)
-            .background(bgColor)
-            .then(
-                if (borderColor.alpha > 0.01f) {
-                    Modifier.border(if (focused) 2.dp else 1.dp, borderColor, rowShape)
-                } else Modifier
-            )
-            .hoverable(hoverInteraction)
-            .onFocusChanged { focused = it.isFocused }
-            .then(if (onRowClick != null) Modifier.clickable(onClick = onRowClick) else Modifier)
-            .padding(horizontal = 8.dp, vertical = 6.dp)
-        Row(
-            modifier = rowModifier,
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    title,
-                    color = Color.White,
-                    fontSize = if (palette.isTv) 17.sp else 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!description.isNullOrBlank()) {
-                    Text(
-                        description,
-                        color = palette.mutedText,
-                        fontSize = if (palette.isTv) 14.sp else 13.sp,
-                        lineHeight = 18.sp
-                    )
-                }
+        Column(Modifier.fillMaxWidth()) {
+            if (showDivider) {
+                HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
             }
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .padding(horizontal = 4.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                content = trailing
-            )
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        title,
+                        color = Color.White,
+                        fontSize = if (palette.isTv) 17.sp else 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!description.isNullOrBlank()) {
+                        Text(
+                            description,
+                            color = palette.mutedText,
+                            fontSize = if (palette.isTv) 14.sp else 13.sp,
+                            lineHeight = 18.sp
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    content = trailing
+                )
+            }
         }
     }
 

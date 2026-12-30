@@ -3,6 +3,7 @@ package com.kenjigames.ivids.home.settings
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,8 +25,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -53,8 +56,6 @@ import androidx.compose.material.icons.outlined.ZoomIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -491,12 +492,14 @@ class SettingsScreen(
                             )
                         }
                         widgets.ControlRow(
-                            title = controller.text("settings.uiScale", "UI Scale")
+                            title = controller.text("settings.uiScale", "UI Scale"),
+                            showDivider = true
                         ) {
                             UiScaleControls(palette)
                         }
                         widgets.ControlRow(
-                            title = controller.text("settings.accentColor", "Accent Color")
+                            title = controller.text("settings.accentColor", "Accent Color"),
+                            showDivider = true
                         ) {
                             Surface(
                                 shape = CircleShape,
@@ -512,7 +515,8 @@ class SettingsScreen(
                         }
                         widgets.ControlRow(
                             title = controller.text("settings.delayAction", "Response Delay"),
-                            description = controller.text("settings.delayActionDesc", "Add a delay to button and navigation press actions")
+                            description = controller.text("settings.delayActionDesc", "Add a delay to button and navigation press actions"),
+                            showDivider = true
                         ) {
                             Text("${controller.globalSettings.delayAction}ms", color = palette.mutedText, fontSize = 14.sp)
                             EditTriggerButton(
@@ -540,7 +544,8 @@ class SettingsScreen(
                         }
                         widgets.ControlRow(
                             title = controller.text("settings.dataSaver", "Data Saver / Slow Internet"),
-                            description = controller.text("settings.dataSaverDesc", "Load lower quality photos and reduce network activity")
+                            description = controller.text("settings.dataSaverDesc", "Load lower quality photos and reduce network activity"),
+                            showDivider = true
                         ) {
                             FocusableSwitch(
                                 checked = controller.profileSnapshot.settings.dataSaver,
@@ -568,7 +573,8 @@ class SettingsScreen(
                         }
                         widgets.ControlRow(
                             title = controller.text("settings.playerProvider", "Player Provider"),
-                            description = controller.text("settings.playerProviderDesc", "Configure the embed endpoint used by the movie and series player")
+                            description = controller.text("settings.playerProviderDesc", "Configure the embed endpoint used by the movie and series player"),
+                            showDivider = true
                         ) {
                             Text(serversCountLabel(), color = palette.mutedText, fontSize = 14.sp)
                             EditTriggerButton(
@@ -579,7 +585,8 @@ class SettingsScreen(
                         }
                         widgets.ControlRow(
                             title = controller.text("settings.debridConfig", "Debrid & Stremio"),
-                            description = controller.text("settings.debridConfigDesc", "Configure Real-Debrid API key and free HTTP addon URL")
+                            description = controller.text("settings.debridConfigDesc", "Configure Real-Debrid API key and free HTTP addon URL"),
+                            showDivider = true
                         ) {
                             Text(debridStatusLabel(), color = palette.mutedText, fontSize = 14.sp)
                             EditTriggerButton(
@@ -630,7 +637,8 @@ class SettingsScreen(
                                     controller.text("settings.devConsoleDesc", "Explore bleeding-edge branch builds and release deployments")
                                 } else {
                                     controller.text("settings.checkNowDesc", "Manually search for new app versions")
-                                }
+                                },
+                                showDivider = true
                             ) {
                                 ForwardTriggerButton(
                                     contentDescription = controller.text("settings.checkNow", "Check for Updates"),
@@ -641,7 +649,8 @@ class SettingsScreen(
                         }
                         widgets.ControlRow(
                             title = controller.text("settings.appInfo", "App Info"),
-                            description = controller.text("settings.appInfoDesc", "View app version, system info, and changelog")
+                            description = controller.text("settings.appInfoDesc", "View app version, system info, and changelog"),
+                            showDivider = true
                         ) {
                             ForwardTriggerButton(
                                 contentDescription = controller.text("settings.appInfo", "App Info"),
@@ -759,7 +768,7 @@ class SettingsScreen(
         )
     }
 
-    /** Renders a switch wrapped in a hoverable and D-pad focusable surface with animated border on Desktop/TV. */
+    /** Renders the `.form-toggle` pill switch directly so hover and focus border sit on the slider pill itself. */
     @Composable
     private fun FocusableSwitch(
         checked: Boolean,
@@ -769,42 +778,50 @@ class SettingsScreen(
         val hoverInteraction = remember { MutableInteractionSource() }
         val hovered by hoverInteraction.collectIsHoveredAsState()
         var focused by remember { mutableStateOf(false) }
-        val highlighted = (focused || hovered) && !palette.isPhone
-        val borderColor by animateColorAsState(
+        val trackColor by animateColorAsState(
             targetValue = when {
-                focused && !palette.isPhone -> Color.White
-                hovered && !palette.isPhone -> Color.White.copy(alpha = 0.72f)
-                else -> Color.Transparent
+                checked -> palette.accent
+                hovered -> Color.White.copy(alpha = 0.22f)
+                else -> Color.White.copy(alpha = 0.14f)
             },
             animationSpec = tween(150),
-            label = "FocusableSwitchBorder"
+            label = "ToggleTrackColor"
         )
-        val containerColor by animateColorAsState(
-            targetValue = if (highlighted) Color.White.copy(alpha = 0.08f) else Color.Transparent,
+        val thumbColor by animateColorAsState(
+            targetValue = if (checked) Color(0xff050505) else Color.White,
+            animationSpec = tween(180),
+            label = "ToggleThumbColor"
+        )
+        val thumbOffset by animateDpAsState(
+            targetValue = if (checked) 32.dp else 4.dp,
+            animationSpec = tween(180),
+            label = "ToggleThumbOffset"
+        )
+        val borderColor by animateColorAsState(
+            targetValue = if (focused && !palette.isPhone) Color.White else Color.Transparent,
             animationSpec = tween(150),
-            label = "FocusableSwitchContainer"
+            label = "ToggleFocusBorder"
         )
         Surface(
             onClick = { onCheckedChange(!checked) },
-            shape = RoundedCornerShape(24.dp),
-            color = containerColor,
-            border = if (borderColor.alpha > 0.01f) BorderStroke(2.dp, borderColor) else null,
+            shape = CircleShape,
+            color = trackColor,
+            border = BorderStroke(2.dp, borderColor),
             interactionSource = hoverInteraction,
             modifier = Modifier
+                .width(60.dp)
+                .height(34.dp)
                 .hoverable(hoverInteraction)
                 .onFocusChanged { focused = it.isFocused }
         ) {
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = palette.accent,
-                    uncheckedThumbColor = Color(0xffcccccc),
-                    uncheckedTrackColor = palette.controlSurface
-                ),
-                modifier = Modifier.padding(4.dp)
-            )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                Box(
+                    Modifier
+                        .offset(x = thumbOffset)
+                        .size(22.dp)
+                        .background(thumbColor, CircleShape)
+                )
+            }
         }
     }
 

@@ -193,7 +193,7 @@ internal class SourceListEditorDialog(
                 widgets.TextField(
                     value = xtreamServer,
                     onValueChange = { xtreamServer = it; errorText = null },
-                    label = controller.text("livetv.xtream", "Xtream Server URL"),
+                    label = controller.text("settings.xtreamServerUrl", "Xtream Server URL"),
                     placeholder = "https://xtream.example.com:8080"
                 )
                 widgets.TextField(

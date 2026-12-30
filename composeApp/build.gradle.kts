@@ -110,6 +110,7 @@ tasks.named<ProcessResources>("desktopProcessResources") {
     }
     from(rootProject.file("app/src/main/assets/main/logic/livetv/catalogs/regional-sources.js"))
     from(rootProject.file("app/src/main/assets/main/logic/livetv/providers/sports-provider.js"))
+    from(rootProject.file("app/src/main/assets/main/logic/livetv/broken-channels.json"))
 }
 
 sqldelight {

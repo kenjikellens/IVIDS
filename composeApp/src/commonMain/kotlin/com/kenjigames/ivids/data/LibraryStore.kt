@@ -157,8 +157,20 @@ class LibraryStore(private val driver: SqlDriver, private val publish: ((JsonObj
         require(owner.isNotBlank() && sql.knownProfile(owner).executeAsOneOrNull() != null)
     }
 
+    /** Ensures a default guest profile and installation row exist for standalone databases. */
+    private fun ensureStandaloneGuest(owner: String) {
+        if (owner != Profile.GUEST_ID) return
+        if (sql.knownProfile(owner).executeAsOneOrNull() == null) {
+            sql.ensureProfile(Profile.GUEST_ID, Profile.GUEST_ID, null)
+        }
+        if (sql.settings().executeAsOneOrNull() == null) {
+            sql.initialize(Profile.GUEST_ID, "en", "manual", "1.0", 100L)
+        }
+    }
+
     /** Creates or replaces a list without losing its position. */
     fun savePlaylist(owner: String, playlist: Playlist) = database.transaction {
+        ensureStandaloneGuest(owner)
         requireOwner(owner)
         require(playlist.id.isNotBlank() && !playlist.isSystem && playlist.name.isNotBlank())
         require(playlist.items.size <= 200)
@@ -205,6 +217,7 @@ class LibraryStore(private val driver: SqlDriver, private val publish: ((JsonObj
 
     /** Writes a reordered or cleared history without changing other playlists. */
     fun replaceHistory(owner: String, entries: List<HistoryEntry>) = database.transaction {
+        ensureStandaloneGuest(owner)
         requireOwner(owner)
         require(entries.size <= 20)
         val history = Playlist.HISTORY_ID
@@ -296,6 +309,7 @@ class LibraryStore(private val driver: SqlDriver, private val publish: ((JsonObj
     /** Reads only the active owner's collections for the catalog. */
     fun activeProfile(): CatalogProfile = database.transactionWithResult {
         val owner = activeId()
+        ensureStandaloneGuest(owner)
         requireOwner(owner)
         val lists = readLists(owner)
         val history = lists.firstOrNull { it.isSystem }?.items.orEmpty().map {

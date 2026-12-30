@@ -310,6 +310,7 @@ classDiagram
 - operation `readLists(owner: String)` · `List<Playlist>`
 - operation `readItems(owner: String, id: String)` · `List<PlaylistItem>`
 - operation `requireOwner(owner: String)` · `not declared`
+- operation `ensureStandaloneGuest(owner: String)` · `not declared`
 - operation `savePlaylist(owner: String, playlist: Playlist)` · `not declared`
 - operation `deletePlaylist(owner: String, id: String)` · `not declared`
 - operation `mutateActivePlaylist(owner: String, listId: String, change: (Playlist?) -> Playlist?)` · `CatalogProfile`
@@ -5772,7 +5773,7 @@ classDiagram
 - operation `Button(onClick: () -> Unit, modifier: Modifier, primary: Boolean, enabled: Boolean, shape: Shape, contentPadding: PaddingValues, content: @Composable RowScope.() -> Unit)` · `not declared`
 - operation `IconButton(onClick: () -> Unit, icon: ImageVector, contentDescription: String, modifier: Modifier, tint: Color, containerColor: Color, shape: Shape, size: Dp)` · `not declared`
 - operation `SectionCard(title: String, icon: ImageVector, modifier: Modifier, content: @Composable ColumnScope.() -> Unit)` · `not declared`
-- operation `ControlRow(title: String, description: String?, onRowClick: (() -> Unit)?, trailing: @Composable RowScope.() -> Unit)` · `not declared`
+- operation `ControlRow(title: String, description: String?, showDivider: Boolean, trailing: @Composable RowScope.() -> Unit)` · `not declared`
 - operation `TouchRow(title: String, leadingIcon: ImageVector?, subtitle: String?, showDivider: Boolean, onClick: () -> Unit)` · `not declared`
 - operation `OptionItem(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier, leading: (@Composable () -> Unit)?)` · `not declared`
 - operation `DialogShell(title: String, onDismiss: () -> Unit, backContentDescription: String, cancelLabel: String?, applyLabel: String?, onApply: (() -> Unit)?, errorText: String?, maxWidth: Dp, edgeToEdgeMobile: Boolean, scrollableBody: Boolean, body: @Composable ColumnScope.() -> Unit)` · `not declared`

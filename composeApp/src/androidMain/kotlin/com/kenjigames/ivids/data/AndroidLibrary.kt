@@ -119,6 +119,14 @@ class AndroidLibrary(private val context: Context) {
                     super.onConfigure(db)
                     db.setForeignKeyConstraintsEnabled(true)
                 }
+
+                /** Ensures new tables exist on installations created before `live_state` was added. */
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    super.onOpen(db)
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS live_state (owner TEXT NOT NULL PRIMARY KEY REFERENCES profile(id) ON DELETE CASCADE, category_key TEXT NOT NULL DEFAULT 'all', search_query TEXT NOT NULL DEFAULT '', last_channel_id TEXT NOT NULL DEFAULT '')"
+                    )
+                }
             })
         return LibraryStore(driver)
     }
