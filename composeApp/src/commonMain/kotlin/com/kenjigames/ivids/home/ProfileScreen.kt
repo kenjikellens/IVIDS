@@ -15,10 +15,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /** Holds the display preferences that may cross the trusted catalog bridge. */
-class ProfileScreen(private val editor: ProfileSettingsEditor, private val navigation: CatalogNavigation,
-                    private val label: (String, String) -> String) {
+class ProfileScreen(
+    private val editor: ProfileSettingsEditor,
+    private val navigation: CatalogNavigation,
+    private val label: (String, String) -> String,
+    private val onOpenLogin: ((Boolean) -> Unit)? = null,
+    private val onOpenAccount: (() -> Unit)? = null,
+    private val cloudAccountName: (() -> String?)? = null,
+    private val onSignOutAccount: (() -> Unit)? = null
+) {
     private val languages = editor.input.availableLanguages
-    private val account = editor.input.accountName
+    private val account get() = cloudAccountName?.invoke() ?: editor.input.accountName
     private var draft by mutableStateOf(editor.input.preferences)
     private var confirmAdult by mutableStateOf(false)
     private var selectLanguage by mutableStateOf(false)
@@ -29,11 +36,11 @@ class ProfileScreen(private val editor: ProfileSettingsEditor, private val navig
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(account ?: label("account.anonymousMode", "Guest"), style = MaterialTheme.typography.titleLarge)
             if (account == null) {
-                Button(onClick = { navigation.leave("login") }) { Text(label("account.signIn", "Sign in")) }
-                OutlinedButton(onClick = { navigation.leave("register") }) { Text(label("account.createAccount", "Register")) }
+                Button(onClick = { onOpenLogin?.invoke(false) ?: navigation.leave("login") }) { Text(label("account.signIn", "Sign in")) }
+                OutlinedButton(onClick = { onOpenLogin?.invoke(true) ?: navigation.leave("register") }) { Text(label("account.createAccount", "Register")) }
             } else {
-                OutlinedButton(onClick = { navigation.leave("account") }) { Text(label("account.currentProfile", "Account")) }
-                Button(onClick = navigation::signOut, colors = ButtonDefaults.buttonColors(containerColor = Color(0xffb92b23),
+                OutlinedButton(onClick = { onOpenAccount?.invoke() ?: navigation.leave("account") }) { Text(label("account.currentProfile", "Account")) }
+                Button(onClick = { onSignOutAccount?.invoke() ?: navigation.signOut() }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xffb92b23),
                     contentColor = Color.White)) { Text(label("account.signOut", "Sign Out")) }
             }
             Button(onClick = { open(HomeDestination.Playlists) }) { Text(label("playlists.title", "Playlists")) }
@@ -44,28 +51,36 @@ class ProfileScreen(private val editor: ProfileSettingsEditor, private val navig
     /** Mirrors the web You page's compact account strip and upper-right Settings action. */
     @Composable
     fun YouSummary(open: (HomeDestination) -> Unit) {
+        val currentAccount = account
         Box(Modifier.fillMaxWidth().padding(bottom = 16.dp, top = 8.dp)) {
             IconButton(onClick = { open(HomeDestination.Settings) }, modifier = Modifier.align(Alignment.TopEnd)) {
                 Icon(Icons.Outlined.Settings, label("nav.settings", "Settings"))
             }
             Column(Modifier.align(Alignment.Center).widthIn(max = 280.dp).fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (account != null) {
+                if (currentAccount != null) {
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp)) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(account.take(1).uppercase(), color = Color.Black, style = MaterialTheme.typography.titleLarge)
+                            Text(currentAccount.take(1).uppercase(), color = Color.Black, style = MaterialTheme.typography.titleLarge)
                         }
                     }
                 }
-                Text(account ?: label("account.anonymousMode", "Guest Mode"), style = MaterialTheme.typography.titleLarge,
+                Text(currentAccount ?: label("account.anonymousMode", "Guest Mode"), style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = 24.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Button(onClick = { if (account == null) navigation.leave("login") else navigation.signOut() },
+                Button(
+                    onClick = {
+                        if (currentAccount == null) {
+                            onOpenLogin?.invoke(false) ?: navigation.leave("login")
+                        } else {
+                            onSignOutAccount?.invoke() ?: navigation.signOut()
+                        }
+                    },
                     modifier = Modifier.widthIn(max = 220.dp).fillMaxWidth().heightIn(min = 44.dp),
-                    colors = if (account == null) ButtonDefaults.buttonColors() else
+                    colors = if (currentAccount == null) ButtonDefaults.buttonColors() else
                         ButtonDefaults.buttonColors(containerColor = Color(0xffb92b23), contentColor = Color.White)) {
-                    Text(if (account == null) label("account.signIn", "Sign In") else label("account.signOut", "Sign Out"))
+                    Text(if (currentAccount == null) label("account.signIn", "Sign In") else label("account.signOut", "Sign Out"))
                 }
-                if (account != null) TextButton(onClick = { navigation.leave("account") }) {
+                if (currentAccount != null) TextButton(onClick = { onOpenAccount?.invoke() ?: navigation.leave("account") }) {
                     Text(label("account.title", "Account"))
                 }
                 TextButton(onClick = { open(HomeDestination.LiveTv) }) { Text(label("nav.livetv", "Live TV")) }

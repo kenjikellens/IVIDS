@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.*
+import com.kenjigames.ivids.data.CloudAccountSession
+import com.kenjigames.ivids.data.CloudAuthService
 import com.kenjigames.ivids.data.DesktopSecurePreferenceStore
 import com.kenjigames.ivids.data.HistoryEntry
 import com.kenjigames.ivids.data.I18nCatalog
@@ -67,6 +69,9 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val secureStore = DesktopSecurePreferenceStore(host.library.storageDirectory)
     private val settingsRepository = SettingsRepository({ host.library.open() }, secureStore)
+    private val authService: CloudAuthService? = if (searchProof == null) {
+        CloudAuthService(secureStore, languageProvider = { settingsRepository.loadGlobal().language })
+    } else null
     private var screen by mutableStateOf<CatalogScreen?>(null)
     private var activeVod by mutableStateOf<ActiveDesktopVod?>(null)
     private var activeTrailer by mutableStateOf<ActiveDesktopTrailer?>(null)
@@ -153,8 +158,27 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
                     includePlaybackExternalId = true,
                     dataSaver = saver
                 ).also { service = it }
-            }
+            },
+            cloudAuthService = authService,
+            onCloudSessionChanged = ::handleCloudSessionChanged
         )
+    }
+
+    /** Switches the active library profile when a cloud session signs in or signs out. */
+    private fun handleCloudSessionChanged(session: com.kenjigames.ivids.data.CloudAccountSession?) {
+        val nextOwner = session?.pushId?.ifBlank { Profile.GUEST_ID } ?: Profile.GUEST_ID
+        activeOwnerId = nextOwner
+        scope.launch {
+            runCatching {
+                val store = host.library.open()
+                try {
+                    store.switchActiveProfile(nextOwner, session?.username ?: "Guest", session?.accentColor)
+                } finally {
+                    store.close()
+                }
+            }
+            screen?.refreshLibrary()
+        }
     }
 
     /** Reads a packaged resource from the application's own classpath. */
@@ -254,8 +278,13 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
         screen?.openSettingsTarget(target)
     }
 
-    /** Requests sign-out without transferring credentials or changing profiles directly. */
+    /** Signs out of the native cloud session or notifies the parent host when detached. */
     override fun signOut() {
+        if (authService != null) {
+            authService.signOut()
+            handleCloudSessionChanged(null)
+            return
+        }
         host.result(buildJsonObject {
             put("route", "signout")
             screen?.returnState()?.let { put("resume", it) }
@@ -280,6 +309,18 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
         }
         if (route == "settings" && screen != null) {
             screen?.openSettingsTarget(null)
+            return
+        }
+        if (route == "login" && authService != null && screen != null) {
+            screen?.openLogin(com.kenjigames.ivids.home.auth.LoginScreen.Mode.SignIn)
+            return
+        }
+        if (route == "register" && authService != null && screen != null) {
+            screen?.openLogin(com.kenjigames.ivids.home.auth.LoginScreen.Mode.Register)
+            return
+        }
+        if (route == "account" && authService != null && screen != null) {
+            screen?.open(HomeDestination.Account)
             return
         }
         host.result(buildJsonObject {
@@ -328,10 +369,12 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
             DisposableEffect(Unit) {
                 onDispose {
                     service?.close()
+                    authService?.close()
                     (scope.coroutineContext.job as CompletableJob).complete()
                 }
             }
             LaunchedEffect(Unit) {
+                authService?.let { svc -> withContext(Dispatchers.IO) { svc.restoreSession() } }
                 screen = withContext(Dispatchers.IO) { load() }
                 host.ready()
             }

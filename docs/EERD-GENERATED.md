@@ -24,153 +24,227 @@ classDiagram
     K3 : LEGACY_RSA_ALIAS : not declared
     K3 : LEGACY_WRAPPED_AES_KEY : not declared
     K3 : ENCRYPTED_PREFIX : not declared
-    class K22["LanguageDescriptor"]
-    K22 : code : String
-    K22 : nativeName : String
-    K22 : rtl : Boolean
-    class K23["I18nCatalog"]
-    K23 : primary : JsonObject
-    K23 : fallback : JsonObject
-    class K24["Companion"]
-    K24 : AVAILABLE_LANGUAGES : List[LanguageDescriptor]
-    class K25["IvidsLibrary"]
-    K25 : activeProfileId : String
-    K25 : globalSettings : GlobalSettings
-    K25 : profiles : List[Profile]
-    K25 : recentSearches : List[String]
-    K25 : activeProfile : Profile
-    class K26["CatalogProfile"]
-    K26 : id : String
-    K26 : playlists : List[Playlist]
-    K26 : history : List[HistoryEntry]
-    K26 : recentSearches : List[String]
-    class K27["Profile"]
-    K27 : id : String
-    K27 : name : String
-    K27 : color : String?
-    K27 : settings : ProfileSettings
-    K27 : playlists : List[Playlist]
-    K27 : history : List[HistoryEntry]
-    K27 : isGuest : Boolean
-    class K28["Companion"]
-    K28 : GUEST_ID : not declared
-    class K29["LibraryStore"]
-    K29 : driver : SqlDriver
-    K29 : publish : [[JsonObject] -] Unit]?
-    K29 : database : not declared
-    K29 : sql : not declared
-    class K30["LiveStateSchemaHelper"]
-    K30 : TABLE_NAME : not declared
-    K30 : PROFILE_ID_COLUMN : not declared
-    K30 : CREATE_TABLE_SQL : not declared
-    K30 : DROP_TABLE_SQL : not declared
-    class K31["PersistedLiveState"]
-    K31 : categoryKey : String
-    K31 : searchQuery : String
-    K31 : lastChannelId : String
-    class K32["Media"]
-    K32 : id : String
-    K32 : mediaType : String
-    K32 : title : String
-    K32 : name : String
-    K32 : posterPath : String?
-    K32 : backdropPath : String?
-    K32 : overview : String?
-    class K33["HistoryEntry"]
-    K33 : media : Media
-    K33 : timestamp : Long
-    K33 : season : Int?
-    K33 : episode : Int?
-    class K34["PlaylistItem"]
-    K34 : media : Media
-    K34 : addedAt : Long
-    K34 : season : Int?
-    K34 : episode : Int?
-    class K35["Playlist"]
-    K35 : id : String
-    K35 : name : String
-    K35 : createdAt : Long
-    K35 : items : List[PlaylistItem]
-    K35 : isSystem : Boolean
-    class K36["Companion"]
-    K36 : HISTORY_ID : not declared
-    class K37["SecurePreferenceStore"]
-    class K38["GlobalSettings"]
-    K38 : language : String
-    K38 : updateMode : String
-    K38 : uiScale : String
-    K38 : delayAction : Int
-    class K39["ProfileSettings"]
-    K39 : playerProviders : List[Source]
-    K39 : debridConfig : DebridConfig
-    K39 : uiScale : String?
-    K39 : accentColor : String
-    K39 : m3uUrl : String
-    K39 : playerProvider : String
-    K39 : playerBaseUrl : String
-    K39 : playbackSourceOrder : List[String]
-    K39 : hasCustomSourceOrder : Boolean
-    K39 : m3uPlaylists : List[Source]
-    K39 : includeAdult : Boolean
-    K39 : dataSaver : Boolean
-    class K40["Source"]
-    K40 : id : String
-    K40 : name : String
-    K40 : url : String
-    K40 : isCustom : Boolean
-    class K41["DebridConfig"]
-    K41 : primaryAddonUrl : String
-    K41 : httpAddonUrl : String
-    class K42["AppConstants"]
-    K42 : ACCENT_COLORS : List[Pair[String, String]]
-    K42 : DELAY_OPTIONS : List[Triple[Int, String, String]]
-    K42 : DEFAULT_DEBRID_CONFIG : not declared
-    K42 : DEFAULT_PLAYBACK_SOURCE_ORDER : List[String]
-    class K43["XtreamConfig"]
-    K43 : server : String
-    K43 : username : String
-    K43 : password : String
-    class K44["ProfileSettingsSnapshot"]
+    class K22["CloudAccountSession"]
+    K22 : pushId : String
+    K22 : username : String
+    K22 : email : String
+    K22 : refreshToken : String
+    K22 : idToken : String
+    K22 : expiresAtEpochMs : Long
+    K22 : accentColor : String
+    K22 : version : Int
+    class K23["Companion"]
+    K23 : SESSION_VERSION : not declared
+    K23 : TOKEN_EXPIRY_BUFFER_MS : not declared
+    K23 : DEFAULT_ACCENT_COLOR : not declared
+    K23 : PUSH_ID_REGEX : not declared
+    K23 : ACCENT_COLOR_REGEX : not declared
+    class K24["CloudAuthResult"]
+    class K25["FailureReason"]
+    class K26["AlreadyRegistered"]
+    class K27["InvalidCredentials"]
+    class K28["Cancelled"]
+    class K29["NoSession"]
+    class K30["InvalidSession"]
+    class K31["Network"]
+    class K32["Authenticated"]
+    K32 : session : CloudAccountSession
+    K32 : info : JsonObject
+    K32 : verificationSent : Boolean
+    class K33["PasswordResetSent"]
+    class K34["VerificationStatus"]
+    K34 : verified : Boolean
+    K34 : email : String
+    K34 : sent : Boolean
+    K34 : cooldownRemainingMs : Long
+    class K35["Failure"]
+    K35 : reason : FailureReason
+    K35 : code : String?
+    class K36["CloudAuthService"]
+    K36 : secureStore : SecurePreferenceStore
+    K36 : httpClient : HttpClient
+    K36 : ownsClient : Boolean
+    K36 : apiKey : String
+    K36 : authBaseUrl : String
+    K36 : tokenUrl : String
+    K36 : databaseUrl : String
+    K36 : clock : [] -] Long
+    K36 : languageProvider : [] -] String?
+    K36 : refreshMutex : not declared
+    K36 : lastResendAtByUid : not declared
+    K36 : sessionGeneration : Long
+    K36 : _session : not declared
+    K36 : sessionFlow : StateFlow[CloudAccountSession?]
+    class K37["AuthException"]
+    K37 : code : String
+    class K38["Companion"]
+    K38 : DEFAULT_API_KEY : not declared
+    K38 : DEFAULT_AUTH_BASE_URL : not declared
+    K38 : DEFAULT_TOKEN_URL : not declared
+    K38 : DEFAULT_DATABASE_URL : not declared
+    K38 : SESSION_KEY : not declared
+    K38 : PROFILE_KEY : not declared
+    K38 : RESEND_COOLDOWN_MS : not declared
+    K38 : TOKEN_REFRESH_TIMEOUT_MS : not declared
+    K38 : REQUEST_TIMEOUT_MS : not declared
+    K38 : ERROR_CODE_REGEX : not declared
+    K38 : LOCALE_REGEX : not declared
+    K38 : ALLOWED_RTDB_FIELDS : not declared
+    K38 : REVOKED_SESSION_CODES : not declared
+    class K39["LanguageDescriptor"]
+    K39 : code : String
+    K39 : nativeName : String
+    K39 : rtl : Boolean
+    class K40["I18nCatalog"]
+    K40 : primary : JsonObject
+    K40 : fallback : JsonObject
+    class K41["Companion"]
+    K41 : AVAILABLE_LANGUAGES : List[LanguageDescriptor]
+    class K42["IvidsLibrary"]
+    K42 : activeProfileId : String
+    K42 : globalSettings : GlobalSettings
+    K42 : profiles : List[Profile]
+    K42 : recentSearches : List[String]
+    K42 : activeProfile : Profile
+    class K43["CatalogProfile"]
+    K43 : id : String
+    K43 : playlists : List[Playlist]
+    K43 : history : List[HistoryEntry]
+    K43 : recentSearches : List[String]
+    class K44["Profile"]
+    K44 : id : String
+    K44 : name : String
+    K44 : color : String?
     K44 : settings : ProfileSettings
-    K44 : apiKeyConfigured : Boolean
-    K44 : envBackupAvailable : Boolean
-    K44 : xtream : XtreamConfig?
-    class K45["InstallationSettingsPort"]
-    class K46["SettingsRepository"]
-    K46 : installation : InstallationSettingsPort
-    K46 : secure : SecurePreferenceStore
-    class K47["Companion"]
-    K47 : GLOBAL_KEY : not declared
-    class K347["DesktopLibrary"]
-    K347 : directory : File
-    K347 : sources : not declared
-    K347 : storageDirectory : File
-    class K348["DesktopSecurePreferenceStore"]
-    K348 : directory : File
-    K348 : file : not declared
-    class K349["DesktopSources"]
-    K349 : directory : File
-    K2 --|> K37 : declares supertype
-    K24 ..> K22 : AVAILABLE_LANGUAGES : zero to many declared
-    K25 ..> K38 : globalSettings : one declared
-    K25 ..> K27 : profiles : zero to many declared
-    K25 ..> K27 : activeProfile : one declared
-    K26 ..> K35 : playlists : zero to many declared
-    K26 ..> K33 : history : zero to many declared
-    K27 ..> K39 : settings : one declared
-    K27 ..> K35 : playlists : zero to many declared
-    K27 ..> K33 : history : zero to many declared
-    K33 ..> K32 : media : one declared
-    K34 ..> K32 : media : one declared
-    K35 ..> K34 : items : zero to many declared
-    K39 ..> K40 : playerProviders : zero to many declared
-    K39 ..> K41 : debridConfig : one declared
-    K39 ..> K40 : m3uPlaylists : zero to many declared
-    K44 ..> K39 : settings : one declared
-    K44 ..> K43 : xtream : zero or one declared
-    K46 ..> K45 : installation : one declared
-    K46 ..> K37 : secure : one declared
-    K348 --|> K37 : declares supertype
+    K44 : playlists : List[Playlist]
+    K44 : history : List[HistoryEntry]
+    K44 : isGuest : Boolean
+    class K45["Companion"]
+    K45 : GUEST_ID : not declared
+    class K46["LibraryStore"]
+    K46 : driver : SqlDriver
+    K46 : publish : [[JsonObject] -] Unit]?
+    K46 : database : not declared
+    K46 : sql : not declared
+    class K47["LiveStateSchemaHelper"]
+    K47 : TABLE_NAME : not declared
+    K47 : PROFILE_ID_COLUMN : not declared
+    K47 : CREATE_TABLE_SQL : not declared
+    K47 : DROP_TABLE_SQL : not declared
+    class K48["PersistedLiveState"]
+    K48 : categoryKey : String
+    K48 : searchQuery : String
+    K48 : lastChannelId : String
+    class K49["Media"]
+    K49 : id : String
+    K49 : mediaType : String
+    K49 : title : String
+    K49 : name : String
+    K49 : posterPath : String?
+    K49 : backdropPath : String?
+    K49 : overview : String?
+    class K50["HistoryEntry"]
+    K50 : media : Media
+    K50 : timestamp : Long
+    K50 : season : Int?
+    K50 : episode : Int?
+    class K51["PlaylistItem"]
+    K51 : media : Media
+    K51 : addedAt : Long
+    K51 : season : Int?
+    K51 : episode : Int?
+    class K52["Playlist"]
+    K52 : id : String
+    K52 : name : String
+    K52 : createdAt : Long
+    K52 : items : List[PlaylistItem]
+    K52 : isSystem : Boolean
+    class K53["Companion"]
+    K53 : HISTORY_ID : not declared
+    class K54["SecurePreferenceStore"]
+    class K55["GlobalSettings"]
+    K55 : language : String
+    K55 : updateMode : String
+    K55 : uiScale : String
+    K55 : delayAction : Int
+    class K56["ProfileSettings"]
+    K56 : playerProviders : List[Source]
+    K56 : debridConfig : DebridConfig
+    K56 : uiScale : String?
+    K56 : accentColor : String
+    K56 : m3uUrl : String
+    K56 : playerProvider : String
+    K56 : playerBaseUrl : String
+    K56 : playbackSourceOrder : List[String]
+    K56 : hasCustomSourceOrder : Boolean
+    K56 : m3uPlaylists : List[Source]
+    K56 : includeAdult : Boolean
+    K56 : dataSaver : Boolean
+    class K57["Source"]
+    K57 : id : String
+    K57 : name : String
+    K57 : url : String
+    K57 : isCustom : Boolean
+    class K58["DebridConfig"]
+    K58 : primaryAddonUrl : String
+    K58 : httpAddonUrl : String
+    class K59["AppConstants"]
+    K59 : ACCENT_COLORS : List[Pair[String, String]]
+    K59 : DELAY_OPTIONS : List[Triple[Int, String, String]]
+    K59 : DEFAULT_DEBRID_CONFIG : not declared
+    K59 : DEFAULT_PLAYBACK_SOURCE_ORDER : List[String]
+    class K60["XtreamConfig"]
+    K60 : server : String
+    K60 : username : String
+    K60 : password : String
+    class K61["ProfileSettingsSnapshot"]
+    K61 : settings : ProfileSettings
+    K61 : apiKeyConfigured : Boolean
+    K61 : envBackupAvailable : Boolean
+    K61 : xtream : XtreamConfig?
+    class K62["InstallationSettingsPort"]
+    class K63["SettingsRepository"]
+    K63 : installation : InstallationSettingsPort
+    K63 : secure : SecurePreferenceStore
+    class K64["Companion"]
+    K64 : GLOBAL_KEY : not declared
+    class K401["DesktopLibrary"]
+    K401 : directory : File
+    K401 : sources : not declared
+    K401 : storageDirectory : File
+    class K402["DesktopSecurePreferenceStore"]
+    K402 : directory : File
+    K402 : file : not declared
+    class K403["DesktopSources"]
+    K403 : directory : File
+    K2 --|> K54 : declares supertype
+    K32 --|> K24 : declares supertype
+    K32 ..> K22 : session : one declared
+    K33 --|> K24 : declares supertype
+    K34 --|> K24 : declares supertype
+    K35 --|> K24 : declares supertype
+    K35 ..> K25 : reason : one declared
+    K36 ..> K54 : secureStore : one declared
+    K41 ..> K39 : AVAILABLE_LANGUAGES : zero to many declared
+    K42 ..> K55 : globalSettings : one declared
+    K42 ..> K44 : profiles : zero to many declared
+    K42 ..> K44 : activeProfile : one declared
+    K43 ..> K52 : playlists : zero to many declared
+    K43 ..> K50 : history : zero to many declared
+    K44 ..> K56 : settings : one declared
+    K44 ..> K52 : playlists : zero to many declared
+    K44 ..> K50 : history : zero to many declared
+    K50 ..> K49 : media : one declared
+    K51 ..> K49 : media : one declared
+    K52 ..> K51 : items : zero to many declared
+    K56 ..> K57 : playerProviders : zero to many declared
+    K56 ..> K58 : debridConfig : one declared
+    K56 ..> K57 : m3uPlaylists : zero to many declared
+    K61 ..> K56 : settings : one declared
+    K61 ..> K60 : xtream : zero or one declared
+    K63 ..> K62 : installation : one declared
+    K63 ..> K54 : secure : one declared
+    K402 --|> K54 : declares supertype
 ```
 
 ### `com.kenjigames.ivids.data.AndroidLibrary`
@@ -221,6 +295,168 @@ classDiagram
 - attribute `LEGACY_RSA_ALIAS` · `not declared`
 - attribute `LEGACY_WRAPPED_AES_KEY` · `not declared`
 - attribute `ENCRYPTED_PREFIX` · `not declared`
+
+### `com.kenjigames.ivids.data.CloudAccountSession`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAccountSession.kt)
+
+- attribute `pushId` · `String`
+- attribute `username` · `String`
+- attribute `email` · `String`
+- attribute `refreshToken` · `String`
+- attribute `idToken` · `String`
+- attribute `expiresAtEpochMs` · `Long`
+- attribute `accentColor` · `String`
+- attribute `version` · `Int`
+- operation `hasValidToken(nowEpochMs: Long)` · `Boolean`
+- operation `avatarInitial()` · `String`
+- operation `toString()` · `String`
+
+### `com.kenjigames.ivids.data.CloudAccountSession.Companion`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAccountSession.kt)
+
+- attribute `SESSION_VERSION` · `not declared`
+- attribute `TOKEN_EXPIRY_BUFFER_MS` · `not declared`
+- attribute `DEFAULT_ACCENT_COLOR` · `not declared`
+- attribute `PUSH_ID_REGEX` · `not declared`
+- attribute `ACCENT_COLOR_REGEX` · `not declared`
+- operation `isValidPushId(value: String)` · `Boolean`
+- operation `isValidAccentColor(value: String)` · `Boolean`
+
+### `com.kenjigames.ivids.data.CloudAuthResult`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+### `com.kenjigames.ivids.data.CloudAuthResult.FailureReason`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+### `com.kenjigames.ivids.data.CloudAuthResult.FailureReason.AlreadyRegistered`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+### `com.kenjigames.ivids.data.CloudAuthResult.FailureReason.InvalidCredentials`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+### `com.kenjigames.ivids.data.CloudAuthResult.FailureReason.Cancelled`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+### `com.kenjigames.ivids.data.CloudAuthResult.FailureReason.NoSession`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+### `com.kenjigames.ivids.data.CloudAuthResult.FailureReason.InvalidSession`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+### `com.kenjigames.ivids.data.CloudAuthResult.FailureReason.Network`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+### `com.kenjigames.ivids.data.CloudAuthResult.Authenticated`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+- attribute `session` · `CloudAccountSession`
+- attribute `info` · `JsonObject`
+- attribute `verificationSent` · `Boolean`
+
+### `com.kenjigames.ivids.data.CloudAuthResult.PasswordResetSent`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+### `com.kenjigames.ivids.data.CloudAuthResult.VerificationStatus`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+- attribute `verified` · `Boolean`
+- attribute `email` · `String`
+- attribute `sent` · `Boolean`
+- attribute `cooldownRemainingMs` · `Long`
+
+### `com.kenjigames.ivids.data.CloudAuthResult.Failure`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthResult.kt)
+
+- attribute `reason` · `FailureReason`
+- attribute `code` · `String?`
+
+### `com.kenjigames.ivids.data.CloudAuthService`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthService.kt)
+
+- attribute `secureStore` · `SecurePreferenceStore`
+- attribute `httpClient` · `HttpClient`
+- attribute `ownsClient` · `Boolean`
+- attribute `apiKey` · `String`
+- attribute `authBaseUrl` · `String`
+- attribute `tokenUrl` · `String`
+- attribute `databaseUrl` · `String`
+- attribute `clock` · `() -> Long`
+- attribute `languageProvider` · `() -> String?`
+- attribute `refreshMutex` · `not declared`
+- attribute `lastResendAtByUid` · `not declared`
+- attribute `sessionGeneration` · `Long`
+- attribute `_session` · `not declared`
+- attribute `sessionFlow` · `StateFlow<CloudAccountSession?>`
+- operation `currentSession()` · `CloudAccountSession?`
+- operation `signIn(email: String, password: String)` · `CloudAuthResult`
+- operation `register(email: String, username: String, password: String)` · `CloudAuthResult`
+- operation `resetPassword(email: String)` · `CloudAuthResult`
+- operation `refreshSession()` · `CloudAuthResult`
+- operation `lookupVerification()` · `CloudAuthResult`
+- operation `resendVerificationEmail()` · `CloudAuthResult`
+- operation `restoreSession()` · `not declared`
+- operation `verificationCooldownRemainingMs(uid: String?)` · `Long`
+- operation `cancelPendingAuthentication()` · `not declared`
+- operation `signOut()` · `not declared`
+- operation `close()` · `not declared`
+- operation `establishAccount(email: String, username: String, password: String, creating: Boolean)` · `CloudAuthResult`
+- operation `syncProfileWithDatabase(initialSession: CloudAccountSession)` · `Pair<CloudAccountSession, JsonObject>`
+- operation `getValidSession(generation: Long)` · `CloudAccountSession`
+- operation `fetchVerificationStatus(session: CloudAccountSession, generation: Long)` · `Pair<Boolean, String>`
+- operation `authPost(action: String, payload: JsonObject)` · `JsonObject`
+- operation `accountGet(session: CloudAccountSession)` · `JsonObject?`
+- operation `accountPut(session: CloudAccountSession, field: String, body: JsonObject)` · `not declared`
+- operation `executeRequest(block: suspend () -> HttpResponse)` · `JsonObject`
+- operation `executeNullableRequest(block: suspend () -> HttpResponse)` · `JsonObject?`
+- operation `normalizeSession(data: JsonObject, fallbackUsername: String, fallbackEmail: String, previous: CloudAccountSession?)` · `CloudAccountSession`
+- operation `persistSession(session: CloudAccountSession)` · `not declared`
+- operation `readStoredSession()` · `CloudAccountSession?`
+- operation `readStoredProfileColor()` · `String?`
+- operation `assertCurrent(generation: Long)` · `not declared`
+- operation `mapFailureReason(code: String)` · `CloudAuthResult.FailureReason`
+- operation `defaultName(email: String)` · `String`
+- operation `text(key: String)` · `String?`
+- operation `longOrString(key: String)` · `Long?`
+
+### `com.kenjigames.ivids.data.CloudAuthService.AuthException`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthService.kt)
+
+- attribute `code` · `String`
+
+### `com.kenjigames.ivids.data.CloudAuthService.Companion`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/data/CloudAuthService.kt)
+
+- attribute `DEFAULT_API_KEY` · `not declared`
+- attribute `DEFAULT_AUTH_BASE_URL` · `not declared`
+- attribute `DEFAULT_TOKEN_URL` · `not declared`
+- attribute `DEFAULT_DATABASE_URL` · `not declared`
+- attribute `SESSION_KEY` · `not declared`
+- attribute `PROFILE_KEY` · `not declared`
+- attribute `RESEND_COOLDOWN_MS` · `not declared`
+- attribute `TOKEN_REFRESH_TIMEOUT_MS` · `not declared`
+- attribute `REQUEST_TIMEOUT_MS` · `not declared`
+- attribute `ERROR_CODE_REGEX` · `not declared`
+- attribute `LOCALE_REGEX` · `not declared`
+- attribute `ALLOWED_RTDB_FIELDS` · `not declared`
+- attribute `REVOKED_SESSION_CODES` · `not declared`
+- operation `createDefaultClient()` · `HttpClient`
 
 ### `com.kenjigames.ivids.data.LanguageDescriptor`
 
@@ -326,6 +562,7 @@ classDiagram
 - operation `writeSearches(queries: List<String>)` · `not declared`
 - operation `exportChanges()` · `JsonObject`
 - operation `encodeItems(list: Playlist, history: Boolean)` · `JsonArray`
+- operation `switchActiveProfile(id: String, name: String, color: String?)` · `not declared`
 - operation `activeProfile()` · `CatalogProfile`
 - operation `library(settingsFor: (String) -> ProfileSettings)` · `IvidsLibrary`
 - operation `seedFavorites(owner: String, ids: Set<String>)` · `not declared`
@@ -561,6 +798,7 @@ classDiagram
     K4 : scope : not declared
     K4 : secureStore : not declared
     K4 : settingsRepository : not declared
+    K4 : authService : not declared
     K4 : screen : CatalogScreen?
     K4 : client : CatalogService?
     K4 : view : ComposeView?
@@ -580,505 +818,605 @@ classDiagram
     K5 : fallbackLabels : String
     K5 : i18n : I18nCatalog
     K5 : controller : SettingsController
-    class K48["ActionDelayGate"]
-    K48 : nowMs : [] -] Long
-    K48 : lastAcceptedAtMs : Long
-    class K49["CatalogDiscoveryBatch"]
-    K49 : mediaType : String
-    K49 : rows : List[JsonObject]
-    K49 : hasMore : Boolean
-    class K50["CatalogDiscoveryMerge"]
-    class K51["RankedRow"]
-    K51 : mediaType : String
-    K51 : data : JsonObject
-    class K52["CatalogHttpResponseSource"]
-    K52 : includeAdult : Boolean
-    K52 : key : not declared
-    K52 : base : not declared
-    K52 : locale : not declared
-    K52 : client : not declared
-    class K53["CatalogLibraryPort"]
-    K53 : now : [] -] Long
-    class K54["CatalogLibrary"]
-    K54 : now : [] -] Long
-    K54 : access : suspend [[LibraryStore] -] CatalogProfile] -] CatalogProfile
-    class K55["CatalogNavigationView"]
-    K55 : layout : HomeLayout
-    K55 : navigation : HomeNavigation
-    K55 : accent : Color
-    K55 : label : [String, String] -] String
-    K55 : mobile : not declared
-    K55 : tv : not declared
-    K55 : focusBorder : not declared
-    class K56["Companion"]
-    K56 : expandedSections : not declared
-    class K57["PlaylistDialog"]
-    K57 : owner : String
-    class K58["Choose"]
-    K58 : media : Media
-    K58 : owner : String
-    class K59["Rename"]
-    K59 : draft : Playlist
-    K59 : existing : Boolean
-    K59 : addedMedia : Media?
-    K59 : owner : String
-    class K60["Delete"]
-    K60 : target : Playlist
-    K60 : owner : String
-    class K61["Remove"]
-    K61 : target : Playlist
-    K61 : item : PlaylistItem
-    K61 : owner : String
-    class K62["CatalogPlaylistCoordinator"]
-    K62 : library : CatalogLibraryPort
-    K62 : id : [] -] String
-    K62 : profile : not declared
-    K62 : selectedListId : not declared
-    K62 : dialog : not declared
-    K62 : busy : not declared
-    K62 : writeError : not declared
-    K62 : gate : not declared
-    class K63["Companion"]
-    class K64["CatalogPlaylistDialogs"]
-    K64 : coordinator : CatalogPlaylistCoordinator
-    K64 : label : [String, String] -] String
-    class K65["CatalogPlaylistView"]
-    K65 : coordinator : CatalogPlaylistCoordinator
-    K65 : layout : HomeLayout
-    K65 : label : [String, String] -] String
-    K65 : summary : @Composable [] -] Unit
-    K65 : browse : [] -] Unit
-    K65 : open : [Media] -] Unit
-    K65 : play : [PlaylistItem] -] Unit
-    K65 : playlistCollection : not declared
-    K65 : playlistDetail : not declared
-    class K66["CatalogProfileBridge"]
-    K66 : languagePattern : not declared
-    K66 : defaultAccent : not declared
-    class K67["CatalogRequest"]
-    K67 : path : String
-    K67 : page : Int?
-    K67 : query : String?
-    K67 : filters : Map[String, String]
-    class K68["CatalogResponseSource"]
-    class K69["CatalogResumeState"]
-    K69 : section : HomeDestination
-    K69 : query : String
-    K69 : listId : String?
-    K69 : title : HomeTitle?
-    K69 : season : Int?
-    class K70["Companion"]
-    class K71["CatalogNavigation"]
-    class K72["CatalogScreen"]
-    K72 : layout : HomeLayout
-    K72 : navigation : CatalogNavigation
-    K72 : settingsController : SettingsController?
-    K72 : onOpenDownloadUrl : [[AppRelease, ReleaseAsset?] -] Unit]?
-    K72 : onPlayVod : [[CatalogDetails, Int?, Int?] -] Unit]?
-    K72 : onPlayTrailer : [[HomeTitle, String] -] Unit]?
-    K72 : serviceFactory : [[language: String, includeAdult: Boolean, dataSaver: Boolean] -] CatalogService]?
-    K72 : service : not declared
-    K72 : activeScope : CoroutineScope?
-    K72 : actionGate : not declared
-    K72 : settingsUiState : not declared
-    K72 : profileScreen : not declared
-    K72 : mobileSettings : not declared
-    K72 : playlists : not declared
-    K72 : playlistView : not declared
-    K72 : playlistDialogs : not declared
-    K72 : baseAccent : not declared
-    K72 : accent : Color
-    K72 : background : not declared
-    K72 : navigationView : not declared
-    K72 : pendingSettingsTarget : not declared
-    K72 : libraryRefreshTick : not declared
-    K72 : catalogConfigSignature : not declared
-    K72 : profile : not declared
-    K72 : listId : not declared
-    K72 : detailsScroll : not declared
-    K72 : episodeScroll : not declared
-    K72 : lastBrowse : Pair[HomeDestination, String]?
-    K72 : strings : not declared
-    K72 : catalogs : not declared
-    K72 : cache : not declared
-    K72 : screens : not declared
-    K72 : section : not declared
-    K72 : selected : not declared
-    K72 : season : not declared
-    K72 : query : not declared
-    K72 : filters : not declared
-    K72 : filtering : not declared
-    K72 : retry : not declared
-    K72 : failed : not declared
-    K72 : results : not declared
-    K72 : page : not declared
-    K72 : more : not declared
-    K72 : loading : not declared
-    K72 : grid : not declared
-    K72 : railScroll : not declared
-    K72 : restore : not declared
-    K72 : details : not declared
-    K72 : episodes : not declared
-    class K73["Companion"]
-    K73 : BrowseSections : not declared
-    class K74["CatalogSearchEvidence"]
-    K74 : search : Boolean
-    K74 : query : String
-    K74 : page : Int
-    K74 : loading : Boolean
-    K74 : failed : Boolean
-    K74 : more : Boolean
-    K74 : rows : List[String]
-    K74 : selected : String?
-    K74 : detailsReady : Boolean
-    K74 : firstIndex : Int
-    K74 : firstOffset : Int
-    class K75["CatalogSearchPage"]
-    K75 : items : List[HomeTitle]
-    K75 : hasMore : Boolean
-    class K76["Companion"]
-    K76 : MAX_PAGE : not declared
-    K76 : STANDARD_PAGE_SIZE : not declared
-    class K77["CatalogSearchResults"]
-    class K78["CatalogDetails"]
-    K78 : title : HomeTitle
-    K78 : description : String
-    K78 : metadata : String
-    K78 : seasons : List[Int]
-    K78 : poster : String
-    K78 : backdrop : String
-    K78 : cast : List[String]
-    K78 : recommendations : List[HomeTitle]
-    K78 : trailer : String?
-    K78 : imdbId : String?
-    class K79["CatalogEpisode"]
-    K79 : number : Int
-    K79 : title : String
-    K79 : description : String
-    K79 : image : String
-    class K80["CatalogRecipe"]
-    K80 : id : String
-    K80 : name : String
-    K80 : path : String
-    K80 : filters : Map[String, String]
-    class K81["CatalogService"]
-    K81 : source : CatalogResponseSource
-    K81 : images : String
-    K81 : includeAdult : Boolean
-    K81 : accent : String
-    K81 : pages : JsonObject?
-    K81 : includePlaybackExternalId : Boolean
-    K81 : dataSaver : Boolean
-    K81 : translations : not declared
-    class K82["Home"]
-    K82 : featured : HomeTitle
-    K82 : description : String
-    K82 : metadata : String
-    K82 : rows : List[HomeRow]
-    K82 : accent : String
-    class K83["HomeRow"]
-    K83 : name : String
-    K83 : items : List[HomeTitle]
-    class K84["HomeTitle"]
-    K84 : title : String
-    K84 : image : String
-    K84 : id : String
-    K84 : type : String
-    class K85["HomeDestination"]
-    class K86["Home"]
-    class K87["Movies"]
-    class K88["Series"]
-    class K89["Search"]
-    class K90["Account"]
-    class K91["Playlists"]
-    class K92["LiveTv"]
-    class K93["Settings"]
-    class K94["HomeNavigation"]
-    class K95["HomeCatalog"]
-    class K96["HomeLayout"]
-    class K97["Phone"]
-    class K98["Television"]
-    class K99["Desktop"]
-    class K100["HomeScreen"]
-    K100 : catalog : Home
-    K100 : layout : HomeLayout
-    K100 : navigation : HomeNavigation
-    K100 : scroll : LazyListState
-    K100 : rails : MutableMap[String, LazyListState]
-    K100 : restore : HomeTitle?
-    K100 : section : HomeDestination
-    K100 : recipes : List[CatalogRecipe]
-    K100 : load : [suspend [CatalogRecipe] -] HomeRow]?
-    K100 : cache : MutableMap[String, HomeRow]
-    K100 : label : [String, String] -] String
-    K100 : mobile : not declared
-    K100 : tv : not declared
-    K100 : background : not declared
-    K100 : accent : not declared
-    K100 : focusBorder : not declared
-    K100 : navigationView : not declared
-    class K101["CatalogSettingsTarget"]
-    K101 : id : String
-    K101 : labelKey : String
-    K101 : fallback : String
-    class K102["Language"]
-    class K103["Appearance"]
-    class K104["ResponseDelay"]
-    class K105["AdultContent"]
-    class K106["DataSaver"]
-    class K107["PlaybackSources"]
-    class K108["LiveTvPlaylists"]
-    class K109["Updates"]
-    class K110["AppInfo"]
-    class K111["MobileSettingsDirectory"]
-    K111 : label : [String, String] -] String
-    K111 : select : [CatalogSettingsTarget] -] Unit
-    class K112["PlaylistCollectionView"]
-    K112 : artwork : [Media] -] String
-    K112 : label : [String, String] -] String
-    class K113["PlaylistDetailActions"]
-    K113 : back : [] -] Unit
-    K113 : browse : [] -] Unit
-    K113 : open : [Media] -] Unit
-    K113 : play : [PlaylistItem] -] Unit
-    K113 : edit : [] -] Unit
-    K113 : delete : [] -] Unit
-    K113 : move : suspend [Int, Int] -] PlaylistMoveReceipt?
-    K113 : remove : [PlaylistItem] -] Unit
-    class K114["PlaylistDetailView"]
-    K114 : artwork : [Media] -] String
-    K114 : label : [String, String] -] String
-    K114 : menu : not declared
-    K114 : moveSession : not declared
-    class K115["Menu"]
-    class K116["Playlist"]
-    class K117["Item"]
-    K117 : entry : PlaylistItem
-    class K118["PlaylistMoveDirection"]
-    class K119["Left"]
-    class K120["Right"]
-    class K121["Up"]
-    class K122["Down"]
-    class K123["PlaylistGridMovePolicy"]
-    class K124["PlaylistMediaKey"]
-    K124 : type : String
-    K124 : id : String
-    class K125["Companion"]
-    class K126["PlaylistMoveReceipt"]
-    K126 : owner : String
-    K126 : listId : String
-    K126 : mediaKey : PlaylistMediaKey
-    K126 : index : Int
-    K126 : items : List[PlaylistItem]
-    class K127["PlaylistMoveCommand"]
-    K127 : owner : String
-    K127 : shown : Playlist
-    K127 : mediaKey : PlaylistMediaKey
-    K127 : from : Int
-    K127 : to : Int
-    K127 : revision : Long
-    K127 : expected : List[PlaylistItem]
-    class K128["PlaylistMoveFocus"]
-    K128 : owner : String
-    K128 : listId : String
-    K128 : key : PlaylistMediaKey
-    K128 : revision : Long
-    class K129["PlaylistMoveSession"]
-    K129 : visit : not declared
-    K129 : pending : not declared
-    K129 : revision : not declared
-    K129 : focus : not declared
-    K129 : movingKey : not declared
-    K129 : active : not declared
-    K129 : waiting : not declared
-    class K130["Visit"]
-    K130 : owner : String
-    K130 : listId : String
-    K130 : key : PlaylistMediaKey
-    K130 : items : List[PlaylistItem]
-    K130 : revision : Long
-    class K131["ProfilePreferences"]
-    K131 : language : String
-    K131 : accent : String
-    K131 : includeAdult : Boolean
-    K131 : dataSaver : Boolean
-    class K132["CatalogProfileInput"]
-    K132 : preferences : ProfilePreferences
-    K132 : availableLanguages : List[String]
-    K132 : accountName : String?
-    class K133["ProfileSettingsPort"]
-    class K134["ProfileSettingsEditor"]
-    K134 : input : CatalogProfileInput
-    K134 : port : ProfileSettingsPort
-    class K135["Companion"]
-    K135 : AccentPattern : not declared
-    class K136["ProfileScreen"]
-    K136 : editor : ProfileSettingsEditor
-    K136 : navigation : CatalogNavigation
+    class K65["ActionDelayGate"]
+    K65 : nowMs : [] -] Long
+    K65 : lastAcceptedAtMs : Long
+    class K66["CastMember"]
+    K66 : id : Int
+    K66 : name : String
+    K66 : character : String
+    K66 : profileImage : String
+    class K67["CatalogDiscoveryBatch"]
+    K67 : mediaType : String
+    K67 : rows : List[JsonObject]
+    K67 : hasMore : Boolean
+    class K68["CatalogDiscoveryMerge"]
+    class K69["RankedRow"]
+    K69 : mediaType : String
+    K69 : data : JsonObject
+    class K70["CatalogHttpResponseSource"]
+    K70 : includeAdult : Boolean
+    K70 : key : not declared
+    K70 : base : not declared
+    K70 : locale : not declared
+    K70 : client : not declared
+    class K71["CatalogLibraryPort"]
+    K71 : now : [] -] Long
+    class K72["CatalogLibrary"]
+    K72 : now : [] -] Long
+    K72 : access : suspend [[LibraryStore] -] CatalogProfile] -] CatalogProfile
+    class K73["CatalogNavigationView"]
+    K73 : layout : HomeLayout
+    K73 : navigation : HomeNavigation
+    K73 : accent : Color
+    K73 : label : [String, String] -] String
+    K73 : mobile : not declared
+    K73 : tv : not declared
+    K73 : focusBorder : not declared
+    class K74["Companion"]
+    K74 : expandedSections : not declared
+    class K75["PlaylistDialog"]
+    K75 : owner : String
+    class K76["Choose"]
+    K76 : media : Media
+    K76 : owner : String
+    class K77["Rename"]
+    K77 : draft : Playlist
+    K77 : existing : Boolean
+    K77 : addedMedia : Media?
+    K77 : owner : String
+    class K78["Delete"]
+    K78 : target : Playlist
+    K78 : owner : String
+    class K79["Remove"]
+    K79 : target : Playlist
+    K79 : item : PlaylistItem
+    K79 : owner : String
+    class K80["CatalogPlaylistCoordinator"]
+    K80 : library : CatalogLibraryPort
+    K80 : id : [] -] String
+    K80 : profile : not declared
+    K80 : selectedListId : not declared
+    K80 : dialog : not declared
+    K80 : busy : not declared
+    K80 : writeError : not declared
+    K80 : gate : not declared
+    class K81["Companion"]
+    class K82["CatalogPlaylistDialogs"]
+    K82 : coordinator : CatalogPlaylistCoordinator
+    K82 : label : [String, String] -] String
+    class K83["CatalogPlaylistView"]
+    K83 : coordinator : CatalogPlaylistCoordinator
+    K83 : layout : HomeLayout
+    K83 : label : [String, String] -] String
+    K83 : summary : @Composable [] -] Unit
+    K83 : browse : [] -] Unit
+    K83 : open : [Media] -] Unit
+    K83 : play : [PlaylistItem] -] Unit
+    K83 : playlistCollection : not declared
+    K83 : playlistDetail : not declared
+    class K84["CatalogProfileBridge"]
+    K84 : languagePattern : not declared
+    K84 : defaultAccent : not declared
+    class K85["CatalogRequest"]
+    K85 : path : String
+    K85 : page : Int?
+    K85 : query : String?
+    K85 : filters : Map[String, String]
+    class K86["CatalogResponseSource"]
+    class K87["CatalogResumeState"]
+    K87 : section : HomeDestination
+    K87 : query : String
+    K87 : listId : String?
+    K87 : title : HomeTitle?
+    K87 : season : Int?
+    class K88["Companion"]
+    class K89["CatalogNavigation"]
+    class K90["CatalogScreen"]
+    K90 : layout : HomeLayout
+    K90 : navigation : CatalogNavigation
+    K90 : settingsController : SettingsController?
+    K90 : onOpenDownloadUrl : [[AppRelease, ReleaseAsset?] -] Unit]?
+    K90 : onPlayVod : [[CatalogDetails, Int?, Int?] -] Unit]?
+    K90 : onPlayTrailer : [[HomeTitle, String] -] Unit]?
+    K90 : serviceFactory : [[language: String, includeAdult: Boolean, dataSaver: Boolean] -] CatalogService]?
+    K90 : cloudAuthService : CloudAuthService?
+    K90 : onCloudSessionChanged : [[CloudAccountSession?] -] Unit]?
+    K90 : service : not declared
+    K90 : activeScope : CoroutineScope?
+    K90 : actionGate : not declared
+    K90 : settingsUiState : not declared
+    K90 : loginMode : not declared
+    K90 : profileScreen : not declared
+    K90 : mobileSettings : not declared
+    K90 : playlists : not declared
+    K90 : playlistView : not declared
+    K90 : playlistDialogs : not declared
+    K90 : baseAccent : not declared
+    K90 : accent : Color
+    K90 : background : not declared
+    K90 : navigationView : not declared
+    K90 : pendingSettingsTarget : not declared
+    K90 : libraryRefreshTick : not declared
+    K90 : catalogConfigSignature : not declared
+    K90 : profile : not declared
+    K90 : listId : not declared
+    K90 : detailsScroll : not declared
+    K90 : episodeScroll : not declared
+    K90 : lastBrowse : Pair[HomeDestination, String]?
+    K90 : strings : not declared
+    K90 : catalogs : not declared
+    K90 : cache : not declared
+    K90 : screens : not declared
+    K90 : section : not declared
+    K90 : selected : not declared
+    K90 : season : not declared
+    K90 : query : not declared
+    K90 : filters : not declared
+    K90 : filtering : not declared
+    K90 : retry : not declared
+    K90 : failed : not declared
+    K90 : results : not declared
+    K90 : page : not declared
+    K90 : more : not declared
+    K90 : loading : not declared
+    K90 : grid : not declared
+    K90 : railScroll : not declared
+    K90 : restore : not declared
+    K90 : details : not declared
+    K90 : episodes : not declared
+    class K91["Companion"]
+    K91 : BrowseSections : not declared
+    class K92["CatalogSearchEvidence"]
+    K92 : search : Boolean
+    K92 : query : String
+    K92 : page : Int
+    K92 : loading : Boolean
+    K92 : failed : Boolean
+    K92 : more : Boolean
+    K92 : rows : List[String]
+    K92 : selected : String?
+    K92 : detailsReady : Boolean
+    K92 : firstIndex : Int
+    K92 : firstOffset : Int
+    class K93["CatalogSearchPage"]
+    K93 : items : List[HomeTitle]
+    K93 : hasMore : Boolean
+    class K94["Companion"]
+    K94 : MAX_PAGE : not declared
+    K94 : STANDARD_PAGE_SIZE : not declared
+    class K95["CatalogSearchResults"]
+    class K96["CatalogDetails"]
+    K96 : title : HomeTitle
+    K96 : description : String
+    K96 : metadata : String
+    K96 : seasons : List[Int]
+    K96 : poster : String
+    K96 : backdrop : String
+    K96 : cast : List[String]
+    K96 : recommendations : List[HomeTitle]
+    K96 : trailer : String?
+    K96 : imdbId : String?
+    K96 : genres : List[MediaGenre]
+    K96 : year : String
+    K96 : rating : String
+    K96 : certification : String
+    K96 : videos : List[MediaVideo]
+    K96 : castMembers : List[CastMember]
+    class K97["CatalogEpisode"]
+    K97 : number : Int
+    K97 : title : String
+    K97 : description : String
+    K97 : image : String
+    K97 : runtimeMinutes : Int?
+    class K98["CatalogRecipe"]
+    K98 : id : String
+    K98 : name : String
+    K98 : path : String
+    K98 : filters : Map[String, String]
+    class K99["CatalogService"]
+    K99 : source : CatalogResponseSource
+    K99 : images : String
+    K99 : includeAdult : Boolean
+    K99 : accent : String
+    K99 : pages : JsonObject?
+    K99 : includePlaybackExternalId : Boolean
+    K99 : dataSaver : Boolean
+    K99 : translations : not declared
+    class K100["Home"]
+    K100 : featured : HomeTitle
+    K100 : description : String
+    K100 : metadata : String
+    K100 : rows : List[HomeRow]
+    K100 : accent : String
+    class K101["HomeRow"]
+    K101 : name : String
+    K101 : items : List[HomeTitle]
+    class K102["HomeTitle"]
+    K102 : title : String
+    K102 : image : String
+    K102 : id : String
+    K102 : type : String
+    class K103["HomeDestination"]
+    class K104["Home"]
+    class K105["Movies"]
+    class K106["Series"]
+    class K107["Search"]
+    class K108["Account"]
+    class K109["Playlists"]
+    class K110["LiveTv"]
+    class K111["Settings"]
+    class K112["HomeNavigation"]
+    class K113["HomeCatalog"]
+    class K114["HomeLayout"]
+    class K115["Phone"]
+    class K116["Television"]
+    class K117["Desktop"]
+    class K118["HomeScreen"]
+    K118 : catalog : Home
+    K118 : layout : HomeLayout
+    K118 : navigation : HomeNavigation
+    K118 : scroll : LazyListState
+    K118 : rails : MutableMap[String, LazyListState]
+    K118 : restore : HomeTitle?
+    K118 : section : HomeDestination
+    K118 : recipes : List[CatalogRecipe]
+    K118 : load : [suspend [CatalogRecipe] -] HomeRow]?
+    K118 : cache : MutableMap[String, HomeRow]
+    K118 : label : [String, String] -] String
+    K118 : mobile : not declared
+    K118 : tv : not declared
+    K118 : background : not declared
+    K118 : accent : not declared
+    K118 : focusBorder : not declared
+    K118 : navigationView : not declared
+    class K119["DetailsTab"]
+    class K120["Seasons"]
+    class K121["Extra"]
+    class K122["About"]
+    class K123["MediaDetailsView"]
+    K123 : layout : HomeLayout
+    K123 : accent : Color
+    K123 : label : [String, String] -] String
+    K123 : imageUrl : [path: String, size: String] -] String
+    K123 : mobile : not declared
+    K123 : tv : not declared
+    K123 : background : not declared
+    K123 : focusBorder : not declared
+    class K124["MediaGenre"]
+    K124 : id : Int
+    K124 : name : String
+    class K125["MediaVideo"]
+    K125 : id : String
+    K125 : name : String
+    K125 : key : String
+    K125 : type : String
+    class K126["CatalogSettingsTarget"]
+    K126 : id : String
+    K126 : labelKey : String
+    K126 : fallback : String
+    class K127["Language"]
+    class K128["Appearance"]
+    class K129["ResponseDelay"]
+    class K130["AdultContent"]
+    class K131["DataSaver"]
+    class K132["PlaybackSources"]
+    class K133["LiveTvPlaylists"]
+    class K134["Updates"]
+    class K135["AppInfo"]
+    class K136["MobileSettingsDirectory"]
     K136 : label : [String, String] -] String
-    K136 : languages : not declared
-    K136 : account : not declared
-    K136 : draft : not declared
-    K136 : confirmAdult : not declared
-    K136 : selectLanguage : not declared
-    class K137["SearchFilters"]
-    K137 : types : Set[String]
-    K137 : genres : Set[Int]
-    K137 : year : String
-    K137 : country : String
-    K137 : certification : String
-    K137 : sort : String
-    class K138["SearchOptions"]
-    K138 : genres : Map[Int, String]
-    K138 : countries : Map[String, String]
-    K138 : ratings : List[String]
-    class K139["SearchDialog"]
-    K139 : service : CatalogService
+    K136 : select : [CatalogSettingsTarget] -] Unit
+    class K137["PlaylistCollectionView"]
+    K137 : artwork : [Media] -] String
+    K137 : label : [String, String] -] String
+    class K138["PlaylistDetailActions"]
+    K138 : back : [] -] Unit
+    K138 : browse : [] -] Unit
+    K138 : open : [Media] -] Unit
+    K138 : play : [PlaylistItem] -] Unit
+    K138 : edit : [] -] Unit
+    K138 : delete : [] -] Unit
+    K138 : move : suspend [Int, Int] -] PlaylistMoveReceipt?
+    K138 : remove : [PlaylistItem] -] Unit
+    class K139["PlaylistDetailView"]
+    K139 : artwork : [Media] -] String
     K139 : label : [String, String] -] String
-    class K350["ActiveDesktopVod"]
-    K350 : details : CatalogDetails
-    K350 : media : VodMediaIdentity
-    K350 : title : String
-    K350 : settings : ProfileSettings
-    K350 : apiKey : String
-    K350 : next : Episode?
-    K350 : ownerId : String
-    class K351["ActiveDesktopTrailer"]
-    K351 : title : String
-    K351 : url : String
-    class K352["DesktopCatalog"]
-    K352 : searchProof : NativeCatalogSearchProof?
-    K352 : host : not declared
-    K352 : parityCapture : not declared
-    K352 : scope : not declared
-    K352 : secureStore : not declared
-    K352 : settingsRepository : not declared
-    K352 : screen : not declared
-    K352 : activeVod : not declared
-    K352 : activeTrailer : not declared
-    K352 : service : CatalogService?
-    K352 : i18nCatalog : not declared
-    K352 : activeOwnerId : not declared
-    K352 : exit : [[] -] Unit]?
-    class K353["DesktopParityCapture"]
-    K353 : fixture : File
-    class K354["Companion"]
-    K354 : screens : not declared
-    class K355["FixedCatalogSearchSource"]
-    K355 : counters : not declared
-    K355 : closed : not declared
-    class K356["NativeSearchLaunch"]
-    class K357["Normal"]
-    class K358["Rejected"]
-    class K359["Verified"]
-    K359 : proof : NativeCatalogSearchProof
-    class K360["NativeSearchLaunchPolicy"]
-    K360 : OFFLINE_JAVA : not declared
-    class K361["NativeCatalogSearchProof"]
-    K361 : directory : File
-    K361 : source : not declared
-    K361 : order : not declared
-    K361 : labels : not declared
-    K361 : stage : not declared
-    class K362["VisibleAction"]
-    K362 : action : AccessibleAction
-    K362 : bounds : Rectangle
-    K362 : focused : Boolean
+    K139 : menu : not declared
+    K139 : moveSession : not declared
+    class K140["Menu"]
+    class K141["Playlist"]
+    class K142["Item"]
+    K142 : entry : PlaylistItem
+    class K143["PlaylistMoveDirection"]
+    class K144["Left"]
+    class K145["Right"]
+    class K146["Up"]
+    class K147["Down"]
+    class K148["PlaylistGridMovePolicy"]
+    class K149["PlaylistMediaKey"]
+    K149 : type : String
+    K149 : id : String
+    class K150["Companion"]
+    class K151["PlaylistMoveReceipt"]
+    K151 : owner : String
+    K151 : listId : String
+    K151 : mediaKey : PlaylistMediaKey
+    K151 : index : Int
+    K151 : items : List[PlaylistItem]
+    class K152["PlaylistMoveCommand"]
+    K152 : owner : String
+    K152 : shown : Playlist
+    K152 : mediaKey : PlaylistMediaKey
+    K152 : from : Int
+    K152 : to : Int
+    K152 : revision : Long
+    K152 : expected : List[PlaylistItem]
+    class K153["PlaylistMoveFocus"]
+    K153 : owner : String
+    K153 : listId : String
+    K153 : key : PlaylistMediaKey
+    K153 : revision : Long
+    class K154["PlaylistMoveSession"]
+    K154 : visit : not declared
+    K154 : pending : not declared
+    K154 : revision : not declared
+    K154 : focus : not declared
+    K154 : movingKey : not declared
+    K154 : active : not declared
+    K154 : waiting : not declared
+    class K155["Visit"]
+    K155 : owner : String
+    K155 : listId : String
+    K155 : key : PlaylistMediaKey
+    K155 : items : List[PlaylistItem]
+    K155 : revision : Long
+    class K156["ProfilePreferences"]
+    K156 : language : String
+    K156 : accent : String
+    K156 : includeAdult : Boolean
+    K156 : dataSaver : Boolean
+    class K157["CatalogProfileInput"]
+    K157 : preferences : ProfilePreferences
+    K157 : availableLanguages : List[String]
+    K157 : accountName : String?
+    class K158["ProfileSettingsPort"]
+    class K159["ProfileSettingsEditor"]
+    K159 : input : CatalogProfileInput
+    K159 : port : ProfileSettingsPort
+    class K160["Companion"]
+    K160 : AccentPattern : not declared
+    class K161["ProfileScreen"]
+    K161 : editor : ProfileSettingsEditor
+    K161 : navigation : CatalogNavigation
+    K161 : label : [String, String] -] String
+    K161 : onOpenLogin : [[Boolean] -] Unit]?
+    K161 : onOpenAccount : [[] -] Unit]?
+    K161 : cloudAccountName : [[] -] String?]?
+    K161 : onSignOutAccount : [[] -] Unit]?
+    K161 : languages : not declared
+    K161 : account : not declared
+    K161 : draft : not declared
+    K161 : confirmAdult : not declared
+    K161 : selectLanguage : not declared
+    class K162["SearchFilters"]
+    K162 : types : Set[String]
+    K162 : genres : Set[Int]
+    K162 : year : String
+    K162 : country : String
+    K162 : certification : String
+    K162 : sort : String
+    class K163["SearchOptions"]
+    K163 : genres : Map[Int, String]
+    K163 : countries : Map[String, String]
+    K163 : ratings : List[String]
+    class K164["SearchDialog"]
+    K164 : service : CatalogService
+    K164 : label : [String, String] -] String
+    K164 : layout : HomeLayout
+    K164 : accent : Color
+    K164 : isPhone : Boolean
+    K164 : isTv : Boolean
+    class K165["SubModal"]
+    class K166["Genre"]
+    class K167["Sort"]
+    class K168["Country"]
+    class K169["ButtonTone"]
+    class K170["Primary"]
+    class K171["Secondary"]
+    class K172["Danger"]
+    class K173["FilterMainModal"]
+    K173 : draft : SearchFilters
+    K173 : options : SearchOptions?
+    K173 : failed : Boolean
+    K173 : onDraftChange : [SearchFilters] -] Unit
+    K173 : onOpenGenres : [] -] Unit
+    K173 : onOpenSort : [] -] Unit
+    K173 : onOpenCountry : [] -] Unit
+    K173 : onClearAll : [] -] Unit
+    K173 : onCancel : [] -] Unit
+    K173 : onApply : [] -] Unit
+    class K174["GenreSelectModal"]
+    K174 : selectedGenres : Set[Int]
+    K174 : options : SearchOptions?
+    K174 : failed : Boolean
+    K174 : onToggleGenre : [Int] -] Unit
+    K174 : onDone : [] -] Unit
+    class K175["SortSelectModal"]
+    K175 : currentSort : String
+    K175 : onCancel : [] -] Unit
+    K175 : onConfirm : [String] -] Unit
+    class K176["CountryPickerModal"]
+    K176 : selectedCountry : String
+    K176 : query : String
+    K176 : options : SearchOptions?
+    K176 : failed : Boolean
+    K176 : onQueryChange : [String] -] Unit
+    K176 : onSelectCountry : [String] -] Unit
+    K176 : onDismiss : [] -] Unit
+    class K177["SearchToolbarView"]
+    K177 : layout : HomeLayout
+    K177 : accent : Color
+    K177 : label : [String, String] -] String
+    K177 : isPhone : Boolean
+    K177 : isTv : Boolean
+    class K404["ActiveDesktopVod"]
+    K404 : details : CatalogDetails
+    K404 : media : VodMediaIdentity
+    K404 : title : String
+    K404 : settings : ProfileSettings
+    K404 : apiKey : String
+    K404 : next : Episode?
+    K404 : ownerId : String
+    class K405["ActiveDesktopTrailer"]
+    K405 : title : String
+    K405 : url : String
+    class K406["DesktopCatalog"]
+    K406 : searchProof : NativeCatalogSearchProof?
+    K406 : host : not declared
+    K406 : parityCapture : not declared
+    K406 : scope : not declared
+    K406 : secureStore : not declared
+    K406 : settingsRepository : not declared
+    K406 : authService : CloudAuthService?
+    K406 : screen : not declared
+    K406 : activeVod : not declared
+    K406 : activeTrailer : not declared
+    K406 : service : CatalogService?
+    K406 : i18nCatalog : not declared
+    K406 : activeOwnerId : not declared
+    K406 : exit : [[] -] Unit]?
+    class K407["DesktopParityCapture"]
+    K407 : fixture : File
+    class K408["Companion"]
+    K408 : screens : not declared
+    class K409["FixedCatalogSearchSource"]
+    K409 : counters : not declared
+    K409 : closed : not declared
+    class K410["NativeSearchLaunch"]
+    class K411["Normal"]
+    class K412["Rejected"]
+    class K413["Verified"]
+    K413 : proof : NativeCatalogSearchProof
+    class K414["NativeSearchLaunchPolicy"]
+    K414 : OFFLINE_JAVA : not declared
+    class K415["NativeCatalogSearchProof"]
+    K415 : directory : File
+    K415 : source : not declared
+    K415 : order : not declared
+    K415 : labels : not declared
+    K415 : stage : not declared
+    class K416["VisibleAction"]
+    K416 : action : AccessibleAction
+    K416 : bounds : Rectangle
+    K416 : focused : Boolean
     class K1["AndroidLibrary"]
     class K16["AndroidPlayer"]
-    class K23["I18nCatalog"]
+    class K40["I18nCatalog"]
     class K12["AndroidCatalogVodAuthority"]
-    class K166["SettingsController"]
-    class K34["PlaylistItem"]
-    class K35["Playlist"]
-    class K322["VodMediaIdentity"]
-    class K39["ProfileSettings"]
-    class K270["Episode"]
-    K4 --|> K71 : declares supertype
+    class K220["SettingsController"]
+    class K51["PlaylistItem"]
+    class K52["Playlist"]
+    class K376["VodMediaIdentity"]
+    class K56["ProfileSettings"]
+    class K324["Episode"]
+    class K36["CloudAuthService"]
+    K4 --|> K89 : declares supertype
     K4 ..> K1 : library : one declared
     K4 ..> K16 : androidPlayer : zero or one declared
-    K4 ..> K72 : screen : zero or one declared
-    K4 ..> K81 : client : zero or one declared
-    K4 ..> K23 : activeI18n : zero or one declared
+    K4 ..> K90 : screen : zero or one declared
+    K4 ..> K99 : client : zero or one declared
+    K4 ..> K40 : activeI18n : zero or one declared
     K4 ..> K12 : vodAuthority : one declared
-    K5 ..> K81 : service : one declared
-    K5 ..> K23 : i18n : one declared
-    K5 ..> K166 : controller : one declared
-    K52 --|> K68 : declares supertype
-    K54 --|> K53 : declares supertype
-    K55 ..> K96 : layout : one declared
-    K55 ..> K94 : navigation : one declared
-    K58 --|> K57 : declares supertype
-    K59 --|> K57 : declares supertype
-    K60 --|> K57 : declares supertype
-    K61 --|> K57 : declares supertype
-    K62 ..> K53 : library : one declared
-    K64 ..> K62 : coordinator : one declared
-    K65 ..> K62 : coordinator : one declared
-    K65 ..> K96 : layout : one declared
-    K69 ..> K85 : section : one declared
-    K69 ..> K84 : title : zero or one declared
-    K71 --|> K133 : declares supertype
-    K72 --|> K94 : declares supertype
-    K72 ..> K81 : initialService : one declared
-    K72 ..> K96 : layout : one declared
-    K72 ..> K71 : navigation : one declared
-    K72 ..> K54 : library : one declared
-    K72 ..> K132 : profileInput : one declared
-    K72 ..> K166 : settingsController : zero or one declared
-    K72 ..> K85 : initialSection : zero or one declared
-    K75 ..> K84 : items : zero to many declared
-    K78 ..> K84 : title : one declared
-    K78 ..> K84 : recommendations : zero to many declared
-    K81 ..> K68 : source : one declared
-    K82 ..> K84 : featured : one declared
-    K82 ..> K83 : rows : zero to many declared
-    K83 ..> K84 : items : zero to many declared
-    K100 ..> K82 : catalog : one declared
-    K100 ..> K96 : layout : one declared
-    K100 ..> K94 : navigation : one declared
-    K100 ..> K84 : restore : zero or one declared
-    K100 ..> K85 : section : one declared
-    K100 ..> K80 : recipes : zero to many declared
-    K100 ..> K83 : cache : zero to many declared
-    K102 --|> K101 : declares supertype
-    K103 --|> K101 : declares supertype
-    K104 --|> K101 : declares supertype
-    K105 --|> K101 : declares supertype
-    K106 --|> K101 : declares supertype
-    K107 --|> K101 : declares supertype
-    K108 --|> K101 : declares supertype
-    K109 --|> K101 : declares supertype
-    K110 --|> K101 : declares supertype
-    K116 --|> K115 : declares supertype
-    K117 --|> K115 : declares supertype
-    K117 ..> K34 : entry : one declared
-    K126 ..> K124 : mediaKey : one declared
-    K126 ..> K34 : items : zero to many declared
-    K127 ..> K35 : shown : one declared
-    K127 ..> K124 : mediaKey : one declared
-    K127 ..> K34 : expected : zero to many declared
-    K128 ..> K124 : key : one declared
-    K130 ..> K124 : key : one declared
-    K130 ..> K34 : items : zero to many declared
-    K132 ..> K131 : preferences : one declared
-    K134 ..> K132 : input : one declared
-    K134 ..> K133 : port : one declared
-    K136 ..> K134 : editor : one declared
-    K136 ..> K71 : navigation : one declared
-    K139 ..> K81 : service : one declared
-    K350 ..> K78 : details : one declared
-    K350 ..> K322 : media : one declared
-    K350 ..> K39 : settings : one declared
-    K350 ..> K270 : next : zero or one declared
-    K352 --|> K71 : declares supertype
-    K352 ..> K361 : searchProof : zero or one declared
-    K352 ..> K81 : service : zero or one declared
-    K355 --|> K68 : declares supertype
-    K357 --|> K356 : declares supertype
-    K358 --|> K356 : declares supertype
-    K359 --|> K356 : declares supertype
-    K359 ..> K361 : proof : one declared
+    K5 ..> K99 : service : one declared
+    K5 ..> K40 : i18n : one declared
+    K5 ..> K220 : controller : one declared
+    K70 --|> K86 : declares supertype
+    K72 --|> K71 : declares supertype
+    K73 ..> K114 : layout : one declared
+    K73 ..> K112 : navigation : one declared
+    K76 --|> K75 : declares supertype
+    K77 --|> K75 : declares supertype
+    K78 --|> K75 : declares supertype
+    K79 --|> K75 : declares supertype
+    K80 ..> K71 : library : one declared
+    K82 ..> K80 : coordinator : one declared
+    K83 ..> K80 : coordinator : one declared
+    K83 ..> K114 : layout : one declared
+    K87 ..> K103 : section : one declared
+    K87 ..> K102 : title : zero or one declared
+    K89 --|> K158 : declares supertype
+    K90 --|> K112 : declares supertype
+    K90 ..> K99 : initialService : one declared
+    K90 ..> K114 : layout : one declared
+    K90 ..> K89 : navigation : one declared
+    K90 ..> K72 : library : one declared
+    K90 ..> K157 : profileInput : one declared
+    K90 ..> K220 : settingsController : zero or one declared
+    K90 ..> K103 : initialSection : zero or one declared
+    K93 ..> K102 : items : zero to many declared
+    K96 ..> K102 : title : one declared
+    K96 ..> K102 : recommendations : zero to many declared
+    K96 ..> K124 : genres : zero to many declared
+    K96 ..> K125 : videos : zero to many declared
+    K96 ..> K66 : castMembers : zero to many declared
+    K99 ..> K86 : source : one declared
+    K100 ..> K102 : featured : one declared
+    K100 ..> K101 : rows : zero to many declared
+    K101 ..> K102 : items : zero to many declared
+    K118 ..> K100 : catalog : one declared
+    K118 ..> K114 : layout : one declared
+    K118 ..> K112 : navigation : one declared
+    K118 ..> K102 : restore : zero or one declared
+    K118 ..> K103 : section : one declared
+    K118 ..> K98 : recipes : zero to many declared
+    K118 ..> K101 : cache : zero to many declared
+    K123 ..> K114 : layout : one declared
+    K127 --|> K126 : declares supertype
+    K128 --|> K126 : declares supertype
+    K129 --|> K126 : declares supertype
+    K130 --|> K126 : declares supertype
+    K131 --|> K126 : declares supertype
+    K132 --|> K126 : declares supertype
+    K133 --|> K126 : declares supertype
+    K134 --|> K126 : declares supertype
+    K135 --|> K126 : declares supertype
+    K141 --|> K140 : declares supertype
+    K142 --|> K140 : declares supertype
+    K142 ..> K51 : entry : one declared
+    K151 ..> K149 : mediaKey : one declared
+    K151 ..> K51 : items : zero to many declared
+    K152 ..> K52 : shown : one declared
+    K152 ..> K149 : mediaKey : one declared
+    K152 ..> K51 : expected : zero to many declared
+    K153 ..> K149 : key : one declared
+    K155 ..> K149 : key : one declared
+    K155 ..> K51 : items : zero to many declared
+    K157 ..> K156 : preferences : one declared
+    K159 ..> K157 : input : one declared
+    K159 ..> K158 : port : one declared
+    K161 ..> K159 : editor : one declared
+    K161 ..> K89 : navigation : one declared
+    K164 ..> K99 : service : one declared
+    K164 ..> K114 : layout : one declared
+    K173 ..> K162 : draft : one declared
+    K173 ..> K163 : options : zero or one declared
+    K174 ..> K163 : options : zero or one declared
+    K176 ..> K163 : options : zero or one declared
+    K177 ..> K114 : layout : one declared
+    K404 ..> K96 : details : one declared
+    K404 ..> K376 : media : one declared
+    K404 ..> K56 : settings : one declared
+    K404 ..> K324 : next : zero or one declared
+    K406 --|> K89 : declares supertype
+    K406 ..> K415 : searchProof : zero or one declared
+    K406 ..> K36 : authService : zero or one declared
+    K406 ..> K99 : service : zero or one declared
+    K409 --|> K86 : declares supertype
+    K411 --|> K410 : declares supertype
+    K412 --|> K410 : declares supertype
+    K413 --|> K410 : declares supertype
+    K413 ..> K415 : proof : one declared
 ```
 
 ### `com.kenjigames.ivids.home.AndroidHome`
@@ -1092,6 +1430,7 @@ classDiagram
 - attribute `scope` · `not declared`
 - attribute `secureStore` · `not declared`
 - attribute `settingsRepository` · `not declared`
+- attribute `authService` · `not declared`
 - attribute `screen` · `CatalogScreen?`
 - attribute `client` · `CatalogService?`
 - attribute `view` · `ComposeView?`
@@ -1116,6 +1455,7 @@ classDiagram
 - operation `back()` · `not declared`
 - operation `saveSettings(values: ProfilePreferences)` · `not declared`
 - operation `openSettings(target: CatalogSettingsTarget)` · `not declared`
+- operation `handleCloudSessionChanged(session: CloudAccountSession?)` · `not declared`
 - operation `signOut()` · `not declared`
 - operation `play(details: CatalogDetails, season: Int?, episode: Int?)` · `not declared`
 - operation `leave(route: String, title: HomeTitle?, season: Int?, episode: Int?, trailer: String?)` · `not declared`
@@ -1141,6 +1481,15 @@ classDiagram
 - attribute `nowMs` · `() -> Long`
 - attribute `lastAcceptedAtMs` · `Long`
 - operation `tryAcquire(delayMs: Int)` · `Boolean`
+
+### `com.kenjigames.ivids.home.CastMember`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/CastMember.kt)
+
+- attribute `id` · `Int`
+- attribute `name` · `String`
+- attribute `character` · `String`
+- attribute `profileImage` · `String`
 
 ### `com.kenjigames.ivids.home.CatalogDiscoveryBatch`
 
@@ -1189,6 +1538,7 @@ classDiagram
 - attribute `now` · `() -> Long`
 - operation `profile()` · `CatalogProfile`
 - operation `mutate(owner: String, listId: String, change: (Playlist?) -> Playlist?)` · `CatalogProfile`
+- operation `clearRecents()` · `CatalogProfile`
 
 ### `com.kenjigames.ivids.home.CatalogLibrary`
 
@@ -1198,6 +1548,7 @@ classDiagram
 - attribute `access` · `suspend ((LibraryStore) -> CatalogProfile) -> CatalogProfile`
 - operation `profile()` · `CatalogProfile`
 - operation `mutate(owner: String, listId: String, change: (Playlist?) -> Playlist?)` · `CatalogProfile`
+- operation `clearRecents()` · `CatalogProfile`
 
 ### `com.kenjigames.ivids.home.CatalogNavigationView`
 
@@ -1287,6 +1638,7 @@ classDiagram
 - operation `confirmDelete()` · `not declared`
 - operation `confirmRemove()` · `not declared`
 - operation `move(owner: String, shown: Playlist, from: Int, to: Int)` · `PlaylistMoveReceipt?`
+- operation `clearRecents()` · `not declared`
 - operation `mutate(owner: String, listId: String, expected: PlaylistDialog?, stillCurrent: () -> Boolean, change: (Playlist?) -> Playlist?)` · `Boolean`
 
 ### `com.kenjigames.ivids.home.CatalogPlaylistCoordinator.Companion`
@@ -1391,10 +1743,13 @@ classDiagram
 - attribute `onPlayTrailer` · `((HomeTitle, String) -> Unit)?`
 - attribute `serviceFactory` · `((language: String, includeAdult: Boolean, dataSaver: Boolean) -> CatalogService)?`
 - constructor input `initialSection` · `HomeDestination?`
+- attribute `cloudAuthService` · `CloudAuthService?`
+- attribute `onCloudSessionChanged` · `((CloudAccountSession?) -> Unit)?`
 - attribute `service` · `not declared`
 - attribute `activeScope` · `CoroutineScope?`
 - attribute `actionGate` · `not declared`
 - attribute `settingsUiState` · `not declared`
+- attribute `loginMode` · `not declared`
 - attribute `profileScreen` · `not declared`
 - attribute `mobileSettings` · `not declared`
 - attribute `playlists` · `not declared`
@@ -1437,6 +1792,7 @@ classDiagram
 - operation `label(path: String, fallback: String)` · `String`
 - operation `openSettingsTarget(target: CatalogSettingsTarget?)` · `not declared`
 - operation `refreshLibrary()` · `not declared`
+- operation `openLogin(mode: LoginScreen.Mode)` · `not declared`
 - operation `open(destination: HomeDestination)` · `not declared`
 - operation `details(title: HomeTitle)` · `not declared`
 - operation `back()` · `not declared`
@@ -1492,6 +1848,9 @@ classDiagram
 [commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/CatalogSearchResults.kt)
 
 - operation `Content(results: List<HomeTitle>, more: Boolean, loading: Boolean, showEmpty: Boolean, layout: HomeLayout, grid: LazyGridState, restore: HomeTitle?, focusFirst: Boolean, label: (String, String) -> String, onTitle: (HomeTitle) -> Unit, onMore: () -> Unit, modifier: Modifier)` · `not declared`
+- operation `ResultPosterTile(title: HomeTitle, isPhone: Boolean, isTv: Boolean, requestInitialFocus: Boolean, onClick: () -> Unit)` · `not declared`
+- operation `EmptyState(message: String, isPhone: Boolean, modifier: Modifier)` · `not declared`
+- operation `LoadMoreButton(text: String, isPhone: Boolean, onClick: () -> Unit)` · `not declared`
 
 ### `com.kenjigames.ivids.home.CatalogDetails`
 
@@ -1507,6 +1866,12 @@ classDiagram
 - attribute `recommendations` · `List<HomeTitle>`
 - attribute `trailer` · `String?`
 - attribute `imdbId` · `String?`
+- attribute `genres` · `List<MediaGenre>`
+- attribute `year` · `String`
+- attribute `rating` · `String`
+- attribute `certification` · `String`
+- attribute `videos` · `List<MediaVideo>`
+- attribute `castMembers` · `List<CastMember>`
 
 ### `com.kenjigames.ivids.home.CatalogEpisode`
 
@@ -1516,6 +1881,7 @@ classDiagram
 - attribute `title` · `String`
 - attribute `description` · `String`
 - attribute `image` · `String`
+- attribute `runtimeMinutes` · `Int?`
 
 ### `com.kenjigames.ivids.home.CatalogRecipe`
 
@@ -1556,6 +1922,8 @@ classDiagram
 - operation `searchOptions()` · `SearchOptions`
 - operation `path(item: HomeTitle)` · `String`
 - operation `details(item: HomeTitle)` · `CatalogDetails`
+- operation `videoSortRank(type: String)` · `Int`
+- operation `parseCertification(row: JsonObject, type: String)` · `String`
 - operation `episodes(item: HomeTitle, season: Int)` · `List<CatalogEpisode>`
 - operation `metadata(row: JsonObject)` · `String`
 - operation `close()` · `not declared`
@@ -1680,6 +2048,67 @@ classDiagram
 - operation `Feature(first: FocusRequester, sidebar: FocusRequester, previous: MutableState<FocusRequester>, initialFocus: MutableState<Boolean>, padding: Dp, height: Dp, heading: TextUnit, landscape: Boolean)` · `not declared`
 - operation `Rail(row: HomeRow, sidebar: FocusRequester, previous: MutableState<FocusRequester>, padding: Dp, width: Dp, restoringCard: MutableState<Boolean>)` · `not declared`
 - operation `focusTarget(requester: FocusRequester, sidebar: FocusRequester, previous: MutableState<FocusRequester>, first: Boolean)` · `not declared`
+
+### `com.kenjigames.ivids.home.DetailsTab`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/MediaDetailsView.kt)
+
+### `com.kenjigames.ivids.home.DetailsTab.Seasons`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/MediaDetailsView.kt)
+
+### `com.kenjigames.ivids.home.DetailsTab.Extra`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/MediaDetailsView.kt)
+
+### `com.kenjigames.ivids.home.DetailsTab.About`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/MediaDetailsView.kt)
+
+### `com.kenjigames.ivids.home.MediaDetailsView`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/MediaDetailsView.kt)
+
+- attribute `layout` · `HomeLayout`
+- attribute `accent` · `Color`
+- attribute `label` · `(String, String) -> String`
+- attribute `imageUrl` · `(path: String, size: String) -> String`
+- attribute `mobile` · `not declared`
+- attribute `tv` · `not declared`
+- attribute `background` · `not declared`
+- attribute `focusBorder` · `not declared`
+- operation `Content(details: CatalogDetails, episodes: List<CatalogEpisode>, selectedSeason: Int?, episodesLoading: Boolean, watchedSeason: Int?, watchedEpisode: Int?, playlistEnabled: Boolean, scrollState: LazyListState, onBack: () -> Unit, onPlay: (season: Int?, episode: Int?) -> Unit, onPlayTrailer: (ytKey: String) -> Unit, onAddToPlaylist: () -> Unit, onSelectSeason: (Int) -> Unit, onSelectTitle: (HomeTitle) -> Unit, onGenreClick: (MediaGenre) -> Unit)` · `not declared`
+- operation `HeroSection(details: CatalogDetails, extraVideos: List<MediaVideo>, activeSeason: Int?, watchedSeason: Int?, watchedEpisode: Int?, playlistEnabled: Boolean, horizontalPadding: Dp, viewportWidth: Dp, playFocus: FocusRequester, onBack: () -> Unit, onPlay: (Int?, Int?) -> Unit, onPlayTrailer: (String) -> Unit, onAddToPlaylist: () -> Unit, onGenreClick: (MediaGenre) -> Unit)` · `not declared`
+- operation `BackCircleButton(onClick: () -> Unit, modifier: Modifier)` · `not declared`
+- operation `GenreChip(genre: MediaGenre, onClick: () -> Unit)` · `not declared`
+- operation `MetaStrip(details: CatalogDetails, centered: Boolean)` · `not declared`
+- operation `OverviewToggleButton(expanded: Boolean, onToggle: () -> Unit)` · `not declared`
+- operation `ActionButtonsRow(details: CatalogDetails, hasResume: Boolean, watchedSeason: Int?, watchedEpisode: Int?, activeSeason: Int?, trailerKey: String?, trailerName: String, playlistEnabled: Boolean, playFocus: FocusRequester, onPlay: (Int?, Int?) -> Unit, onPlayTrailer: (String) -> Unit, onAddToPlaylist: () -> Unit)` · `not declared`
+- operation `TabStrip(tabs: List<DetailsTab>, activeTab: DetailsTab, horizontalPadding: Dp, onSelectTab: (DetailsTab) -> Unit)` · `not declared`
+- operation `SeasonsPanel(seasons: List<Int>, activeSeason: Int?, episodes: List<CatalogEpisode>, episodesLoading: Boolean, watchedSeason: Int?, watchedEpisode: Int?, horizontalPadding: Dp, onSelectSeason: (Int) -> Unit, onPlayEpisode: (Int) -> Unit)` · `not declared`
+- operation `EpisodeCard(episode: CatalogEpisode, watched: Boolean, onClick: () -> Unit)` · `not declared`
+- operation `EpisodeThumb(image: String, modifier: Modifier)` · `not declared`
+- operation `ExtrasPanel(videos: List<MediaVideo>, horizontalPadding: Dp, onPlayTrailer: (String) -> Unit)` · `not declared`
+- operation `ExtraVideoCard(video: MediaVideo, onClick: () -> Unit)` · `not declared`
+- operation `AboutPanel(details: CatalogDetails, horizontalPadding: Dp)` · `not declared`
+- operation `CastCard(member: CastMember)` · `not declared`
+- operation `RecommendationsRail(recommendations: List<HomeTitle>, horizontalPadding: Dp, viewportWidth: Dp, onSelectTitle: (HomeTitle) -> Unit)` · `not declared`
+
+### `com.kenjigames.ivids.home.MediaGenre`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/MediaGenre.kt)
+
+- attribute `id` · `Int`
+- attribute `name` · `String`
+
+### `com.kenjigames.ivids.home.MediaVideo`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/MediaVideo.kt)
+
+- attribute `id` · `String`
+- attribute `name` · `String`
+- attribute `key` · `String`
+- attribute `type` · `String`
 
 ### `com.kenjigames.ivids.home.CatalogSettingsTarget`
 
@@ -1929,6 +2358,10 @@ classDiagram
 - attribute `editor` · `ProfileSettingsEditor`
 - attribute `navigation` · `CatalogNavigation`
 - attribute `label` · `(String, String) -> String`
+- attribute `onOpenLogin` · `((Boolean) -> Unit)?`
+- attribute `onOpenAccount` · `(() -> Unit)?`
+- attribute `cloudAccountName` · `(() -> String?)?`
+- attribute `onSignOutAccount` · `(() -> Unit)?`
 - attribute `languages` · `not declared`
 - attribute `account` · `not declared`
 - attribute `draft` · `not declared`
@@ -1950,6 +2383,7 @@ classDiagram
 - attribute `sort` · `String`
 - operation `parameters(type: String)` · `Map<String, String>`
 - operation `accepts(row: JsonObject)` · `Boolean`
+- operation `activeCount()` · `Int`
 
 ### `com.kenjigames.ivids.home.SearchOptions`
 
@@ -1965,7 +2399,130 @@ classDiagram
 
 - attribute `service` · `CatalogService`
 - attribute `label` · `(String, String) -> String`
+- attribute `layout` · `HomeLayout`
+- attribute `accent` · `Color`
+- attribute `isPhone` · `Boolean`
+- attribute `isTv` · `Boolean`
 - operation `Content(initial: SearchFilters, apply: (SearchFilters) -> Unit, close: () -> Unit)` · `not declared`
+- operation `ModalCard(title: String, maxWidth: Dp, onBack: (() -> Unit)?, topContent: (@Composable () -> Unit)?, footer: @Composable () -> Unit, body: @Composable ColumnScope.() -> Unit)` · `not declared`
+- operation `ModalBackButton(onClick: () -> Unit, modifier: Modifier)` · `not declared`
+- operation `SectionHeading(text: String)` · `not declared`
+- operation `SelectTrigger(text: String, onClick: () -> Unit)` · `not declared`
+- operation `DarkInputField(value: String, placeholder: String, onValueChange: (String) -> Unit, leadingSearchIcon: Boolean, keyboardType: KeyboardType)` · `not declared`
+- operation `FilterChipTile(text: String, selected: Boolean, showCheckmark: Boolean, onClick: () -> Unit, modifier: Modifier)` · `not declared`
+- operation `OptionRowChip(text: String, selected: Boolean, showTopDivider: Boolean, onClick: () -> Unit)` · `not declared`
+- operation `ModalButton(text: String, tone: ButtonTone, onClick: () -> Unit, modifier: Modifier, enabled: Boolean)` · `not declared`
+- operation `ChipGrid(items: List<T>, columns: Int, gap: Dp, itemContent: @Composable (T, Modifier) -> Unit)` · `not declared`
+- operation `OptionsLoadingIndicator()` · `not declared`
+- operation `OptionsErrorText()` · `not declared`
+- operation `sortOptionLabel(sortKey: String)` · `String`
+
+### `com.kenjigames.ivids.home.SearchDialog.SubModal`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+### `com.kenjigames.ivids.home.SearchDialog.SubModal.Genre`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+### `com.kenjigames.ivids.home.SearchDialog.SubModal.Sort`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+### `com.kenjigames.ivids.home.SearchDialog.SubModal.Country`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+### `com.kenjigames.ivids.home.SearchDialog.ButtonTone`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+### `com.kenjigames.ivids.home.SearchDialog.ButtonTone.Primary`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+### `com.kenjigames.ivids.home.SearchDialog.ButtonTone.Secondary`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+### `com.kenjigames.ivids.home.SearchDialog.ButtonTone.Danger`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+### `com.kenjigames.ivids.home.SearchDialog.FilterMainModal`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+- attribute `draft` · `SearchFilters`
+- attribute `options` · `SearchOptions?`
+- attribute `failed` · `Boolean`
+- attribute `onDraftChange` · `(SearchFilters) -> Unit`
+- attribute `onOpenGenres` · `() -> Unit`
+- attribute `onOpenSort` · `() -> Unit`
+- attribute `onOpenCountry` · `() -> Unit`
+- attribute `onClearAll` · `() -> Unit`
+- attribute `onCancel` · `() -> Unit`
+- attribute `onApply` · `() -> Unit`
+- operation `Content()` · `not declared`
+- operation `ContentTypeSection(modifier: Modifier)` · `not declared`
+- operation `YearSection(modifier: Modifier)` · `not declared`
+- operation `SortSection(sortLabel: String, modifier: Modifier)` · `not declared`
+- operation `CountrySection(countryLabel: String, modifier: Modifier)` · `not declared`
+- operation `GenresTriggerSection()` · `not declared`
+- operation `AgeRatingSection()` · `not declared`
+
+### `com.kenjigames.ivids.home.SearchDialog.GenreSelectModal`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+- attribute `selectedGenres` · `Set<Int>`
+- attribute `options` · `SearchOptions?`
+- attribute `failed` · `Boolean`
+- attribute `onToggleGenre` · `(Int) -> Unit`
+- attribute `onDone` · `() -> Unit`
+- operation `Content()` · `not declared`
+
+### `com.kenjigames.ivids.home.SearchDialog.SortSelectModal`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+- attribute `currentSort` · `String`
+- attribute `onCancel` · `() -> Unit`
+- attribute `onConfirm` · `(String) -> Unit`
+- operation `Content()` · `not declared`
+
+### `com.kenjigames.ivids.home.SearchDialog.CountryPickerModal`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchFilters.kt)
+
+- attribute `selectedCountry` · `String`
+- attribute `query` · `String`
+- attribute `options` · `SearchOptions?`
+- attribute `failed` · `Boolean`
+- attribute `onQueryChange` · `(String) -> Unit`
+- attribute `onSelectCountry` · `(String) -> Unit`
+- attribute `onDismiss` · `() -> Unit`
+- operation `Content()` · `not declared`
+
+### `com.kenjigames.ivids.home.SearchToolbarView`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/SearchToolbarView.kt)
+
+- attribute `layout` · `HomeLayout`
+- attribute `accent` · `Color`
+- attribute `label` · `(String, String) -> String`
+- attribute `isPhone` · `Boolean`
+- attribute `isTv` · `Boolean`
+- operation `Content(query: String, activeFilterCount: Int, recentSearches: List<String>, onQueryChange: (String) -> Unit, onSearch: () -> Unit, onOpenFilters: () -> Unit, onSelectRecent: (String) -> Unit, onClearRecents: () -> Unit, modifier: Modifier, searchFocusRequester: FocusRequester?)` · `not declared`
+- operation `ToolbarRow(query: String, activeFilterCount: Int, fieldFocusRequester: FocusRequester, onQueryChange: (String) -> Unit, onSearch: () -> Unit, onOpenFilters: () -> Unit)` · `not declared`
+- operation `SearchField(query: String, focusRequester: FocusRequester, onQueryChange: (String) -> Unit, onSearch: () -> Unit, modifier: Modifier)` · `not declared`
+- operation `ClearQueryButton(clearLabel: String, onClick: () -> Unit)` · `not declared`
+- operation `SearchActionButton(onSearch: () -> Unit)` · `not declared`
+- operation `FiltersActionButton(activeFilterCount: Int, onOpenFilters: () -> Unit)` · `not declared`
+- operation `FilterCountBadge(count: Int, compact: Boolean, modifier: Modifier)` · `not declared`
+- operation `RecentSearchesRow(recentSearches: List<String>, onSelectRecent: (String) -> Unit, onClearRecents: () -> Unit)` · `not declared`
+- operation `ClearRecentsButton(labelText: String, onClick: () -> Unit)` · `not declared`
+- operation `RecentChip(term: String, onClick: () -> Unit)` · `not declared`
 
 ### `com.kenjigames.ivids.home.ActiveDesktopVod`
 
@@ -1996,6 +2553,7 @@ classDiagram
 - attribute `scope` · `not declared`
 - attribute `secureStore` · `not declared`
 - attribute `settingsRepository` · `not declared`
+- attribute `authService` · `CloudAuthService?`
 - attribute `screen` · `not declared`
 - attribute `activeVod` · `not declared`
 - attribute `activeTrailer` · `not declared`
@@ -2004,6 +2562,7 @@ classDiagram
 - attribute `activeOwnerId` · `not declared`
 - attribute `exit` · `(() -> Unit)?`
 - operation `load()` · `CatalogScreen`
+- operation `handleCloudSessionChanged(session: com.kenjigames.ivids.data.CloudAccountSession?)` · `not declared`
 - operation `resource(path: String)` · `not declared`
 - operation `startNativeVod(details: CatalogDetails, season: Int?, episode: Int?)` · `not declared`
 - operation `startNativeTrailer(title: HomeTitle, ytKey: String)` · `not declared`
@@ -2138,490 +2697,490 @@ classDiagram
     K8 : repository : LiveRepository?
     class K9["Companion"]
     K9 : CatalogHosts : not declared
-    class K194["CuratedGuidePublication"]
-    K194 : previous : List[ChannelDescriptor]?
-    class K195["ChannelDescriptor"]
-    K195 : id : not declared
-    K195 : name : not declared
-    K195 : url : not declared
-    K195 : logo : not declared
-    K195 : group : not declared
-    K195 : tvgId : not declared
-    K195 : headers : not declared
-    K195 : fallbackUrls : not declared
-    K195 : countries : not declared
-    K195 : sports : not declared
-    class K196["EpgLookupResult"]
-    class K197["Resolved"]
-    K197 : programs : List[LiveProgram]
-    class K198["Unavailable"]
-    class K199["LiveChannelSequence"]
-    K199 : entries : not declared
-    K199 : index : not declared
-    class K200["LiveProgram"]
-    K200 : title : String
-    K200 : start : String
-    K200 : end : String
-    K200 : progress : Float?
-    class K201["LiveCategory"]
-    K201 : key : String
-    K201 : label : String
-    K201 : count : Int
-    class K202["LiveGuideState"]
-    K202 : categoryKey : String
-    K202 : searchQuery : String
-    K202 : selectedId : String?
-    K202 : selectedIndex : Int
-    K202 : selectedUrl : String?
-    class K203["LiveChannel"]
-    K203 : id : String
-    K203 : name : String
-    K203 : url : String
-    K203 : logo : String
-    K203 : group : String
-    K203 : tvgId : String
-    K203 : headers : Map[String, String]
-    K203 : fallbackUrls : List[String]
-    K203 : countries : Set[String]
-    K203 : isSports : Boolean
-    K203 : groupTags : List[String]
-    K203 : programs : not declared
-    K203 : searchableName : not declared
-    K203 : searchableGroup : not declared
-    K203 : searchableCountries : not declared
-    K203 : searchableGroupTags : not declared
-    class K204["LiveGuide"]
-    K204 : channels : List[LiveChannel]
-    K204 : catalogI18n : I18nCatalog?
-    K204 : favorites : not declared
-    K204 : buckets : not declared
-    K204 : indices : not declared
-    K204 : categories : not declared
-    K204 : categoryKey : not declared
-    K204 : searchQuery : not declared
-    K204 : filteredChannels : not declared
-    K204 : selected : not declared
-    K204 : navigationRevision : not declared
-    class K205["Companion"]
-    K205 : defaultCountryLabels : not declared
-    K205 : categoryI18nKeys : not declared
-    K205 : countries : not declared
-    K205 : genres : not declared
-    class K206["ChannelReader"]
-    K206 : aliases : not declared
-    K206 : sports : not declared
-    class K207["GuideCategoryPlacement"]
-    K207 : horizontal : Boolean
-    K207 : modifier : Modifier
-    class K208["GuideDetailPlacement"]
-    K208 : modifier : Modifier
-    K208 : videoSize : Modifier
-    class K209["GuideViewport"]
-    K209 : width : Dp
-    K209 : height : Dp
-    K209 : platform : HomeLayout
-    class K210["GuideLayoutMode"]
-    class K211["CompactPortrait"]
-    class K212["CompactLandscape"]
-    class K213["WideDesktop"]
-    class K214["WideTV"]
-    class K215["GuideLayoutMetrics"]
-    K215 : mode : GuideLayoutMode
-    K215 : padding : Dp
-    K215 : gap : Dp
-    K215 : topPadding : Dp
-    K215 : rowHeight : Dp
-    K215 : actionSize : Dp
-    K215 : logoSize : Dp
-    K215 : searchHeight : Dp
-    K215 : railWidth : Dp
-    K215 : channelWidth : Dp
-    K215 : previewMaxHeight : Dp
-    K215 : rowLabel : TextUnit
-    K215 : countLabel : TextUnit
-    K215 : title : TextUnit
-    K215 : detailTitle : TextUnit
-    K215 : epgRows : Int
-    K215 : wide : Boolean
-    K215 : portrait : Boolean
-    class K216["LiveGuideLayoutPolicy"]
-    class K217["LiveGuideUiState"]
-    K217 : categoryScroll : LazyListState
-    K217 : channelScroll : LazyListState
-    K217 : detailScroll : ScrollState
-    class K218["LiveHudController"]
-    K218 : visible : not declared
-    K218 : interaction : not declared
-    K218 : focusRequested : not declared
-    K218 : zapName : not declared
-    K218 : program : not declared
-    K218 : upcomingPrograms : not declared
-    K218 : selected : LiveChannel?
-    class K219["LivePlayback"]
-    K219 : guide : [] -] LiveGuide?
-    K219 : channel : not declared
-    K219 : sequence : not declared
-    K219 : streaming : not declared
-    K219 : generation : not declared
-    K219 : zapping : not declared
-    K219 : hud : not declared
-    K219 : session : PlayerSession?
-    K219 : currentSession : not declared
-    class K220["LivePlayerScreen"]
-    K220 : session : PlayerSession
-    K220 : engine : VideoEngine
-    K220 : channel : LiveChannel
-    K220 : hud : LiveHudController
-    K220 : mobile : Boolean
-    K220 : accent : Color
-    K220 : webFallback : [[] -] Unit]?
-    K220 : i18n : I18nCatalog?
-    K220 : settings : not declared
-    K220 : retry : not declared
-    K220 : videoFocus : not declared
-    K220 : options : not declared
-    class K221["PreviewState"]
-    class K222["Loading"]
-    class K223["Playing"]
-    class K224["Unavailable"]
-    class K225["PreviewFailure"]
-    class K226["EngineError"]
-    class K227["StartupTimeout"]
-    class K228["PlaybackStalled"]
-    class K229["PreviewTiming"]
-    K229 : debounceMs : Long
-    K229 : pollMs : Long
-    K229 : startupTimeoutMs : Long
-    K229 : stallTimeoutMs : Long
-    class K230["LivePreview"]
-    K230 : timing : PreviewTiming
-    K230 : nowMs : [] -] Long
-    K230 : wait : suspend [Long] -] Unit
-    K230 : state : not declared
-    K230 : failure : not declared
-    K230 : ready : not declared
-    K230 : failed : not declared
-    K230 : generation : not declared
-    class K231["Companion"]
-    class K232["LiveSource"]
-    K232 : id : String
-    K232 : url : String
-    K232 : priority : Int
-    K232 : category : String
-    K232 : country : String
-    K232 : deferOnLowRam : Boolean
-    K232 : xtream : XtreamClient?
-    class K233["LiveCatalog"]
-    class K234["PlaylistTransport"]
-    class K235["HttpPlaylistTransport"]
-    K235 : limit : not declared
-    K235 : client : not declared
-    class K236["LiveRepository"]
-    K236 : transport : PlaylistTransport
-    K236 : reader : M3uReader
-    K236 : brokenFilter : BrokenChannelFilter
-    K236 : lastGood : not declared
-    class K237["IdentityHashMapCompat"]
-    K237 : entries : not declared
-    class K238["LiveNavigation"]
-    class K239["LiveScreen"]
-    K239 : guide : LiveGuide
-    K239 : layout : HomeLayout
-    K239 : navigation : LiveNavigation
-    K239 : accent : Color
-    K239 : i18n : I18nCatalog?
-    K239 : phone : not declared
-    K239 : layoutPolicy : not declared
-    K239 : muted : not declared
-    K239 : panel : not declared
-    K239 : widePanel : not declared
-    K239 : mobileSurface : not declared
-    K239 : mobileBorder : not declared
-    K239 : mobileChipBorder : not declared
-    K239 : epgPanelSurface : not declared
-    K239 : shape : not declared
-    K239 : searchMobileShape : not declared
-    class K240["LiveStreamOptimizer"]
-    K240 : deadHostOverrides : not declared
-    K240 : tsExtRegex : not declared
-    K240 : xtreamPlaylistRegex : not declared
-    K240 : outputParamRegex : not declared
-    K240 : rawIpOrAstraRegex : not declared
-    K240 : DEFAULT_USER_AGENT : not declared
-    K240 : VLC_USER_AGENT : not declared
-    class K241["HostOverride"]
-    K241 : pattern : Regex
-    K241 : target : String
-    class K242["BrokenChannelFilter"]
-    K242 : known : not declared
-    class K243["Companion"]
-    K243 : EMPTY : not declared
-    K243 : healthIdRegex : not declared
-    K243 : k : not declared
-    K243 : hInit : not declared
-    class K244["M3uReader"]
-    K244 : attribute : not declared
-    K244 : headerNames : not declared
-    K244 : web : not declared
-    K244 : geo : not declared
-    class K245["PersonalSources"]
-    class K246["XtreamClient"]
-    K246 : host : String
-    K246 : user : String
-    K246 : password : String
-    class K247["SportsLegacyIds"]
-    K247 : entry : not declared
-    class K248["SportsProviderCatalog"]
-    K248 : arrayHeader : not declared
-    class K249["ParsedValue"]
-    class K250["StringValue"]
-    K250 : value : String
-    class K251["ArrayValue"]
-    K251 : items : List[String]
-    class K252["ObjectValue"]
-    K252 : entries : Map[String, String]
-    class K253["SportsCatalog"]
-    K253 : legacyIds : Map[String, String]
-    class K363["DesktopGuideFile"]
-    K363 : file : File
-    class K364["DesktopLive"]
-    K364 : exitGuide : [] -] Unit
-    K364 : host : GuideHost
-    K364 : fixtureGuide : LiveGuide?
-    K364 : fixturePreview : [[PreviewState, Boolean] -] Unit]?
-    K364 : fixtureStage : [[NativeButtonStage] -] Unit]?
-    K364 : library : not declared
-    K364 : guide : not declared
-    K364 : playback : not declared
-    K364 : media : not declared
-    K364 : mediaRevision : not declared
-    K364 : file : not declared
-    K364 : error : not declared
-    K364 : storage : LibraryStore?
-    K364 : owner : not declared
-    K364 : i18nCatalog : not declared
-    K364 : xtreamConfig : not declared
-    K364 : accent : not declared
-    K364 : fallbackPending : not declared
-    K364 : fallbackError : not declared
-    K364 : showSettingsOverlay : not declared
-    K364 : settingsRevision : not declared
-    K364 : restoringInitialState : not declared
-    K364 : settingsUiState : not declared
-    K364 : routeRevision : not declared
-    K364 : nextFallbackId : not declared
-    K364 : uncancelledFallbackId : Int?
-    class K365["Quadruple"]
-    K365 : first : A
-    K365 : second : B
-    K365 : third : C
-    K365 : fourth : D
-    class K366["DesktopLiveMediaRegistry"]
-    K366 : close : [T] -] Unit
-    K366 : beginRelease : [T] -] Unit
-    K366 : awaitRelease : suspend [T] -] Boolean
-    K366 : isReleased : [T] -] Boolean
-    K366 : engines : not declared
-    K366 : active : T?
-    class K367["DesktopSportIds"]
-    class K368["GuideHost"]
-    K368 : session : not declared
-    K368 : directory : not declared
-    K368 : marker : not declared
-    K368 : fallbackPort : not declared
-    K368 : fallbackToken : not declared
-    K368 : fallbackAvailable : not declared
-    K368 : canonicalSha : not declared
-    K368 : canonicalLive : not declared
-    K368 : library : not declared
-    K368 : bounds : not declared
-    class K369["LiveFallbackIntent"]
-    K369 : owner : String
-    K369 : category : String
-    K369 : search : String
-    K369 : rowId : String
-    K369 : urlDigest : String
-    K369 : selectedIndex : Int
-    class K370["Companion"]
-    class K371["LiveFallbackOperation"]
-    K371 : id : Int
-    K371 : guide : LiveGuide
-    K371 : owner : String
-    K371 : routeRevision : Long
-    K371 : playbackRevision : Long
-    K371 : watching : Boolean
-    K371 : intent : LiveFallbackIntent
-    K371 : session : PlayerSession?
-    K371 : navigationRevision : not declared
-    K371 : state : not declared
-    K371 : interactionRevision : not declared
-    class K372["NativeLiveLaunch"]
-    class K373["Normal"]
-    class K374["Rejected"]
-    class K375["Verified"]
-    K375 : proof : NativeLiveButtonProof
-    class K376["NativeButtonStage"]
-    class K377["VERIFIED"]
-    class K378["CONTENT"]
-    class K379["GUIDE_SELECTED"]
-    class K380["DETAILS_ENTERED"]
-    class K381["PREVIEW_ENTERED"]
-    class K382["ENGINE_CREATED"]
-    class K383["FX_RUNTIME_READY"]
-    class K384["FX_RUNTIME_FAILED"]
-    class K385["FX_PANEL_ALLOCATED"]
-    class K386["FX_PANEL_FAILED"]
-    class K387["FX_SCENE_READY"]
-    class K388["FX_SCENE_FAILED"]
-    class K389["FX_WAIT_TIMEOUT"]
-    class K390["PREVIEW_LOADING"]
-    class K391["PREVIEW_PLAYING"]
-    class K392["PREVIEW_UNAVAILABLE"]
-    class K393["FALLBACK_PRESENT"]
-    class K394["FALLBACK_ABSENT"]
-    class K395["WINDOW_HIDDEN"]
-    class K396["TREE_MISSING"]
-    class K397["TREE_LIMIT"]
-    class K398["TREE_ERROR"]
-    class K399["ANY_BUTTON_SEEN"]
-    class K400["EXACT_LABEL_SEEN"]
-    class K401["BUTTON_MISSING"]
-    class K402["BUTTON_FOUND"]
-    class K403["ACTION_MISSING"]
-    class K404["COMPONENT_MISSING"]
-    class K405["ACTION_AMBIGUOUS"]
-    class K406["COMPONENT_HIDDEN"]
-    class K407["BOUNDS_INVALID"]
-    class K408["CAPTURE_FAILED"]
-    class K409["CAPTURED"]
-    class K410["BUTTON_CHANGED"]
-    class K411["ACTION_ACCEPTED"]
-    class K412["ACTION_REJECTED"]
-    class K413["SEARCH_EXPIRED"]
-    class K414["FAILURE_CAPTURED"]
-    class K415["FAILURE_CAPTURE_FAILED"]
-    class K416["NativeButtonStageWitness"]
-    K416 : directory : File
-    K416 : stages : not declared
-    class K417["NativeLiveButtonProof"]
-    K417 : directory : File
-    K417 : guide : LiveGuide
-    K417 : witness : not declared
-    class K418["VisibleAction"]
-    K418 : action : AccessibleAction
-    K418 : bounds : Rectangle
-    class K419["Companion"]
-    K419 : LABEL : not declared
-    K419 : GUIDE_SHA : not declared
-    K419 : OFFLINE_JAVA : not declared
-    class K451["GuideScheduleTransport"]
-    class K452["GuideDownload"]
-    K452 : http : not declared
-    class K453["Companion"]
-    K453 : MAX_METADATA_BYTES : not declared
-    class K454["NativeEpg"]
-    K454 : download : GuideScheduleTransport
-    K454 : cache : not declared
-    K454 : failures : not declared
-    K454 : guideLookup : not declared
-    K454 : guideMutex : not declared
-    K454 : guidesInitialized : not declared
-    K454 : metadataRetryAfter : not declared
-    K454 : countryCodes : not declared
-    K454 : languageCodes : not declared
-    class K455["Companion"]
-    K455 : GUIDES_URL : not declared
-    K455 : DAILY_BASE : not declared
-    K455 : CACHE_TTL_MS : not declared
-    K455 : FAILED_CACHE_TTL_MS : not declared
-    K455 : METADATA_RETRY_MS : not declared
-    K455 : LATINO_LANGS : not declared
-    K455 : LATINO_TLDS : not declared
-    class K456["Broadcast"]
-    K456 : title : String
-    K456 : start : Long
-    K456 : end : Long
-    class K457["GuideSchedule"]
-    K457 : rows : Map[String, List[Broadcast]]
-    K457 : knownIds : Set[String]
-    K457 : aliases : not declared
-    class K458["GuideInput"]
-    K458 : remaining : Int
-    class K459["XmlTvGuide"]
-    class K460["GuideHandler"]
-    K460 : now : Long
-    K460 : active : [] -] Boolean
-    K460 : rows : not declared
-    K460 : knownIds : not declared
-    K460 : date : not declared
-    K460 : timestamp : not declared
-    K460 : channel : not declared
-    K460 : start : Long?
-    K460 : end : Long?
-    K460 : inTitle : not declared
-    K460 : title : not declared
+    class K248["CuratedGuidePublication"]
+    K248 : previous : List[ChannelDescriptor]?
+    class K249["ChannelDescriptor"]
+    K249 : id : not declared
+    K249 : name : not declared
+    K249 : url : not declared
+    K249 : logo : not declared
+    K249 : group : not declared
+    K249 : tvgId : not declared
+    K249 : headers : not declared
+    K249 : fallbackUrls : not declared
+    K249 : countries : not declared
+    K249 : sports : not declared
+    class K250["EpgLookupResult"]
+    class K251["Resolved"]
+    K251 : programs : List[LiveProgram]
+    class K252["Unavailable"]
+    class K253["LiveChannelSequence"]
+    K253 : entries : not declared
+    K253 : index : not declared
+    class K254["LiveProgram"]
+    K254 : title : String
+    K254 : start : String
+    K254 : end : String
+    K254 : progress : Float?
+    class K255["LiveCategory"]
+    K255 : key : String
+    K255 : label : String
+    K255 : count : Int
+    class K256["LiveGuideState"]
+    K256 : categoryKey : String
+    K256 : searchQuery : String
+    K256 : selectedId : String?
+    K256 : selectedIndex : Int
+    K256 : selectedUrl : String?
+    class K257["LiveChannel"]
+    K257 : id : String
+    K257 : name : String
+    K257 : url : String
+    K257 : logo : String
+    K257 : group : String
+    K257 : tvgId : String
+    K257 : headers : Map[String, String]
+    K257 : fallbackUrls : List[String]
+    K257 : countries : Set[String]
+    K257 : isSports : Boolean
+    K257 : groupTags : List[String]
+    K257 : programs : not declared
+    K257 : searchableName : not declared
+    K257 : searchableGroup : not declared
+    K257 : searchableCountries : not declared
+    K257 : searchableGroupTags : not declared
+    class K258["LiveGuide"]
+    K258 : channels : List[LiveChannel]
+    K258 : catalogI18n : I18nCatalog?
+    K258 : favorites : not declared
+    K258 : buckets : not declared
+    K258 : indices : not declared
+    K258 : categories : not declared
+    K258 : categoryKey : not declared
+    K258 : searchQuery : not declared
+    K258 : filteredChannels : not declared
+    K258 : selected : not declared
+    K258 : navigationRevision : not declared
+    class K259["Companion"]
+    K259 : defaultCountryLabels : not declared
+    K259 : categoryI18nKeys : not declared
+    K259 : countries : not declared
+    K259 : genres : not declared
+    class K260["ChannelReader"]
+    K260 : aliases : not declared
+    K260 : sports : not declared
+    class K261["GuideCategoryPlacement"]
+    K261 : horizontal : Boolean
+    K261 : modifier : Modifier
+    class K262["GuideDetailPlacement"]
+    K262 : modifier : Modifier
+    K262 : videoSize : Modifier
+    class K263["GuideViewport"]
+    K263 : width : Dp
+    K263 : height : Dp
+    K263 : platform : HomeLayout
+    class K264["GuideLayoutMode"]
+    class K265["CompactPortrait"]
+    class K266["CompactLandscape"]
+    class K267["WideDesktop"]
+    class K268["WideTV"]
+    class K269["GuideLayoutMetrics"]
+    K269 : mode : GuideLayoutMode
+    K269 : padding : Dp
+    K269 : gap : Dp
+    K269 : topPadding : Dp
+    K269 : rowHeight : Dp
+    K269 : actionSize : Dp
+    K269 : logoSize : Dp
+    K269 : searchHeight : Dp
+    K269 : railWidth : Dp
+    K269 : channelWidth : Dp
+    K269 : previewMaxHeight : Dp
+    K269 : rowLabel : TextUnit
+    K269 : countLabel : TextUnit
+    K269 : title : TextUnit
+    K269 : detailTitle : TextUnit
+    K269 : epgRows : Int
+    K269 : wide : Boolean
+    K269 : portrait : Boolean
+    class K270["LiveGuideLayoutPolicy"]
+    class K271["LiveGuideUiState"]
+    K271 : categoryScroll : LazyListState
+    K271 : channelScroll : LazyListState
+    K271 : detailScroll : ScrollState
+    class K272["LiveHudController"]
+    K272 : visible : not declared
+    K272 : interaction : not declared
+    K272 : focusRequested : not declared
+    K272 : zapName : not declared
+    K272 : program : not declared
+    K272 : upcomingPrograms : not declared
+    K272 : selected : LiveChannel?
+    class K273["LivePlayback"]
+    K273 : guide : [] -] LiveGuide?
+    K273 : channel : not declared
+    K273 : sequence : not declared
+    K273 : streaming : not declared
+    K273 : generation : not declared
+    K273 : zapping : not declared
+    K273 : hud : not declared
+    K273 : session : PlayerSession?
+    K273 : currentSession : not declared
+    class K274["LivePlayerScreen"]
+    K274 : session : PlayerSession
+    K274 : engine : VideoEngine
+    K274 : channel : LiveChannel
+    K274 : hud : LiveHudController
+    K274 : mobile : Boolean
+    K274 : accent : Color
+    K274 : webFallback : [[] -] Unit]?
+    K274 : i18n : I18nCatalog?
+    K274 : settings : not declared
+    K274 : retry : not declared
+    K274 : videoFocus : not declared
+    K274 : options : not declared
+    class K275["PreviewState"]
+    class K276["Loading"]
+    class K277["Playing"]
+    class K278["Unavailable"]
+    class K279["PreviewFailure"]
+    class K280["EngineError"]
+    class K281["StartupTimeout"]
+    class K282["PlaybackStalled"]
+    class K283["PreviewTiming"]
+    K283 : debounceMs : Long
+    K283 : pollMs : Long
+    K283 : startupTimeoutMs : Long
+    K283 : stallTimeoutMs : Long
+    class K284["LivePreview"]
+    K284 : timing : PreviewTiming
+    K284 : nowMs : [] -] Long
+    K284 : wait : suspend [Long] -] Unit
+    K284 : state : not declared
+    K284 : failure : not declared
+    K284 : ready : not declared
+    K284 : failed : not declared
+    K284 : generation : not declared
+    class K285["Companion"]
+    class K286["LiveSource"]
+    K286 : id : String
+    K286 : url : String
+    K286 : priority : Int
+    K286 : category : String
+    K286 : country : String
+    K286 : deferOnLowRam : Boolean
+    K286 : xtream : XtreamClient?
+    class K287["LiveCatalog"]
+    class K288["PlaylistTransport"]
+    class K289["HttpPlaylistTransport"]
+    K289 : limit : not declared
+    K289 : client : not declared
+    class K290["LiveRepository"]
+    K290 : transport : PlaylistTransport
+    K290 : reader : M3uReader
+    K290 : brokenFilter : BrokenChannelFilter
+    K290 : lastGood : not declared
+    class K291["IdentityHashMapCompat"]
+    K291 : entries : not declared
+    class K292["LiveNavigation"]
+    class K293["LiveScreen"]
+    K293 : guide : LiveGuide
+    K293 : layout : HomeLayout
+    K293 : navigation : LiveNavigation
+    K293 : accent : Color
+    K293 : i18n : I18nCatalog?
+    K293 : phone : not declared
+    K293 : layoutPolicy : not declared
+    K293 : muted : not declared
+    K293 : panel : not declared
+    K293 : widePanel : not declared
+    K293 : mobileSurface : not declared
+    K293 : mobileBorder : not declared
+    K293 : mobileChipBorder : not declared
+    K293 : epgPanelSurface : not declared
+    K293 : shape : not declared
+    K293 : searchMobileShape : not declared
+    class K294["LiveStreamOptimizer"]
+    K294 : deadHostOverrides : not declared
+    K294 : tsExtRegex : not declared
+    K294 : xtreamPlaylistRegex : not declared
+    K294 : outputParamRegex : not declared
+    K294 : rawIpOrAstraRegex : not declared
+    K294 : DEFAULT_USER_AGENT : not declared
+    K294 : VLC_USER_AGENT : not declared
+    class K295["HostOverride"]
+    K295 : pattern : Regex
+    K295 : target : String
+    class K296["BrokenChannelFilter"]
+    K296 : known : not declared
+    class K297["Companion"]
+    K297 : EMPTY : not declared
+    K297 : healthIdRegex : not declared
+    K297 : k : not declared
+    K297 : hInit : not declared
+    class K298["M3uReader"]
+    K298 : attribute : not declared
+    K298 : headerNames : not declared
+    K298 : web : not declared
+    K298 : geo : not declared
+    class K299["PersonalSources"]
+    class K300["XtreamClient"]
+    K300 : host : String
+    K300 : user : String
+    K300 : password : String
+    class K301["SportsLegacyIds"]
+    K301 : entry : not declared
+    class K302["SportsProviderCatalog"]
+    K302 : arrayHeader : not declared
+    class K303["ParsedValue"]
+    class K304["StringValue"]
+    K304 : value : String
+    class K305["ArrayValue"]
+    K305 : items : List[String]
+    class K306["ObjectValue"]
+    K306 : entries : Map[String, String]
+    class K307["SportsCatalog"]
+    K307 : legacyIds : Map[String, String]
+    class K417["DesktopGuideFile"]
+    K417 : file : File
+    class K418["DesktopLive"]
+    K418 : exitGuide : [] -] Unit
+    K418 : host : GuideHost
+    K418 : fixtureGuide : LiveGuide?
+    K418 : fixturePreview : [[PreviewState, Boolean] -] Unit]?
+    K418 : fixtureStage : [[NativeButtonStage] -] Unit]?
+    K418 : library : not declared
+    K418 : guide : not declared
+    K418 : playback : not declared
+    K418 : media : not declared
+    K418 : mediaRevision : not declared
+    K418 : file : not declared
+    K418 : error : not declared
+    K418 : storage : LibraryStore?
+    K418 : owner : not declared
+    K418 : i18nCatalog : not declared
+    K418 : xtreamConfig : not declared
+    K418 : accent : not declared
+    K418 : fallbackPending : not declared
+    K418 : fallbackError : not declared
+    K418 : showSettingsOverlay : not declared
+    K418 : settingsRevision : not declared
+    K418 : restoringInitialState : not declared
+    K418 : settingsUiState : not declared
+    K418 : routeRevision : not declared
+    K418 : nextFallbackId : not declared
+    K418 : uncancelledFallbackId : Int?
+    class K419["Quadruple"]
+    K419 : first : A
+    K419 : second : B
+    K419 : third : C
+    K419 : fourth : D
+    class K420["DesktopLiveMediaRegistry"]
+    K420 : close : [T] -] Unit
+    K420 : beginRelease : [T] -] Unit
+    K420 : awaitRelease : suspend [T] -] Boolean
+    K420 : isReleased : [T] -] Boolean
+    K420 : engines : not declared
+    K420 : active : T?
+    class K421["DesktopSportIds"]
+    class K422["GuideHost"]
+    K422 : session : not declared
+    K422 : directory : not declared
+    K422 : marker : not declared
+    K422 : fallbackPort : not declared
+    K422 : fallbackToken : not declared
+    K422 : fallbackAvailable : not declared
+    K422 : canonicalSha : not declared
+    K422 : canonicalLive : not declared
+    K422 : library : not declared
+    K422 : bounds : not declared
+    class K423["LiveFallbackIntent"]
+    K423 : owner : String
+    K423 : category : String
+    K423 : search : String
+    K423 : rowId : String
+    K423 : urlDigest : String
+    K423 : selectedIndex : Int
+    class K424["Companion"]
+    class K425["LiveFallbackOperation"]
+    K425 : id : Int
+    K425 : guide : LiveGuide
+    K425 : owner : String
+    K425 : routeRevision : Long
+    K425 : playbackRevision : Long
+    K425 : watching : Boolean
+    K425 : intent : LiveFallbackIntent
+    K425 : session : PlayerSession?
+    K425 : navigationRevision : not declared
+    K425 : state : not declared
+    K425 : interactionRevision : not declared
+    class K426["NativeLiveLaunch"]
+    class K427["Normal"]
+    class K428["Rejected"]
+    class K429["Verified"]
+    K429 : proof : NativeLiveButtonProof
+    class K430["NativeButtonStage"]
+    class K431["VERIFIED"]
+    class K432["CONTENT"]
+    class K433["GUIDE_SELECTED"]
+    class K434["DETAILS_ENTERED"]
+    class K435["PREVIEW_ENTERED"]
+    class K436["ENGINE_CREATED"]
+    class K437["FX_RUNTIME_READY"]
+    class K438["FX_RUNTIME_FAILED"]
+    class K439["FX_PANEL_ALLOCATED"]
+    class K440["FX_PANEL_FAILED"]
+    class K441["FX_SCENE_READY"]
+    class K442["FX_SCENE_FAILED"]
+    class K443["FX_WAIT_TIMEOUT"]
+    class K444["PREVIEW_LOADING"]
+    class K445["PREVIEW_PLAYING"]
+    class K446["PREVIEW_UNAVAILABLE"]
+    class K447["FALLBACK_PRESENT"]
+    class K448["FALLBACK_ABSENT"]
+    class K449["WINDOW_HIDDEN"]
+    class K450["TREE_MISSING"]
+    class K451["TREE_LIMIT"]
+    class K452["TREE_ERROR"]
+    class K453["ANY_BUTTON_SEEN"]
+    class K454["EXACT_LABEL_SEEN"]
+    class K455["BUTTON_MISSING"]
+    class K456["BUTTON_FOUND"]
+    class K457["ACTION_MISSING"]
+    class K458["COMPONENT_MISSING"]
+    class K459["ACTION_AMBIGUOUS"]
+    class K460["COMPONENT_HIDDEN"]
+    class K461["BOUNDS_INVALID"]
+    class K462["CAPTURE_FAILED"]
+    class K463["CAPTURED"]
+    class K464["BUTTON_CHANGED"]
+    class K465["ACTION_ACCEPTED"]
+    class K466["ACTION_REJECTED"]
+    class K467["SEARCH_EXPIRED"]
+    class K468["FAILURE_CAPTURED"]
+    class K469["FAILURE_CAPTURE_FAILED"]
+    class K470["NativeButtonStageWitness"]
+    K470 : directory : File
+    K470 : stages : not declared
+    class K471["NativeLiveButtonProof"]
+    K471 : directory : File
+    K471 : guide : LiveGuide
+    K471 : witness : not declared
+    class K472["VisibleAction"]
+    K472 : action : AccessibleAction
+    K472 : bounds : Rectangle
+    class K473["Companion"]
+    K473 : LABEL : not declared
+    K473 : GUIDE_SHA : not declared
+    K473 : OFFLINE_JAVA : not declared
+    class K505["GuideScheduleTransport"]
+    class K506["GuideDownload"]
+    K506 : http : not declared
+    class K507["Companion"]
+    K507 : MAX_METADATA_BYTES : not declared
+    class K508["NativeEpg"]
+    K508 : download : GuideScheduleTransport
+    K508 : cache : not declared
+    K508 : failures : not declared
+    K508 : guideLookup : not declared
+    K508 : guideMutex : not declared
+    K508 : guidesInitialized : not declared
+    K508 : metadataRetryAfter : not declared
+    K508 : countryCodes : not declared
+    K508 : languageCodes : not declared
+    class K509["Companion"]
+    K509 : GUIDES_URL : not declared
+    K509 : DAILY_BASE : not declared
+    K509 : CACHE_TTL_MS : not declared
+    K509 : FAILED_CACHE_TTL_MS : not declared
+    K509 : METADATA_RETRY_MS : not declared
+    K509 : LATINO_LANGS : not declared
+    K509 : LATINO_TLDS : not declared
+    class K510["Broadcast"]
+    K510 : title : String
+    K510 : start : Long
+    K510 : end : Long
+    class K511["GuideSchedule"]
+    K511 : rows : Map[String, List[Broadcast]]
+    K511 : knownIds : Set[String]
+    K511 : aliases : not declared
+    class K512["GuideInput"]
+    K512 : remaining : Int
+    class K513["XmlTvGuide"]
+    class K514["GuideHandler"]
+    K514 : now : Long
+    K514 : active : [] -] Boolean
+    K514 : rows : not declared
+    K514 : knownIds : not declared
+    K514 : date : not declared
+    K514 : timestamp : not declared
+    K514 : channel : not declared
+    K514 : start : Long?
+    K514 : end : Long?
+    K514 : inTitle : not declared
+    K514 : title : not declared
     class K1["AndroidLibrary"]
     class K19["AndroidVideoEngine"]
-    class K43["XtreamConfig"]
-    class K23["I18nCatalog"]
-    class K96["HomeLayout"]
-    class K281["PlayerSession"]
-    class K309["VideoEngine"]
-    class K29["LibraryStore"]
-    K6 --|> K238 : declares supertype
+    class K60["XtreamConfig"]
+    class K40["I18nCatalog"]
+    class K114["HomeLayout"]
+    class K335["PlayerSession"]
+    class K363["VideoEngine"]
+    class K46["LibraryStore"]
+    K6 --|> K292 : declares supertype
     K6 ..> K1 : storage : one declared
     K6 ..> K19 : video : zero or one declared
-    K6 ..> K202 : firstSelection : zero or one declared
-    K6 ..> K454 : epg : zero or one declared
-    K6 ..> K43 : xtreamConfig : zero or one declared
-    K8 ..> K232 : sources : zero to many declared
-    K8 ..> K203 : curatedSports : zero to many declared
-    K8 ..> K242 : brokenFilter : one declared
-    K8 ..> K236 : repository : zero or one declared
-    K194 ..> K195 : previous : zero to many declared
-    K195 ..> K203 : channel : one declared
-    K197 --|> K196 : declares supertype
-    K197 ..> K200 : programs : zero to many declared
-    K198 --|> K196 : declares supertype
-    K203 ..> K200 : programs : zero to many declared
-    K204 ..> K203 : channels : zero to many declared
-    K204 ..> K23 : i18n : zero or one declared
-    K204 ..> K23 : catalogI18n : zero or one declared
-    K209 ..> K96 : platform : one declared
-    K215 ..> K210 : mode : one declared
-    K218 ..> K203 : selected : zero or one declared
-    K220 ..> K281 : session : one declared
-    K220 ..> K309 : engine : one declared
-    K220 ..> K203 : channel : one declared
-    K220 ..> K218 : hud : one declared
-    K220 ..> K23 : i18n : zero or one declared
-    K230 ..> K229 : timing : one declared
-    K232 ..> K246 : xtream : zero or one declared
-    K235 --|> K234 : declares supertype
-    K236 ..> K234 : transport : one declared
-    K236 ..> K244 : reader : one declared
-    K236 ..> K242 : brokenFilter : one declared
-    K239 ..> K204 : guide : one declared
-    K239 ..> K96 : layout : one declared
-    K239 ..> K238 : navigation : one declared
-    K239 ..> K23 : i18n : zero or one declared
-    K250 --|> K249 : declares supertype
-    K251 --|> K249 : declares supertype
-    K252 --|> K249 : declares supertype
-    K364 --|> K238 : declares supertype
-    K364 ..> K368 : host : one declared
-    K364 ..> K204 : fixtureGuide : zero or one declared
-    K364 ..> K29 : storage : zero or one declared
-    K371 ..> K204 : guide : one declared
-    K371 ..> K369 : intent : one declared
-    K371 ..> K281 : session : zero or one declared
-    K373 --|> K372 : declares supertype
-    K374 --|> K372 : declares supertype
-    K375 --|> K372 : declares supertype
-    K375 ..> K417 : proof : one declared
-    K417 ..> K204 : guide : one declared
-    K452 --|> K451 : declares supertype
-    K454 ..> K451 : download : one declared
+    K6 ..> K256 : firstSelection : zero or one declared
+    K6 ..> K508 : epg : zero or one declared
+    K6 ..> K60 : xtreamConfig : zero or one declared
+    K8 ..> K286 : sources : zero to many declared
+    K8 ..> K257 : curatedSports : zero to many declared
+    K8 ..> K296 : brokenFilter : one declared
+    K8 ..> K290 : repository : zero or one declared
+    K248 ..> K249 : previous : zero to many declared
+    K249 ..> K257 : channel : one declared
+    K251 --|> K250 : declares supertype
+    K251 ..> K254 : programs : zero to many declared
+    K252 --|> K250 : declares supertype
+    K257 ..> K254 : programs : zero to many declared
+    K258 ..> K257 : channels : zero to many declared
+    K258 ..> K40 : i18n : zero or one declared
+    K258 ..> K40 : catalogI18n : zero or one declared
+    K263 ..> K114 : platform : one declared
+    K269 ..> K264 : mode : one declared
+    K272 ..> K257 : selected : zero or one declared
+    K274 ..> K335 : session : one declared
+    K274 ..> K363 : engine : one declared
+    K274 ..> K257 : channel : one declared
+    K274 ..> K272 : hud : one declared
+    K274 ..> K40 : i18n : zero or one declared
+    K284 ..> K283 : timing : one declared
+    K286 ..> K300 : xtream : zero or one declared
+    K289 --|> K288 : declares supertype
+    K290 ..> K288 : transport : one declared
+    K290 ..> K298 : reader : one declared
+    K290 ..> K296 : brokenFilter : one declared
+    K293 ..> K258 : guide : one declared
+    K293 ..> K114 : layout : one declared
+    K293 ..> K292 : navigation : one declared
+    K293 ..> K40 : i18n : zero or one declared
+    K304 --|> K303 : declares supertype
+    K305 --|> K303 : declares supertype
+    K306 --|> K303 : declares supertype
+    K418 --|> K292 : declares supertype
+    K418 ..> K422 : host : one declared
+    K418 ..> K258 : fixtureGuide : zero or one declared
+    K418 ..> K46 : storage : zero or one declared
+    K425 ..> K258 : guide : one declared
+    K425 ..> K423 : intent : one declared
+    K425 ..> K335 : session : zero or one declared
+    K427 --|> K426 : declares supertype
+    K428 --|> K426 : declares supertype
+    K429 --|> K426 : declares supertype
+    K429 ..> K471 : proof : one declared
+    K471 ..> K258 : guide : one declared
+    K506 --|> K505 : declares supertype
+    K508 ..> K505 : download : one declared
 ```
 
 ### `com.kenjigames.ivids.livetv.AndroidLiveGuide`
@@ -3863,483 +4422,483 @@ classDiagram
     K20 : option : TrackOption
     class K21["PlaybackListener"]
     K21 : ready : not declared
-    class K254["AdHostFilter"]
-    K254 : adHosts : not declared
-    class K255["AspectRatioMode"]
-    K255 : id : String
-    K255 : labelKey : String
-    K255 : defaultLabel : String
-    class K256["Contain"]
-    class K257["Cover"]
-    class K258["Fill"]
-    class K259["Companion"]
-    class K260["EmbedPlayerPort"]
-    class K261["EmbedUrlBuilder"]
-    K261 : EMBED_PARAMS : not declared
-    K261 : youtubeKeyPattern : not declared
-    K261 : ipv6GlobalUnicast : not declared
-    K261 : ipv6Reserved : not declared
-    class K262["LiveDrawerHeaderFit"]
-    K262 : fontSp : Float
-    K262 : wrap : Boolean
-    class K263["LiveDrawerHeaderPolicy"]
-    class K264["SubtitleClientPort"]
-    class K265["ExternalSubtitle"]
-    K265 : id : String
-    K265 : lang : String
-    K265 : url : String
-    K265 : label : String
-    class K266["OpenSubtitlesClient"]
-    K266 : client : HttpClient
-    K266 : ownsClient : Boolean
-    K266 : baseUrl : String
-    class K267["Companion"]
-    K267 : MAX_SUBTITLE_BYTES : not declared
-    K267 : MAX_PER_LANGUAGE : not declared
-    K267 : MAX_TOTAL : not declared
-    K267 : OPENSUBTITLES_BASE : not declared
-    K267 : preferredOrder : not declared
-    class K268["PlayerScreen"]
-    K268 : session : PlayerSession
-    K268 : engine : VideoEngine
-    K268 : mobile : Boolean
-    K268 : accent : Color
-    K268 : i18n : I18nCatalog?
-    K268 : options : not declared
-    K268 : hud : not declared
-    K268 : interaction : not declared
-    K268 : backBtnFocus : not declared
-    K268 : settings : not declared
-    K268 : play : not declared
-    K268 : videoFocus : not declared
-    K268 : restoreSettings : not declared
-    class K269["WebServer"]
-    K269 : id : String
-    K269 : name : String
-    class K270["Episode"]
-    K270 : season : Int
-    K270 : episode : Int
-    K270 : label : not declared
-    class K271["PlaybackMode"]
-    class K272["Native"]
-    class K273["Embed"]
-    class K274["Trailer"]
-    class K275["Live"]
-    class K276["ServerMenuItem"]
-    K276 : id : String
-    K276 : label : String
-    K276 : active : Boolean
-    K276 : subtitle : String?
-    class K277["StreamCandidate"]
-    K277 : id : String
-    K277 : label : String
-    K277 : active : Boolean
-    K277 : subtitle : String?
-    K277 : queueIndex : Int
-    K277 : tierWireId : String?
-    K277 : candidateIndex : Int
-    class K278["TierTrigger"]
-    K278 : id : String
-    K278 : label : String
-    K278 : active : Boolean
-    K278 : subtitle : String?
-    K278 : tierWireId : String
-    class K279["EmbedServer"]
-    K279 : id : String
-    K279 : label : String
-    K279 : active : Boolean
-    K279 : subtitle : String?
-    K279 : serverId : String
-    K279 : queueIndex : Int
-    class K280["PlayerNavigation"]
-    class K281["PlayerSession"]
-    K281 : title : String
-    K281 : servers : List[WebServer]
-    K281 : next : Episode?
-    K281 : navigation : PlayerNavigation
-    K281 : scope : CoroutineScope
-    K281 : reload : suspend [] -] List[StreamSource]
-    K281 : directWebFallback : [[StreamSource?] -] Boolean]?
-    K281 : i18n : I18nCatalog?
-    K281 : selection : not declared
-    K281 : initialOrder : not declared
-    K281 : active : PlaybackStep.Attempt?
-    K281 : lookup : Job?
-    K281 : interactionRevision : not declared
-    K281 : lookupRevision : not declared
-    K281 : subtitleRequestRevision : not declared
-    K281 : startup : Job?
-    K281 : subtitleJob : Job?
-    K281 : vodJob : Job?
-    K281 : closed : not declared
-    K281 : webOverlay : not declared
-    K281 : failedDirectSource : not declared
-    K281 : vodResolver : VodResolver?
-    K281 : vodRetry : VodRetrySession?
-    K281 : vodPlan : VodPlaybackPlan?
-    K281 : activeVodAttempt : VodAttempt?
-    K281 : subtitlesClient : SubtitleClientPort?
-    K281 : embedPort : EmbedPlayerPort?
-    K281 : streamProbe : StreamProbe?
-    K281 : cooldownPolicy : VodCooldownPolicy?
-    K281 : onWatchRecorded : [[] -] Unit]?
-    K281 : nextEpisodeLookup : [suspend [] -] Episode?]?
-    K281 : watchRecorded : not declared
-    K281 : directWebChoice : DirectWebChoice?
-    K281 : engine : VideoEngine
-    K281 : mode : not declared
-    K281 : activeEmbedUrl : not declared
-    K281 : activeEmbedServerId : not declared
-    K281 : nextEpisode : not declared
-    K281 : sourceCount : not declared
-    K281 : currentServer : not declared
-    K281 : loading : not declared
-    K281 : error : not declared
-    K281 : rateLimitSeconds : not declared
-    K281 : menu : not declared
-    K281 : focusedServer : not declared
-    K281 : tracks : not declared
-    K281 : category : not declared
-    K281 : externalSubtitles : not declared
-    K281 : activeExternalSubtitleId : not declared
-    K281 : activeSubtitleCues : not declared
-    K281 : subtitleStatus : not declared
-    K281 : activeVodTier : not declared
-    K281 : activeVodIndex : not declared
-    K281 : vodTierRevision : not declared
-    K281 : isVodMode : Boolean
-    class K282["DirectWebChoice"]
-    K282 : source : StreamSource
-    K282 : interaction : Long
-    class K283["Menu"]
-    class K284["Options"]
-    class K285["Servers"]
-    class K286["Tracks"]
-    class K287["Companion"]
-    K287 : parenRegex : not declared
-    K287 : httpStatusRegex : not declared
-    K287 : resolutionPattern : not declared
-    K287 : resolutionOrder : not declared
-    class K288["PlaybackStep"]
-    class K289["Attempt"]
-    K289 : source : StreamSource
-    K289 : number : Int
-    K289 : total : Int
-    class K290["ChooseServer"]
-    K290 : number : Int
-    K290 : reason : String
-    class K291["RefreshLinks"]
-    class K292["OpenWebPlayer"]
-    class K293["SourceSelection"]
-    K293 : sources : not declared
-    K293 : refreshes : not declared
-    K293 : manual : not declared
-    K293 : active : PlaybackStep.Attempt?
-    K293 : refreshing : not declared
-    K293 : remaining : not declared
-    K293 : size : not declared
-    class K294["Companion"]
-    K294 : MAX_REFRESHES : not declared
-    class K295["StreamOptions"]
-    K295 : session : PlayerSession
-    K295 : mobile : Boolean
-    K295 : accent : Color
-    K295 : back : [] -] Unit
-    K295 : live : Boolean
-    K295 : dismissOutside : [[] -] Unit]?
-    K295 : webFallback : [[] -] Unit]?
-    K295 : i18n : I18nCatalog?
-    class K296["RowItem"]
-    K296 : label : String
-    K296 : value : String
-    K296 : active : Boolean
-    K296 : action : [] -] Unit
-    class K297["SubtitleCue"]
-    K297 : startMs : Long
-    K297 : endMs : Long
-    K297 : text : String
-    class K298["SubtitleCueParser"]
-    K298 : timingLine : not declared
-    K298 : htmlTag : not declared
-    K298 : assTag : not declared
-    class K299["SubtitleOverlayView"]
-    K299 : cues : List[SubtitleCue]
-    K299 : positionMs : Long
-    K299 : mobile : Boolean
-    K299 : hudVisible : Boolean
-    class K300["TrackKind"]
-    class K301["Quality"]
-    class K302["Subtitles"]
-    class K303["Audio"]
-    class K304["AspectRatio"]
-    class K305["TrackOption"]
-    K305 : kind : TrackKind
-    K305 : id : String
-    K305 : label : String
-    K305 : active : Boolean
-    class K306["TrackGroup"]
-    K306 : kind : TrackKind
-    K306 : options : List[TrackOption]
-    class K307["TrackSelection"]
-    class K308["StreamSource"]
-    K308 : url : String
-    K308 : headers : Map[String, String]
-    class K309["VideoEngine"]
-    K309 : isPlaying : Boolean
-    class K420["DesktopCloseReceipt"]
-    K420 : current : CompletableDeferred[Boolean]?
-    K420 : result : Boolean?
-    class K421["DesktopEmbedBridge"]
-    K421 : onHostEmbed : [[url: String, serverId: String] -] Unit]?
-    K421 : onHostTrailer : [[url: String, ytKey: String] -] Unit]?
-    K421 : onHostClose : [[] -] Unit]?
-    K421 : launchSystemBrowser : [URI] -] Boolean
-    K421 : activeEmbedUrl : not declared
-    K421 : activeServerId : not declared
-    K421 : browserLaunched : not declared
-    class K422["Companion"]
-    class K423["DesktopEmbedWebView"]
-    K423 : initialization : not declared
-    K423 : webView : WebView?
-    K423 : allowedOriginHost : String?
-    K423 : pendingUrl : String?
-    K423 : panel : not declared
-    K423 : loadFailed : not declared
-    K423 : engineUnavailable : not declared
-    class K424["Companion"]
-    class K425["DesktopFxStage"]
-    class K426["RUNTIME_READY"]
-    class K427["RUNTIME_FAILED"]
-    class K428["PANEL_ALLOCATED"]
-    class K429["PANEL_FAILED"]
-    class K430["SCENE_READY"]
-    class K431["SCENE_FAILED"]
-    class K432["WAIT_TIMEOUT"]
-    class K433["DesktopEngineInitialization"]
-    K433 : nowMs : [] -] Long
-    K433 : timeoutMs : Long
-    K433 : startedAt : not declared
-    K433 : timedOut : not declared
-    K433 : publicationFailed : not declared
-    K433 : started : not declared
-    K433 : allocating : not declared
-    K433 : terminal : not declared
-    K433 : ready : not declared
-    K433 : retained : P?
-    K433 : settled : [[] -] Unit]?
-    K433 : result : not declared
-    class K434["DesktopFxStartup"]
-    K434 : startup : [[[] -] Unit] -] Unit]
-    K434 : dispatch : [[[] -] Unit] -] Unit]
-    K434 : keepAlive : [] -] Unit
-    K434 : spawn : [[[] -] Unit] -] Unit]
-    K434 : result : CompletableFuture[Boolean]?
-    class K435["DesktopFxRuntime"]
-    K435 : startup : not declared
-    class K436["DesktopLoadingIndicator"]
-    K436 : node : not declared
-    K436 : animation : not declared
-    class K437["DesktopMediaAttempt"]
-    K437 : request : Long
-    K437 : decoder : not declared
-    K437 : transport : not declared
-    K437 : player : MediaPlayer?
-    K437 : proxy : StreamProxy?
-    K437 : source : StreamSource?
-    K437 : proof : NativePlaybackWitness.Probe?
-    K437 : readyReported : not declared
-    K437 : errorReported : not declared
-    class K438["DesktopPlaybackRequestGate"]
-    K438 : generation : not declared
-    K438 : closed : not declared
-    class K439["DesktopTrackDescriptor"]
-    K439 : kind : TrackKind
-    K439 : id : String
-    K439 : label : String
-    K439 : height : Int
-    class K440["DesktopVideoEngine"]
-    K440 : onReady : [] -] Unit
-    K440 : onError : [String] -] Unit
-    K440 : muted : Boolean
-    K440 : initializationStage : [[DesktopFxStage] -] Unit]?
-    K440 : i18n : I18nCatalog?
-    K440 : onHttpFailure : [[reason: String, status: Int?, retryAfter: String?] -] Unit]?
-    K440 : streamProbe : StreamProbe?
-    K440 : surfaceAttached : not declared
-    K440 : initialization : not declared
-    K440 : panel : not declared
-    K440 : gate : not declared
-    K440 : closeReceipt : not declared
-    K440 : witness : not declared
-    K440 : probeScope : not declared
-    K440 : view : MediaView
-    K440 : rootPane : StackPane
-    K440 : indicator : DesktopLoadingIndicator?
-    K440 : attempt : DesktopMediaAttempt?
-    K440 : activeGeneration : not declared
-    K440 : position : not declared
-    K440 : duration : not declared
-    K440 : playing : not declared
-    K440 : aspectRatio : not declared
-    K440 : videoHeight : not declared
-    K440 : videoTrackOptions : List[TrackOption]
-    K440 : activeVideoTrackId : String?
-    K440 : audioTrackOptions : List[TrackOption]
-    K440 : activeAudioTrackId : String?
-    K440 : subtitleTrackOptions : List[TrackOption]
-    K440 : activeSubtitleTrackId : String?
-    K440 : retiringAttempt : DesktopMediaAttempt?
-    K440 : startDenied : not declared
-    K440 : isPlaying : Boolean
-    class K441["VodConnection"]
-    K441 : socket : not declared
-    K441 : input : not declared
-    K441 : output : not declared
-    K441 : reader : not declared
-    K441 : refreshAttempt : not declared
-    K441 : bounds : not declared
-    class K442["DesktopVod"]
-    class K443["DesktopVodScreen"]
-    K443 : media : VodMediaIdentity
-    K443 : title : String
-    K443 : settings : ProfileSettings
-    K443 : apiKey : String
-    K443 : next : Episode?
-    K443 : ownerId : String
-    K443 : i18n : I18nCatalog?
-    K443 : embedBridge : DesktopEmbedBridge?
-    K443 : onWatchRecorded : [] -] Unit
-    K443 : nextEpisodeLookup : [suspend [] -] Episode?]?
-    K443 : onNextEpisode : [Episode] -] Unit
-    K443 : onExit : [] -] Unit
-    K443 : providerFactory : [String] -] NetworkVodProvider
-    K443 : subtitlesFactory : [] -] OpenSubtitlesClient
-    K443 : probeFactory : [] -] StreamProbe
-    K443 : initializeEngine : suspend [DesktopVideoEngine] -] Boolean
-    K443 : webViewFactory : [] -] DesktopEmbedWebView
-    class K444["SessionSlot"]
-    K444 : current : PlayerSession?
-    class K445["NativePlaybackWitness"]
-    K445 : directory : File
-    class K446["Probe"]
-    K446 : directory : File
-    K446 : kind : String
-    K446 : samples : not declared
-    K446 : lastSample : not declared
-    K446 : finished : not declared
-    class K447["Companion"]
-    K447 : fixtures : not declared
-    class K448["RetiringResource"]
-    K448 : dispose : [T] -] Unit
-    K448 : value : T?
-    class K449["StreamProxy"]
-    K449 : source : StreamSource
-    K449 : origin : not declared
-    K449 : client : not declared
-    K449 : executor : not declared
-    K449 : server : not declared
-    K449 : paths : not declared
-    K449 : urls : not declared
-    K449 : url : not declared
-    K449 : lastFailureStatus : Int?
-    K449 : lastRetryAfter : String?
-    K449 : releaseLock : not declared
-    K449 : serverStopped : not declared
-    K449 : callsCancelled : not declared
-    K449 : executorStopped : not declared
-    K449 : connectionsEvicted : not declared
-    class K450["Companion"]
-    K450 : uriAttribute : not declared
-    class K322["VodMediaIdentity"]
-    class K310["NetworkVodProvider"]
-    class K313["StreamProbe"]
-    class K23["I18nCatalog"]
-    class K339["VodResolver"]
-    class K346["VodRetrySession"]
-    class K336["VodPlaybackPlan"]
-    class K332["VodAttempt"]
-    class K316["VodCooldownPolicy"]
-    class K39["ProfileSettings"]
-    K10 ..> K322 : media : one declared
+    class K308["AdHostFilter"]
+    K308 : adHosts : not declared
+    class K309["AspectRatioMode"]
+    K309 : id : String
+    K309 : labelKey : String
+    K309 : defaultLabel : String
+    class K310["Contain"]
+    class K311["Cover"]
+    class K312["Fill"]
+    class K313["Companion"]
+    class K314["EmbedPlayerPort"]
+    class K315["EmbedUrlBuilder"]
+    K315 : EMBED_PARAMS : not declared
+    K315 : youtubeKeyPattern : not declared
+    K315 : ipv6GlobalUnicast : not declared
+    K315 : ipv6Reserved : not declared
+    class K316["LiveDrawerHeaderFit"]
+    K316 : fontSp : Float
+    K316 : wrap : Boolean
+    class K317["LiveDrawerHeaderPolicy"]
+    class K318["SubtitleClientPort"]
+    class K319["ExternalSubtitle"]
+    K319 : id : String
+    K319 : lang : String
+    K319 : url : String
+    K319 : label : String
+    class K320["OpenSubtitlesClient"]
+    K320 : client : HttpClient
+    K320 : ownsClient : Boolean
+    K320 : baseUrl : String
+    class K321["Companion"]
+    K321 : MAX_SUBTITLE_BYTES : not declared
+    K321 : MAX_PER_LANGUAGE : not declared
+    K321 : MAX_TOTAL : not declared
+    K321 : OPENSUBTITLES_BASE : not declared
+    K321 : preferredOrder : not declared
+    class K322["PlayerScreen"]
+    K322 : session : PlayerSession
+    K322 : engine : VideoEngine
+    K322 : mobile : Boolean
+    K322 : accent : Color
+    K322 : i18n : I18nCatalog?
+    K322 : options : not declared
+    K322 : hud : not declared
+    K322 : interaction : not declared
+    K322 : backBtnFocus : not declared
+    K322 : settings : not declared
+    K322 : play : not declared
+    K322 : videoFocus : not declared
+    K322 : restoreSettings : not declared
+    class K323["WebServer"]
+    K323 : id : String
+    K323 : name : String
+    class K324["Episode"]
+    K324 : season : Int
+    K324 : episode : Int
+    K324 : label : not declared
+    class K325["PlaybackMode"]
+    class K326["Native"]
+    class K327["Embed"]
+    class K328["Trailer"]
+    class K329["Live"]
+    class K330["ServerMenuItem"]
+    K330 : id : String
+    K330 : label : String
+    K330 : active : Boolean
+    K330 : subtitle : String?
+    class K331["StreamCandidate"]
+    K331 : id : String
+    K331 : label : String
+    K331 : active : Boolean
+    K331 : subtitle : String?
+    K331 : queueIndex : Int
+    K331 : tierWireId : String?
+    K331 : candidateIndex : Int
+    class K332["TierTrigger"]
+    K332 : id : String
+    K332 : label : String
+    K332 : active : Boolean
+    K332 : subtitle : String?
+    K332 : tierWireId : String
+    class K333["EmbedServer"]
+    K333 : id : String
+    K333 : label : String
+    K333 : active : Boolean
+    K333 : subtitle : String?
+    K333 : serverId : String
+    K333 : queueIndex : Int
+    class K334["PlayerNavigation"]
+    class K335["PlayerSession"]
+    K335 : title : String
+    K335 : servers : List[WebServer]
+    K335 : next : Episode?
+    K335 : navigation : PlayerNavigation
+    K335 : scope : CoroutineScope
+    K335 : reload : suspend [] -] List[StreamSource]
+    K335 : directWebFallback : [[StreamSource?] -] Boolean]?
+    K335 : i18n : I18nCatalog?
+    K335 : selection : not declared
+    K335 : initialOrder : not declared
+    K335 : active : PlaybackStep.Attempt?
+    K335 : lookup : Job?
+    K335 : interactionRevision : not declared
+    K335 : lookupRevision : not declared
+    K335 : subtitleRequestRevision : not declared
+    K335 : startup : Job?
+    K335 : subtitleJob : Job?
+    K335 : vodJob : Job?
+    K335 : closed : not declared
+    K335 : webOverlay : not declared
+    K335 : failedDirectSource : not declared
+    K335 : vodResolver : VodResolver?
+    K335 : vodRetry : VodRetrySession?
+    K335 : vodPlan : VodPlaybackPlan?
+    K335 : activeVodAttempt : VodAttempt?
+    K335 : subtitlesClient : SubtitleClientPort?
+    K335 : embedPort : EmbedPlayerPort?
+    K335 : streamProbe : StreamProbe?
+    K335 : cooldownPolicy : VodCooldownPolicy?
+    K335 : onWatchRecorded : [[] -] Unit]?
+    K335 : nextEpisodeLookup : [suspend [] -] Episode?]?
+    K335 : watchRecorded : not declared
+    K335 : directWebChoice : DirectWebChoice?
+    K335 : engine : VideoEngine
+    K335 : mode : not declared
+    K335 : activeEmbedUrl : not declared
+    K335 : activeEmbedServerId : not declared
+    K335 : nextEpisode : not declared
+    K335 : sourceCount : not declared
+    K335 : currentServer : not declared
+    K335 : loading : not declared
+    K335 : error : not declared
+    K335 : rateLimitSeconds : not declared
+    K335 : menu : not declared
+    K335 : focusedServer : not declared
+    K335 : tracks : not declared
+    K335 : category : not declared
+    K335 : externalSubtitles : not declared
+    K335 : activeExternalSubtitleId : not declared
+    K335 : activeSubtitleCues : not declared
+    K335 : subtitleStatus : not declared
+    K335 : activeVodTier : not declared
+    K335 : activeVodIndex : not declared
+    K335 : vodTierRevision : not declared
+    K335 : isVodMode : Boolean
+    class K336["DirectWebChoice"]
+    K336 : source : StreamSource
+    K336 : interaction : Long
+    class K337["Menu"]
+    class K338["Options"]
+    class K339["Servers"]
+    class K340["Tracks"]
+    class K341["Companion"]
+    K341 : parenRegex : not declared
+    K341 : httpStatusRegex : not declared
+    K341 : resolutionPattern : not declared
+    K341 : resolutionOrder : not declared
+    class K342["PlaybackStep"]
+    class K343["Attempt"]
+    K343 : source : StreamSource
+    K343 : number : Int
+    K343 : total : Int
+    class K344["ChooseServer"]
+    K344 : number : Int
+    K344 : reason : String
+    class K345["RefreshLinks"]
+    class K346["OpenWebPlayer"]
+    class K347["SourceSelection"]
+    K347 : sources : not declared
+    K347 : refreshes : not declared
+    K347 : manual : not declared
+    K347 : active : PlaybackStep.Attempt?
+    K347 : refreshing : not declared
+    K347 : remaining : not declared
+    K347 : size : not declared
+    class K348["Companion"]
+    K348 : MAX_REFRESHES : not declared
+    class K349["StreamOptions"]
+    K349 : session : PlayerSession
+    K349 : mobile : Boolean
+    K349 : accent : Color
+    K349 : back : [] -] Unit
+    K349 : live : Boolean
+    K349 : dismissOutside : [[] -] Unit]?
+    K349 : webFallback : [[] -] Unit]?
+    K349 : i18n : I18nCatalog?
+    class K350["RowItem"]
+    K350 : label : String
+    K350 : value : String
+    K350 : active : Boolean
+    K350 : action : [] -] Unit
+    class K351["SubtitleCue"]
+    K351 : startMs : Long
+    K351 : endMs : Long
+    K351 : text : String
+    class K352["SubtitleCueParser"]
+    K352 : timingLine : not declared
+    K352 : htmlTag : not declared
+    K352 : assTag : not declared
+    class K353["SubtitleOverlayView"]
+    K353 : cues : List[SubtitleCue]
+    K353 : positionMs : Long
+    K353 : mobile : Boolean
+    K353 : hudVisible : Boolean
+    class K354["TrackKind"]
+    class K355["Quality"]
+    class K356["Subtitles"]
+    class K357["Audio"]
+    class K358["AspectRatio"]
+    class K359["TrackOption"]
+    K359 : kind : TrackKind
+    K359 : id : String
+    K359 : label : String
+    K359 : active : Boolean
+    class K360["TrackGroup"]
+    K360 : kind : TrackKind
+    K360 : options : List[TrackOption]
+    class K361["TrackSelection"]
+    class K362["StreamSource"]
+    K362 : url : String
+    K362 : headers : Map[String, String]
+    class K363["VideoEngine"]
+    K363 : isPlaying : Boolean
+    class K474["DesktopCloseReceipt"]
+    K474 : current : CompletableDeferred[Boolean]?
+    K474 : result : Boolean?
+    class K475["DesktopEmbedBridge"]
+    K475 : onHostEmbed : [[url: String, serverId: String] -] Unit]?
+    K475 : onHostTrailer : [[url: String, ytKey: String] -] Unit]?
+    K475 : onHostClose : [[] -] Unit]?
+    K475 : launchSystemBrowser : [URI] -] Boolean
+    K475 : activeEmbedUrl : not declared
+    K475 : activeServerId : not declared
+    K475 : browserLaunched : not declared
+    class K476["Companion"]
+    class K477["DesktopEmbedWebView"]
+    K477 : initialization : not declared
+    K477 : webView : WebView?
+    K477 : allowedOriginHost : String?
+    K477 : pendingUrl : String?
+    K477 : panel : not declared
+    K477 : loadFailed : not declared
+    K477 : engineUnavailable : not declared
+    class K478["Companion"]
+    class K479["DesktopFxStage"]
+    class K480["RUNTIME_READY"]
+    class K481["RUNTIME_FAILED"]
+    class K482["PANEL_ALLOCATED"]
+    class K483["PANEL_FAILED"]
+    class K484["SCENE_READY"]
+    class K485["SCENE_FAILED"]
+    class K486["WAIT_TIMEOUT"]
+    class K487["DesktopEngineInitialization"]
+    K487 : nowMs : [] -] Long
+    K487 : timeoutMs : Long
+    K487 : startedAt : not declared
+    K487 : timedOut : not declared
+    K487 : publicationFailed : not declared
+    K487 : started : not declared
+    K487 : allocating : not declared
+    K487 : terminal : not declared
+    K487 : ready : not declared
+    K487 : retained : P?
+    K487 : settled : [[] -] Unit]?
+    K487 : result : not declared
+    class K488["DesktopFxStartup"]
+    K488 : startup : [[[] -] Unit] -] Unit]
+    K488 : dispatch : [[[] -] Unit] -] Unit]
+    K488 : keepAlive : [] -] Unit
+    K488 : spawn : [[[] -] Unit] -] Unit]
+    K488 : result : CompletableFuture[Boolean]?
+    class K489["DesktopFxRuntime"]
+    K489 : startup : not declared
+    class K490["DesktopLoadingIndicator"]
+    K490 : node : not declared
+    K490 : animation : not declared
+    class K491["DesktopMediaAttempt"]
+    K491 : request : Long
+    K491 : decoder : not declared
+    K491 : transport : not declared
+    K491 : player : MediaPlayer?
+    K491 : proxy : StreamProxy?
+    K491 : source : StreamSource?
+    K491 : proof : NativePlaybackWitness.Probe?
+    K491 : readyReported : not declared
+    K491 : errorReported : not declared
+    class K492["DesktopPlaybackRequestGate"]
+    K492 : generation : not declared
+    K492 : closed : not declared
+    class K493["DesktopTrackDescriptor"]
+    K493 : kind : TrackKind
+    K493 : id : String
+    K493 : label : String
+    K493 : height : Int
+    class K494["DesktopVideoEngine"]
+    K494 : onReady : [] -] Unit
+    K494 : onError : [String] -] Unit
+    K494 : muted : Boolean
+    K494 : initializationStage : [[DesktopFxStage] -] Unit]?
+    K494 : i18n : I18nCatalog?
+    K494 : onHttpFailure : [[reason: String, status: Int?, retryAfter: String?] -] Unit]?
+    K494 : streamProbe : StreamProbe?
+    K494 : surfaceAttached : not declared
+    K494 : initialization : not declared
+    K494 : panel : not declared
+    K494 : gate : not declared
+    K494 : closeReceipt : not declared
+    K494 : witness : not declared
+    K494 : probeScope : not declared
+    K494 : view : MediaView
+    K494 : rootPane : StackPane
+    K494 : indicator : DesktopLoadingIndicator?
+    K494 : attempt : DesktopMediaAttempt?
+    K494 : activeGeneration : not declared
+    K494 : position : not declared
+    K494 : duration : not declared
+    K494 : playing : not declared
+    K494 : aspectRatio : not declared
+    K494 : videoHeight : not declared
+    K494 : videoTrackOptions : List[TrackOption]
+    K494 : activeVideoTrackId : String?
+    K494 : audioTrackOptions : List[TrackOption]
+    K494 : activeAudioTrackId : String?
+    K494 : subtitleTrackOptions : List[TrackOption]
+    K494 : activeSubtitleTrackId : String?
+    K494 : retiringAttempt : DesktopMediaAttempt?
+    K494 : startDenied : not declared
+    K494 : isPlaying : Boolean
+    class K495["VodConnection"]
+    K495 : socket : not declared
+    K495 : input : not declared
+    K495 : output : not declared
+    K495 : reader : not declared
+    K495 : refreshAttempt : not declared
+    K495 : bounds : not declared
+    class K496["DesktopVod"]
+    class K497["DesktopVodScreen"]
+    K497 : media : VodMediaIdentity
+    K497 : title : String
+    K497 : settings : ProfileSettings
+    K497 : apiKey : String
+    K497 : next : Episode?
+    K497 : ownerId : String
+    K497 : i18n : I18nCatalog?
+    K497 : embedBridge : DesktopEmbedBridge?
+    K497 : onWatchRecorded : [] -] Unit
+    K497 : nextEpisodeLookup : [suspend [] -] Episode?]?
+    K497 : onNextEpisode : [Episode] -] Unit
+    K497 : onExit : [] -] Unit
+    K497 : providerFactory : [String] -] NetworkVodProvider
+    K497 : subtitlesFactory : [] -] OpenSubtitlesClient
+    K497 : probeFactory : [] -] StreamProbe
+    K497 : initializeEngine : suspend [DesktopVideoEngine] -] Boolean
+    K497 : webViewFactory : [] -] DesktopEmbedWebView
+    class K498["SessionSlot"]
+    K498 : current : PlayerSession?
+    class K499["NativePlaybackWitness"]
+    K499 : directory : File
+    class K500["Probe"]
+    K500 : directory : File
+    K500 : kind : String
+    K500 : samples : not declared
+    K500 : lastSample : not declared
+    K500 : finished : not declared
+    class K501["Companion"]
+    K501 : fixtures : not declared
+    class K502["RetiringResource"]
+    K502 : dispose : [T] -] Unit
+    K502 : value : T?
+    class K503["StreamProxy"]
+    K503 : source : StreamSource
+    K503 : origin : not declared
+    K503 : client : not declared
+    K503 : executor : not declared
+    K503 : server : not declared
+    K503 : paths : not declared
+    K503 : urls : not declared
+    K503 : url : not declared
+    K503 : lastFailureStatus : Int?
+    K503 : lastRetryAfter : String?
+    K503 : releaseLock : not declared
+    K503 : serverStopped : not declared
+    K503 : callsCancelled : not declared
+    K503 : executorStopped : not declared
+    K503 : connectionsEvicted : not declared
+    class K504["Companion"]
+    K504 : uriAttribute : not declared
+    class K376["VodMediaIdentity"]
+    class K364["NetworkVodProvider"]
+    class K367["StreamProbe"]
+    class K40["I18nCatalog"]
+    class K393["VodResolver"]
+    class K400["VodRetrySession"]
+    class K390["VodPlaybackPlan"]
+    class K386["VodAttempt"]
+    class K370["VodCooldownPolicy"]
+    class K56["ProfileSettings"]
+    K10 ..> K376 : media : one declared
     K13 --|> K12 : declares supertype
-    K16 --|> K280 : declares supertype
-    K16 ..> K281 : session : zero or one declared
-    K16 ..> K268 : player : zero or one declared
+    K16 --|> K334 : declares supertype
+    K16 ..> K335 : session : zero or one declared
+    K16 ..> K322 : player : zero or one declared
     K16 ..> K19 : engine : zero or one declared
-    K16 ..> K310 : vodProvider : zero or one declared
-    K16 ..> K266 : subtitlesClient : zero or one declared
-    K16 ..> K313 : streamProbe : zero or one declared
-    K19 --|> K309 : declares supertype
-    K19 --|> K307 : declares supertype
+    K16 ..> K364 : vodProvider : zero or one declared
+    K16 ..> K320 : subtitlesClient : zero or one declared
+    K16 ..> K367 : streamProbe : zero or one declared
+    K19 --|> K363 : declares supertype
+    K19 --|> K361 : declares supertype
     K19 --|> K18 : declares supertype
-    K19 ..> K23 : i18n : zero or one declared
-    K19 ..> K255 : aspectRatio : one declared
-    K19 ..> K308 : currentSource : zero or one declared
+    K19 ..> K40 : i18n : zero or one declared
+    K19 ..> K309 : aspectRatio : one declared
+    K19 ..> K362 : currentSource : zero or one declared
     K19 ..> K17 : sideloadedSubtitles : zero to many declared
-    K20 ..> K305 : option : one declared
-    K256 --|> K255 : declares supertype
-    K257 --|> K255 : declares supertype
-    K258 --|> K255 : declares supertype
-    K266 --|> K264 : declares supertype
-    K268 ..> K281 : session : one declared
-    K268 ..> K309 : engine : one declared
-    K268 ..> K23 : i18n : zero or one declared
-    K277 --|> K276 : declares supertype
-    K278 --|> K276 : declares supertype
-    K279 --|> K276 : declares supertype
-    K281 ..> K308 : sources : zero to many declared
-    K281 ..> K269 : servers : zero to many declared
-    K281 ..> K270 : next : zero or one declared
-    K281 ..> K280 : navigation : one declared
-    K281 ..> K23 : i18n : zero or one declared
-    K281 ..> K271 : initialMode : one declared
-    K281 ..> K289 : active : zero or one declared
-    K281 ..> K339 : vodResolver : zero or one declared
-    K281 ..> K346 : vodRetry : zero or one declared
-    K281 ..> K336 : vodPlan : zero or one declared
-    K281 ..> K332 : activeVodAttempt : zero or one declared
-    K281 ..> K264 : subtitlesClient : zero or one declared
-    K281 ..> K260 : embedPort : zero or one declared
-    K281 ..> K313 : streamProbe : zero or one declared
-    K281 ..> K316 : cooldownPolicy : zero or one declared
-    K281 ..> K282 : directWebChoice : zero or one declared
-    K281 ..> K309 : engine : one declared
-    K282 ..> K308 : source : one declared
-    K289 --|> K288 : declares supertype
-    K289 ..> K308 : source : one declared
-    K290 --|> K288 : declares supertype
-    K291 --|> K288 : declares supertype
-    K292 --|> K288 : declares supertype
-    K293 ..> K308 : initial : zero to many declared
-    K293 ..> K289 : active : zero or one declared
-    K295 ..> K281 : session : one declared
-    K295 ..> K23 : i18n : zero or one declared
-    K299 ..> K297 : cues : zero to many declared
-    K305 ..> K300 : kind : one declared
-    K306 ..> K300 : kind : one declared
-    K306 ..> K305 : options : zero to many declared
-    K421 --|> K260 : declares supertype
-    K437 ..> K449 : proxy : zero or one declared
-    K437 ..> K308 : source : zero or one declared
-    K437 ..> K446 : proof : zero or one declared
-    K439 ..> K300 : kind : one declared
-    K440 --|> K309 : declares supertype
-    K440 --|> K307 : declares supertype
-    K440 ..> K23 : i18n : zero or one declared
-    K440 ..> K313 : streamProbe : zero or one declared
-    K440 ..> K436 : indicator : zero or one declared
-    K440 ..> K437 : attempt : zero or one declared
-    K440 ..> K305 : videoTrackOptions : zero to many declared
-    K440 ..> K305 : audioTrackOptions : zero to many declared
-    K440 ..> K305 : subtitleTrackOptions : zero to many declared
-    K440 ..> K437 : retiringAttempt : zero or one declared
-    K443 ..> K322 : media : one declared
-    K443 ..> K39 : settings : one declared
-    K443 ..> K270 : next : zero or one declared
-    K443 ..> K23 : i18n : zero or one declared
-    K443 ..> K421 : embedBridge : zero or one declared
-    K444 ..> K281 : current : zero or one declared
-    K449 ..> K308 : source : one declared
+    K20 ..> K359 : option : one declared
+    K310 --|> K309 : declares supertype
+    K311 --|> K309 : declares supertype
+    K312 --|> K309 : declares supertype
+    K320 --|> K318 : declares supertype
+    K322 ..> K335 : session : one declared
+    K322 ..> K363 : engine : one declared
+    K322 ..> K40 : i18n : zero or one declared
+    K331 --|> K330 : declares supertype
+    K332 --|> K330 : declares supertype
+    K333 --|> K330 : declares supertype
+    K335 ..> K362 : sources : zero to many declared
+    K335 ..> K323 : servers : zero to many declared
+    K335 ..> K324 : next : zero or one declared
+    K335 ..> K334 : navigation : one declared
+    K335 ..> K40 : i18n : zero or one declared
+    K335 ..> K325 : initialMode : one declared
+    K335 ..> K343 : active : zero or one declared
+    K335 ..> K393 : vodResolver : zero or one declared
+    K335 ..> K400 : vodRetry : zero or one declared
+    K335 ..> K390 : vodPlan : zero or one declared
+    K335 ..> K386 : activeVodAttempt : zero or one declared
+    K335 ..> K318 : subtitlesClient : zero or one declared
+    K335 ..> K314 : embedPort : zero or one declared
+    K335 ..> K367 : streamProbe : zero or one declared
+    K335 ..> K370 : cooldownPolicy : zero or one declared
+    K335 ..> K336 : directWebChoice : zero or one declared
+    K335 ..> K363 : engine : one declared
+    K336 ..> K362 : source : one declared
+    K343 --|> K342 : declares supertype
+    K343 ..> K362 : source : one declared
+    K344 --|> K342 : declares supertype
+    K345 --|> K342 : declares supertype
+    K346 --|> K342 : declares supertype
+    K347 ..> K362 : initial : zero to many declared
+    K347 ..> K343 : active : zero or one declared
+    K349 ..> K335 : session : one declared
+    K349 ..> K40 : i18n : zero or one declared
+    K353 ..> K351 : cues : zero to many declared
+    K359 ..> K354 : kind : one declared
+    K360 ..> K354 : kind : one declared
+    K360 ..> K359 : options : zero to many declared
+    K475 --|> K314 : declares supertype
+    K491 ..> K503 : proxy : zero or one declared
+    K491 ..> K362 : source : zero or one declared
+    K491 ..> K500 : proof : zero or one declared
+    K493 ..> K354 : kind : one declared
+    K494 --|> K363 : declares supertype
+    K494 --|> K361 : declares supertype
+    K494 ..> K40 : i18n : zero or one declared
+    K494 ..> K367 : streamProbe : zero or one declared
+    K494 ..> K490 : indicator : zero or one declared
+    K494 ..> K491 : attempt : zero or one declared
+    K494 ..> K359 : videoTrackOptions : zero to many declared
+    K494 ..> K359 : audioTrackOptions : zero to many declared
+    K494 ..> K359 : subtitleTrackOptions : zero to many declared
+    K494 ..> K491 : retiringAttempt : zero or one declared
+    K497 ..> K376 : media : one declared
+    K497 ..> K56 : settings : one declared
+    K497 ..> K324 : next : zero or one declared
+    K497 ..> K40 : i18n : zero or one declared
+    K497 ..> K475 : embedBridge : zero or one declared
+    K498 ..> K335 : current : zero or one declared
+    K503 ..> K362 : source : one declared
 ```
 
 ### `com.kenjigames.ivids.player.AndroidCatalogVodRequest`
@@ -5417,228 +5976,431 @@ classDiagram
 
 - attribute `uriAttribute` · `not declared`
 
+## home.auth
+
+```mermaid
+classDiagram
+    class K178["AccountScreen"]
+    K178 : authService : CloudAuthService
+    K178 : layout : HomeLayout
+    K178 : label : [String, String] -] String
+    K178 : accentColorHex : String
+    K178 : clock : [] -] Long
+    K178 : onSignIn : [] -] Unit
+    K178 : onCreateAccount : [] -] Unit
+    K178 : onSignedOut : [] -] Unit
+    K178 : isPhone : Boolean
+    K178 : isTv : Boolean
+    K178 : background : Color
+    K178 : cardSurface : Color
+    K178 : controlSurface : Color
+    K178 : dangerColor : Color
+    K178 : mutedText : Color
+    K178 : dividerColor : Color
+    K178 : accent : Color
+    K178 : manualRefreshTick : not declared
+    class K179["ButtonStyle"]
+    class K180["Primary"]
+    class K181["Secondary"]
+    class K182["Danger"]
+    class K183["Companion"]
+    K183 : DEFAULT_ACCENT : not declared
+    K183 : DEFAULT_SIGNED_IN_AVATAR : not declared
+    class K184["LoginScreen"]
+    K184 : authService : CloudAuthService
+    K184 : layout : HomeLayout
+    K184 : label : [String, String] -] String
+    K184 : accentColorHex : String
+    K184 : initialMode : Mode
+    K184 : clock : [] -] Long
+    K184 : onAuthenticated : [CloudAuthResult.Authenticated] -] Unit
+    K184 : onBack : [] -] Unit
+    K184 : isPhone : Boolean
+    K184 : isTv : Boolean
+    K184 : background : Color
+    K184 : panelSurface : Color
+    K184 : controlSurface : Color
+    K184 : mutedText : Color
+    K184 : accent : Color
+    class K185["Mode"]
+    class K186["SignIn"]
+    class K187["Register"]
+    class K188["Reset"]
+    class K189["MessageType"]
+    class K190["Error"]
+    class K191["Success"]
+    class K192["RateLimitState"]
+    K192 : attempts : Int
+    K192 : lockedUntilEpochMs : Long
+    class K193["Companion"]
+    K193 : MAX_USERNAME_LENGTH : not declared
+    K193 : MAX_PASSWORD_LENGTH : not declared
+    K193 : MIN_REGISTER_PASSWORD_LENGTH : not declared
+    K193 : EMAIL_REGEX : not declared
+    class K36["CloudAuthService"]
+    class K114["HomeLayout"]
+    K178 ..> K36 : authService : one declared
+    K178 ..> K114 : layout : one declared
+    K184 ..> K36 : authService : one declared
+    K184 ..> K114 : layout : one declared
+    K184 ..> K185 : initialMode : one declared
+```
+
+### `com.kenjigames.ivids.home.auth.AccountScreen`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/AccountScreen.kt)
+
+- attribute `authService` · `CloudAuthService`
+- attribute `layout` · `HomeLayout`
+- attribute `label` · `(String, String) -> String`
+- attribute `accentColorHex` · `String`
+- attribute `clock` · `() -> Long`
+- attribute `onSignIn` · `() -> Unit`
+- attribute `onCreateAccount` · `() -> Unit`
+- attribute `onSignedOut` · `() -> Unit`
+- attribute `isPhone` · `Boolean`
+- attribute `isTv` · `Boolean`
+- attribute `background` · `Color`
+- attribute `cardSurface` · `Color`
+- attribute `controlSurface` · `Color`
+- attribute `dangerColor` · `Color`
+- attribute `mutedText` · `Color`
+- attribute `dividerColor` · `Color`
+- attribute `accent` · `Color`
+- attribute `manualRefreshTick` · `not declared`
+- operation `refreshVerification()` · `not declared`
+- operation `Content()` · `not declared`
+- operation `PhoneLayout(session: CloudAccountSession?, emailDisplay: String, verified: Boolean, verificationStatus: String?, verificationError: Boolean, resendEnabled: Boolean, onResendVerification: () -> Unit, onSignOut: () -> Unit)` · `not declared`
+- operation `DesktopTvLayout(session: CloudAccountSession?, emailDisplay: String, verified: Boolean, verificationStatus: String?, verificationError: Boolean, resendEnabled: Boolean, onResendVerification: () -> Unit, onSignOut: () -> Unit)` · `not declared`
+- operation `AvatarCircle(session: CloudAccountSession?, size: Dp, fontSizeSp: Int)` · `not declared`
+- operation `ProfileMetadata(session: CloudAccountSession?, emailDisplay: String, verified: Boolean, verificationStatus: String?, verificationError: Boolean, modifier: Modifier)` · `not declared`
+- operation `ProfileActions(signedIn: Boolean, verified: Boolean, resendEnabled: Boolean, onResendVerification: () -> Unit, onSignOut: () -> Unit)` · `not declared`
+- operation `AccountButton(text: String, style: ButtonStyle, shape: Shape, onClick: () -> Unit, modifier: Modifier, enabled: Boolean)` · `not declared`
+- operation `formatLabel(key: String, fallback: String, arguments: Pair<String, String>)` · `String`
+- operation `parseColor(hex: String, fallback: Color)` · `Color`
+
+### `com.kenjigames.ivids.home.auth.AccountScreen.ButtonStyle`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/AccountScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.AccountScreen.ButtonStyle.Primary`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/AccountScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.AccountScreen.ButtonStyle.Secondary`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/AccountScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.AccountScreen.ButtonStyle.Danger`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/AccountScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.AccountScreen.Companion`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/AccountScreen.kt)
+
+- attribute `DEFAULT_ACCENT` · `not declared`
+- attribute `DEFAULT_SIGNED_IN_AVATAR` · `not declared`
+
+### `com.kenjigames.ivids.home.auth.LoginScreen`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/LoginScreen.kt)
+
+- attribute `authService` · `CloudAuthService`
+- attribute `layout` · `HomeLayout`
+- attribute `label` · `(String, String) -> String`
+- attribute `accentColorHex` · `String`
+- attribute `initialMode` · `Mode`
+- attribute `clock` · `() -> Long`
+- attribute `onAuthenticated` · `(CloudAuthResult.Authenticated) -> Unit`
+- attribute `onBack` · `() -> Unit`
+- attribute `isPhone` · `Boolean`
+- attribute `isTv` · `Boolean`
+- attribute `background` · `Color`
+- attribute `panelSurface` · `Color`
+- attribute `controlSurface` · `Color`
+- attribute `mutedText` · `Color`
+- attribute `accent` · `Color`
+- operation `Content()` · `not declared`
+- operation `AuthFormBody(mode: Mode, email: String, onEmailChange: (String) -> Unit, username: String, onUsernameChange: (String) -> Unit, password: String, onPasswordChange: (String) -> Unit, showPassword: Boolean, onTogglePasswordVisibility: () -> Unit, isSubmitting: Boolean, statusText: String?, statusType: MessageType, onSwitchMode: (Mode) -> Unit, onForgotPassword: () -> Unit, onSubmit: () -> Unit, onBack: () -> Unit)` · `not declared`
+- operation `ModeTabBar(activeMode: Mode, enabled: Boolean, onSelectMode: (Mode) -> Unit)` · `not declared`
+- operation `PhoneTabItem(text: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier)` · `not declared`
+- operation `DesktopTabItem(text: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit, modifier: Modifier)` · `not declared`
+- operation `BackIconButton(onClick: () -> Unit, modifier: Modifier)` · `not declared`
+- operation `AuthIconAction(onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector, contentDescription: String)` · `not declared`
+- operation `AuthField(value: String, onValueChange: (String) -> Unit, fieldLabel: String?, placeholder: String, keyboardType: KeyboardType, imeAction: ImeAction, modifier: Modifier, onDone: () -> Unit, visualTransformation: VisualTransformation, trailingIcon: (@Composable () -> Unit)?)` · `not declared`
+- operation `ActionButton(text: String, onClick: () -> Unit, enabled: Boolean, shape: Shape, modifier: Modifier, primary: Boolean, ghost: Boolean)` · `not declared`
+- operation `validateCredentials(mode: Mode, email: String, username: String, password: String)` · `String?`
+- operation `cooldownForAttempts(attempts: Int)` · `Long`
+- operation `formatLabel(key: String, fallback: String, arguments: Pair<String, String>)` · `String`
+- operation `parseAccent(hex: String)` · `Color`
+
+### `com.kenjigames.ivids.home.auth.LoginScreen.Mode`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/LoginScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.LoginScreen.Mode.SignIn`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/LoginScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.LoginScreen.Mode.Register`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/LoginScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.LoginScreen.Mode.Reset`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/LoginScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.LoginScreen.MessageType`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/LoginScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.LoginScreen.MessageType.Error`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/LoginScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.LoginScreen.MessageType.Success`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/LoginScreen.kt)
+
+### `com.kenjigames.ivids.home.auth.LoginScreen.RateLimitState`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/LoginScreen.kt)
+
+- attribute `attempts` · `Int`
+- attribute `lockedUntilEpochMs` · `Long`
+
+### `com.kenjigames.ivids.home.auth.LoginScreen.Companion`
+
+[commonMain](../composeApp/src/commonMain/kotlin/com/kenjigames/ivids/home/auth/LoginScreen.kt)
+
+- attribute `MAX_USERNAME_LENGTH` · `not declared`
+- attribute `MAX_PASSWORD_LENGTH` · `not declared`
+- attribute `MIN_REGISTER_PASSWORD_LENGTH` · `not declared`
+- attribute `EMAIL_REGEX` · `not declared`
+
 ## home.settings
 
 ```mermaid
 classDiagram
-    class K140["AccentColorDialog"]
-    K140 : controller : SettingsController
-    K140 : palette : SettingsPalette
-    K140 : onDismiss : [] -] Unit
-    class K141["AdultContentDialog"]
-    K141 : controller : SettingsController
-    K141 : palette : SettingsPalette
-    K141 : onDismiss : [] -] Unit
-    class K142["AppInfoDialog"]
-    K142 : controller : SettingsController
-    K142 : palette : SettingsPalette
-    K142 : onOpenChangelog : [] -] Unit
-    K142 : onDismiss : [] -] Unit
-    class K143["ReleaseAsset"]
-    K143 : name : String
-    K143 : downloadUrl : String
-    K143 : sizeBytes : Long
-    class K144["AppRelease"]
-    K144 : tagName : String
-    K144 : name : String
-    K144 : body : String
-    K144 : htmlUrl : String
-    K144 : publishedAt : String
-    K144 : prerelease : Boolean
-    K144 : assets : List[ReleaseAsset]
-    class K145["UpdateCheckResult"]
-    class K146["UpdateAvailable"]
-    K146 : release : AppRelease
-    K146 : asset : ReleaseAsset?
-    class K147["UpToDate"]
-    K147 : latestRelease : AppRelease?
-    class K148["DeveloperList"]
-    K148 : releases : List[AppRelease]
-    class K149["Error"]
-    K149 : message : String
-    class K150["AppUpdateClient"]
-    K150 : client : HttpClient?
-    K150 : ownsClient : Boolean
-    K150 : releasesEndpoint : String
-    K150 : fetcher : suspend [String] -] String
-    class K151["Companion"]
-    K151 : RELEASES_ENDPOINT : not declared
-    K151 : REPO_RELEASES_WEB_URL : not declared
-    class K152["ParsedVersion"]
-    K152 : numbers : List[Int]
-    K152 : prerelease : String?
-    class K153["DataSaverDialog"]
-    K153 : controller : SettingsController
-    K153 : palette : SettingsPalette
-    K153 : onDismiss : [] -] Unit
-    class K154["DebridConfigDialog"]
-    K154 : controller : SettingsController
-    K154 : palette : SettingsPalette
-    K154 : onDismiss : [] -] Unit
-    class K155["DelayActionDialog"]
-    K155 : controller : SettingsController
-    K155 : palette : SettingsPalette
-    K155 : onDismiss : [] -] Unit
-    class K156["LanguagePickerDialog"]
-    K156 : controller : SettingsController
-    K156 : palette : SettingsPalette
-    K156 : onDismiss : [] -] Unit
-    class K157["PhoneCategorySubscreen"]
-    class K158["Appearance"]
-    class K159["PlaybackSources"]
-    class K160["Updates"]
-    class K161["SettingsChoiceDialog"]
-    K161 : title : String
-    K161 : options : List[Pair[T, String]]
-    K161 : current : T
-    K161 : controller : SettingsController
-    K161 : palette : SettingsPalette
-    K161 : warningMessage : [[T] -] String?]?
-    K161 : onConfirm : [T] -] Unit
-    K161 : onDismiss : [] -] Unit
-    K161 : widgets : not declared
-    class K162["SettingsComponents"]
-    K162 : palette : SettingsPalette
-    class K163["SettingsUpdateResult"]
-    class K164["Saved"]
-    class K165["Invalid"]
-    K165 : messageKey : String
-    K165 : fallbackMessage : String
-    class K166["SettingsController"]
-    K166 : repository : SettingsRepository
-    K166 : platformLabel : String
-    K166 : installedVersion : String
-    K166 : owner : String
-    K166 : catalogLoader : [[String] -] I18nCatalog]?
-    K166 : onAppearanceChanged : [] -] Unit
-    K166 : globalSettings : not declared
-    K166 : profileSnapshot : not declared
-    K166 : catalog : not declared
-    K166 : accentColorHex : String
-    class K167["Companion"]
-    K167 : MIN_UI_SCALE : not declared
-    K167 : MAX_UI_SCALE : not declared
-    K167 : VALID_UPDATE_MODES : not declared
-    K167 : HEX_COLOR_PATTERN : not declared
-    K167 : HOST_SEGMENT_PATTERN : not declared
-    class K168["SettingsModalRoute"]
-    class K169["Language"]
-    class K170["AccentColor"]
-    class K171["DelayAction"]
-    class K172["AdultContent"]
-    class K173["DataSaver"]
-    class K174["SourceOrder"]
-    class K175["PlayerProviders"]
-    class K176["DebridConfig"]
-    class K177["M3uPlaylists"]
-    class K178["UpdateMode"]
-    class K179["CheckUpdates"]
-    class K180["AppInfo"]
-    class K181["SettingsPalette"]
-    K181 : layout : HomeLayout
-    K181 : accent : Color
-    K181 : isPhone : Boolean
-    K181 : isTv : Boolean
-    K181 : background : Color
-    K181 : sectionSurface : Color
-    K181 : controlSurface : Color
-    K181 : dialogSurface : Color
-    K181 : divider : Color
-    K181 : mutedText : Color
-    K181 : warningBg : Color
-    K181 : warningText : Color
-    K181 : dangerBg : Color
-    K181 : focusBorder : BorderStroke
-    class K182["Companion"]
-    class K183["SettingsScreen"]
-    K183 : controller : SettingsController
-    K183 : layout : HomeLayout
-    K183 : updateClient : AppUpdateClient?
-    K183 : ownsUpdateClient : Boolean
-    K183 : initialTarget : CatalogSettingsTarget?
-    K183 : onOpenDownloadUrl : [[AppRelease, ReleaseAsset?] -] Unit]?
-    K183 : onBack : [] -] Unit
-    K183 : showHeader : Boolean
-    K183 : uiState : SettingsUiState?
-    K183 : desktopListState : LazyListState?
-    K183 : ownState : SettingsUiState
-    class K184["SettingsUiState"]
-    K184 : activeModal : not declared
-    K184 : phoneSubscreen : not declared
-    K184 : hasActiveModal : Boolean
-    K184 : hasPhoneSubscreen : Boolean
-    class K185["SourceListMode"]
-    class K186["PlayerProviders"]
-    class K187["M3uPlaylists"]
-    class K188["SourceListEditorDialog"]
-    K188 : mode : SourceListMode
-    K188 : controller : SettingsController
-    K188 : palette : SettingsPalette
-    K188 : onDismiss : [] -] Unit
-    class K189["SourceOrderDialog"]
-    K189 : controller : SettingsController
-    K189 : palette : SettingsPalette
-    K189 : onDismiss : [] -] Unit
-    class K190["UpdateDialogSection"]
-    class K191["ModeSelector"]
-    class K192["CheckAndReleases"]
-    class K193["UpdateSettingsDialog"]
-    K193 : initialSection : UpdateDialogSection
-    K193 : controller : SettingsController
-    K193 : updateClient : AppUpdateClient
-    K193 : palette : SettingsPalette
-    K193 : onOpenDownloadUrl : [[AppRelease, ReleaseAsset?] -] Unit]?
-    K193 : onDismiss : [] -] Unit
-    class K46["SettingsRepository"]
-    class K23["I18nCatalog"]
-    class K96["HomeLayout"]
-    class K101["CatalogSettingsTarget"]
-    K140 ..> K166 : controller : one declared
-    K140 ..> K181 : palette : one declared
-    K141 ..> K166 : controller : one declared
-    K141 ..> K181 : palette : one declared
-    K142 ..> K166 : controller : one declared
-    K142 ..> K181 : palette : one declared
-    K144 ..> K143 : assets : zero to many declared
-    K146 --|> K145 : declares supertype
-    K146 ..> K144 : release : one declared
-    K146 ..> K143 : asset : zero or one declared
-    K147 --|> K145 : declares supertype
-    K147 ..> K144 : latestRelease : zero or one declared
-    K148 --|> K145 : declares supertype
-    K148 ..> K144 : releases : zero to many declared
-    K149 --|> K145 : declares supertype
-    K153 ..> K166 : controller : one declared
-    K153 ..> K181 : palette : one declared
-    K154 ..> K166 : controller : one declared
-    K154 ..> K181 : palette : one declared
-    K155 ..> K166 : controller : one declared
-    K155 ..> K181 : palette : one declared
-    K156 ..> K166 : controller : one declared
-    K156 ..> K181 : palette : one declared
-    K161 ..> K166 : controller : one declared
-    K161 ..> K181 : palette : one declared
-    K162 ..> K181 : palette : one declared
-    K164 --|> K163 : declares supertype
-    K165 --|> K163 : declares supertype
-    K166 ..> K46 : repository : one declared
-    K166 ..> K23 : initialCatalog : one declared
-    K181 ..> K96 : layout : one declared
-    K183 ..> K166 : controller : one declared
-    K183 ..> K96 : layout : one declared
-    K183 ..> K150 : updateClient : zero or one declared
-    K183 ..> K101 : initialTarget : zero or one declared
-    K183 ..> K184 : uiState : zero or one declared
-    K183 ..> K184 : ownState : one declared
-    K188 ..> K185 : mode : one declared
-    K188 ..> K166 : controller : one declared
-    K188 ..> K181 : palette : one declared
-    K189 ..> K166 : controller : one declared
-    K189 ..> K181 : palette : one declared
-    K193 ..> K190 : initialSection : one declared
-    K193 ..> K166 : controller : one declared
-    K193 ..> K150 : updateClient : one declared
-    K193 ..> K181 : palette : one declared
+    class K194["AccentColorDialog"]
+    K194 : controller : SettingsController
+    K194 : palette : SettingsPalette
+    K194 : onDismiss : [] -] Unit
+    class K195["AdultContentDialog"]
+    K195 : controller : SettingsController
+    K195 : palette : SettingsPalette
+    K195 : onDismiss : [] -] Unit
+    class K196["AppInfoDialog"]
+    K196 : controller : SettingsController
+    K196 : palette : SettingsPalette
+    K196 : onOpenChangelog : [] -] Unit
+    K196 : onDismiss : [] -] Unit
+    class K197["ReleaseAsset"]
+    K197 : name : String
+    K197 : downloadUrl : String
+    K197 : sizeBytes : Long
+    class K198["AppRelease"]
+    K198 : tagName : String
+    K198 : name : String
+    K198 : body : String
+    K198 : htmlUrl : String
+    K198 : publishedAt : String
+    K198 : prerelease : Boolean
+    K198 : assets : List[ReleaseAsset]
+    class K199["UpdateCheckResult"]
+    class K200["UpdateAvailable"]
+    K200 : release : AppRelease
+    K200 : asset : ReleaseAsset?
+    class K201["UpToDate"]
+    K201 : latestRelease : AppRelease?
+    class K202["DeveloperList"]
+    K202 : releases : List[AppRelease]
+    class K203["Error"]
+    K203 : message : String
+    class K204["AppUpdateClient"]
+    K204 : client : HttpClient?
+    K204 : ownsClient : Boolean
+    K204 : releasesEndpoint : String
+    K204 : fetcher : suspend [String] -] String
+    class K205["Companion"]
+    K205 : RELEASES_ENDPOINT : not declared
+    K205 : REPO_RELEASES_WEB_URL : not declared
+    class K206["ParsedVersion"]
+    K206 : numbers : List[Int]
+    K206 : prerelease : String?
+    class K207["DataSaverDialog"]
+    K207 : controller : SettingsController
+    K207 : palette : SettingsPalette
+    K207 : onDismiss : [] -] Unit
+    class K208["DebridConfigDialog"]
+    K208 : controller : SettingsController
+    K208 : palette : SettingsPalette
+    K208 : onDismiss : [] -] Unit
+    class K209["DelayActionDialog"]
+    K209 : controller : SettingsController
+    K209 : palette : SettingsPalette
+    K209 : onDismiss : [] -] Unit
+    class K210["LanguagePickerDialog"]
+    K210 : controller : SettingsController
+    K210 : palette : SettingsPalette
+    K210 : onDismiss : [] -] Unit
+    class K211["PhoneCategorySubscreen"]
+    class K212["Appearance"]
+    class K213["PlaybackSources"]
+    class K214["Updates"]
+    class K215["SettingsChoiceDialog"]
+    K215 : title : String
+    K215 : options : List[Pair[T, String]]
+    K215 : current : T
+    K215 : controller : SettingsController
+    K215 : palette : SettingsPalette
+    K215 : warningMessage : [[T] -] String?]?
+    K215 : onConfirm : [T] -] Unit
+    K215 : onDismiss : [] -] Unit
+    K215 : widgets : not declared
+    class K216["SettingsComponents"]
+    K216 : palette : SettingsPalette
+    class K217["SettingsUpdateResult"]
+    class K218["Saved"]
+    class K219["Invalid"]
+    K219 : messageKey : String
+    K219 : fallbackMessage : String
+    class K220["SettingsController"]
+    K220 : repository : SettingsRepository
+    K220 : platformLabel : String
+    K220 : installedVersion : String
+    K220 : owner : String
+    K220 : catalogLoader : [[String] -] I18nCatalog]?
+    K220 : onAppearanceChanged : [] -] Unit
+    K220 : globalSettings : not declared
+    K220 : profileSnapshot : not declared
+    K220 : catalog : not declared
+    K220 : accentColorHex : String
+    class K221["Companion"]
+    K221 : MIN_UI_SCALE : not declared
+    K221 : MAX_UI_SCALE : not declared
+    K221 : VALID_UPDATE_MODES : not declared
+    K221 : HEX_COLOR_PATTERN : not declared
+    K221 : HOST_SEGMENT_PATTERN : not declared
+    class K222["SettingsModalRoute"]
+    class K223["Language"]
+    class K224["AccentColor"]
+    class K225["DelayAction"]
+    class K226["AdultContent"]
+    class K227["DataSaver"]
+    class K228["SourceOrder"]
+    class K229["PlayerProviders"]
+    class K230["DebridConfig"]
+    class K231["M3uPlaylists"]
+    class K232["UpdateMode"]
+    class K233["CheckUpdates"]
+    class K234["AppInfo"]
+    class K235["SettingsPalette"]
+    K235 : layout : HomeLayout
+    K235 : accent : Color
+    K235 : isPhone : Boolean
+    K235 : isTv : Boolean
+    K235 : background : Color
+    K235 : sectionSurface : Color
+    K235 : controlSurface : Color
+    K235 : dialogSurface : Color
+    K235 : divider : Color
+    K235 : mutedText : Color
+    K235 : warningBg : Color
+    K235 : warningText : Color
+    K235 : dangerBg : Color
+    K235 : focusBorder : BorderStroke
+    class K236["Companion"]
+    class K237["SettingsScreen"]
+    K237 : controller : SettingsController
+    K237 : layout : HomeLayout
+    K237 : updateClient : AppUpdateClient?
+    K237 : ownsUpdateClient : Boolean
+    K237 : initialTarget : CatalogSettingsTarget?
+    K237 : onOpenDownloadUrl : [[AppRelease, ReleaseAsset?] -] Unit]?
+    K237 : onBack : [] -] Unit
+    K237 : showHeader : Boolean
+    K237 : uiState : SettingsUiState?
+    K237 : desktopListState : LazyListState?
+    K237 : ownState : SettingsUiState
+    class K238["SettingsUiState"]
+    K238 : activeModal : not declared
+    K238 : phoneSubscreen : not declared
+    K238 : hasActiveModal : Boolean
+    K238 : hasPhoneSubscreen : Boolean
+    class K239["SourceListMode"]
+    class K240["PlayerProviders"]
+    class K241["M3uPlaylists"]
+    class K242["SourceListEditorDialog"]
+    K242 : mode : SourceListMode
+    K242 : controller : SettingsController
+    K242 : palette : SettingsPalette
+    K242 : onDismiss : [] -] Unit
+    class K243["SourceOrderDialog"]
+    K243 : controller : SettingsController
+    K243 : palette : SettingsPalette
+    K243 : onDismiss : [] -] Unit
+    class K244["UpdateDialogSection"]
+    class K245["ModeSelector"]
+    class K246["CheckAndReleases"]
+    class K247["UpdateSettingsDialog"]
+    K247 : initialSection : UpdateDialogSection
+    K247 : controller : SettingsController
+    K247 : updateClient : AppUpdateClient
+    K247 : palette : SettingsPalette
+    K247 : onOpenDownloadUrl : [[AppRelease, ReleaseAsset?] -] Unit]?
+    K247 : onDismiss : [] -] Unit
+    class K63["SettingsRepository"]
+    class K40["I18nCatalog"]
+    class K114["HomeLayout"]
+    class K126["CatalogSettingsTarget"]
+    K194 ..> K220 : controller : one declared
+    K194 ..> K235 : palette : one declared
+    K195 ..> K220 : controller : one declared
+    K195 ..> K235 : palette : one declared
+    K196 ..> K220 : controller : one declared
+    K196 ..> K235 : palette : one declared
+    K198 ..> K197 : assets : zero to many declared
+    K200 --|> K199 : declares supertype
+    K200 ..> K198 : release : one declared
+    K200 ..> K197 : asset : zero or one declared
+    K201 --|> K199 : declares supertype
+    K201 ..> K198 : latestRelease : zero or one declared
+    K202 --|> K199 : declares supertype
+    K202 ..> K198 : releases : zero to many declared
+    K203 --|> K199 : declares supertype
+    K207 ..> K220 : controller : one declared
+    K207 ..> K235 : palette : one declared
+    K208 ..> K220 : controller : one declared
+    K208 ..> K235 : palette : one declared
+    K209 ..> K220 : controller : one declared
+    K209 ..> K235 : palette : one declared
+    K210 ..> K220 : controller : one declared
+    K210 ..> K235 : palette : one declared
+    K215 ..> K220 : controller : one declared
+    K215 ..> K235 : palette : one declared
+    K216 ..> K235 : palette : one declared
+    K218 --|> K217 : declares supertype
+    K219 --|> K217 : declares supertype
+    K220 ..> K63 : repository : one declared
+    K220 ..> K40 : initialCatalog : one declared
+    K235 ..> K114 : layout : one declared
+    K237 ..> K220 : controller : one declared
+    K237 ..> K114 : layout : one declared
+    K237 ..> K204 : updateClient : zero or one declared
+    K237 ..> K126 : initialTarget : zero or one declared
+    K237 ..> K238 : uiState : zero or one declared
+    K237 ..> K238 : ownState : one declared
+    K242 ..> K239 : mode : one declared
+    K242 ..> K220 : controller : one declared
+    K242 ..> K235 : palette : one declared
+    K243 ..> K220 : controller : one declared
+    K243 ..> K235 : palette : one declared
+    K247 ..> K244 : initialSection : one declared
+    K247 ..> K220 : controller : one declared
+    K247 ..> K204 : updateClient : one declared
+    K247 ..> K235 : palette : one declared
 ```
 
 ### `com.kenjigames.ivids.home.settings.AccentColorDialog`
@@ -6098,216 +6860,216 @@ classDiagram
 
 ```mermaid
 classDiagram
-    class K310["NetworkVodProvider"]
-    K310 : tokenProvider : [owner: String] -] String
-    K310 : client : HttpClient
-    K310 : ownsClient : Boolean
-    K310 : realDebridBaseUrl : String
-    K310 : cacheMutex : not declared
-    K310 : premiumCache : not declared
-    class K311["Companion"]
-    K311 : REAL_DEBRID_API_BASE : not declared
-    K311 : manifestSuffix : not declared
-    K311 : videoFilePattern : not declared
-    class K312["StreamProbeResult"]
-    K312 : ok : Boolean
-    K312 : isHls : Boolean
-    K312 : status : Int?
-    K312 : retryAfter : String?
-    class K313["StreamProbe"]
-    K313 : client : HttpClient
-    K313 : ownsClient : Boolean
-    class K314["Companion"]
-    K314 : headFallbackStatuses : not declared
-    K314 : hlsExtension : not declared
-    K314 : hlsTarget : not declared
-    K314 : videoExtension : not declared
-    K314 : paywallTarget : not declared
-    K314 : htmlPrefix : not declared
-    class K315["VodCandidateRanking"]
-    K315 : directPaywall : not declared
-    K315 : originalAudioOrMulti : not declared
-    K315 : foreignDub : not declared
-    K315 : freeMarker : not declared
-    K315 : originalAudio : not declared
-    K315 : directPlaybackTag : not declared
-    K315 : fullHd : not declared
-    K315 : hd : not declared
-    K315 : freeTrial : not declared
-    K315 : foreignAudio : not declared
-    K315 : progressiveOrHls : not declared
-    K315 : debridFailure : not declared
-    K315 : cachedBadge : not declared
-    K315 : rdDownload : not declared
-    K315 : browserFormat : not declared
-    K315 : browserAudio : not declared
-    K315 : avc : not declared
-    K315 : ultraHd : not declared
-    K315 : heavyAudio : not declared
-    K315 : heavyVideo : not declared
-    K315 : stereoscopic : not declared
-    K315 : quality : not declared
-    K315 : whitespace : not declared
-    K315 : freeBadge : not declared
-    class K316["VodCooldownPolicy"]
-    K316 : nowMillis : [] -] Long
-    K316 : parseHttpDate : [String] -] Long?
-    K316 : limited : not declared
-    class K317["VodTier"]
-    K317 : wireId : String
-    class K318["DirectHttp"]
-    class K319["Embed"]
-    class K320["Debrid"]
-    class K321["Companion"]
-    class K322["VodMediaIdentity"]
-    K322 : tmdbId : String
-    K322 : mediaType : String
-    K322 : imdbId : String
-    K322 : season : Int
-    K322 : episode : Int
-    class K323["VodConfiguration"]
-    K323 : owner : String
-    K323 : order : not declared
-    K323 : servers : List[Source]
-    K323 : playerBase : not declared
-    K323 : selectedEmbed : Source?
-    K323 : addons : not declared
-    K323 : hasDirectAddon : not declared
-    K323 : hasDebridAddon : not declared
-    class K324["VodTierPolicy"]
-    K324 : standard : not declared
-    class K325["VodRawCandidate"]
-    K325 : url : String
-    K325 : name : String
-    K325 : title : String
-    K325 : description : String
-    K325 : providerReference : String?
-    K325 : fileIndex : Int?
-    class K326["VodCandidate"]
-    K326 : tier : VodTier
-    K326 : originalIndex : Int
-    K326 : label : String
-    K326 : score : Int
-    K326 : raw : VodRawCandidate
-    class K327["VodResolvedStream"]
-    K327 : source : StreamSource
-    K327 : hostKey : String
-    class K328["VodCandidateResolution"]
-    class K329["Ready"]
-    K329 : stream : VodResolvedStream
-    class K330["CooledDown"]
-    class K331["Unavailable"]
-    class K332["VodAttempt"]
-    K332 : owner : String
-    K332 : generation : Long
-    K332 : tier : VodTier
-    K332 : index : Int
-    K332 : candidate : VodCandidate
-    K332 : stream : VodResolvedStream
-    K332 : manual : Boolean
-    class K333["VodTierResult"]
-    K333 : tier : VodTier
-    class K334["Native"]
-    K334 : tier : VodTier
-    K334 : candidates : List[VodCandidate]
-    K334 : selectedIndex : Int?
-    K334 : selectedStream : VodResolvedStream?
-    class K335["Embedded"]
-    K335 : servers : List[Source]
-    K335 : selected : Source?
-    K335 : tier : not declared
-    class K336["VodPlaybackPlan"]
-    K336 : owner : String
-    K336 : media : VodMediaIdentity
-    K336 : order : List[VodTier]
-    K336 : results : Map[VodTier, VodTierResult]
-    K336 : active : VodTierResult
-    class K337["VodProviderPort"]
-    class K338["VodHttpDateParser"]
-    K338 : months : not declared
-    K338 : rfc1123 : not declared
-    K338 : rfc850 : not declared
-    K338 : asctime : not declared
-    class K339["VodResolver"]
-    K339 : configuration : VodConfiguration
-    K339 : media : VodMediaIdentity
-    K339 : provider : VodProviderPort
-    K339 : cooldown : VodCooldownPolicy
-    K339 : ownerCurrent : [String] -] Boolean
-    class K340["VodNext"]
-    class K341["Play"]
-    K341 : attempt : VodAttempt
-    class K342["Embed"]
-    K342 : result : VodTierResult.Embedded
-    class K343["ManualFailure"]
-    K343 : candidate : VodCandidate?
-    K343 : status : Int?
-    class K344["TierFailure"]
-    K344 : tier : VodTier
-    K344 : status : Int?
-    class K345["Stale"]
-    class K346["VodRetrySession"]
-    K346 : resolver : VodResolver
-    K346 : owner : not declared
-    K346 : order : not declared
-    K346 : tiers : not declared
-    K346 : initial : not declared
-    K346 : generation : not declared
-    K346 : closed : not declared
-    K346 : started : not declared
-    K346 : active : VodAttempt?
-    K346 : pending : Job?
-    K346 : firstIndex : not declared
-    K346 : directRefreshes : not declared
-    class K39["ProfileSettings"]
-    class K40["Source"]
-    class K308["StreamSource"]
-    K310 --|> K337 : declares supertype
-    K318 --|> K317 : declares supertype
-    K319 --|> K317 : declares supertype
-    K320 --|> K317 : declares supertype
-    K323 ..> K39 : settings : one declared
-    K323 ..> K40 : servers : zero to many declared
-    K323 ..> K40 : selectedEmbed : zero or one declared
-    K326 ..> K317 : tier : one declared
-    K326 ..> K325 : raw : one declared
-    K327 ..> K308 : source : one declared
-    K329 --|> K328 : declares supertype
-    K329 ..> K327 : stream : one declared
-    K330 --|> K328 : declares supertype
-    K331 --|> K328 : declares supertype
-    K332 ..> K317 : tier : one declared
-    K332 ..> K326 : candidate : one declared
-    K332 ..> K327 : stream : one declared
-    K333 ..> K317 : tier : one declared
-    K334 --|> K333 : declares supertype
-    K334 ..> K317 : tier : one declared
-    K334 ..> K326 : candidates : zero to many declared
-    K334 ..> K327 : selectedStream : zero or one declared
-    K335 --|> K333 : declares supertype
-    K335 ..> K40 : servers : zero to many declared
-    K335 ..> K40 : selected : zero or one declared
-    K336 ..> K322 : media : one declared
-    K336 ..> K317 : order : zero to many declared
-    K336 ..> K317 : results : zero to many declared
-    K336 ..> K333 : results : zero to many declared
-    K336 ..> K333 : active : one declared
-    K339 ..> K323 : configuration : one declared
-    K339 ..> K322 : media : one declared
-    K339 ..> K337 : provider : one declared
-    K339 ..> K316 : cooldown : one declared
-    K341 --|> K340 : declares supertype
-    K341 ..> K332 : attempt : one declared
-    K342 --|> K340 : declares supertype
-    K342 ..> K335 : result : one declared
-    K343 --|> K340 : declares supertype
-    K343 ..> K326 : candidate : zero or one declared
-    K344 --|> K340 : declares supertype
-    K344 ..> K317 : tier : one declared
-    K345 --|> K340 : declares supertype
-    K346 ..> K339 : resolver : one declared
-    K346 ..> K336 : plan : one declared
-    K346 ..> K332 : active : zero or one declared
+    class K364["NetworkVodProvider"]
+    K364 : tokenProvider : [owner: String] -] String
+    K364 : client : HttpClient
+    K364 : ownsClient : Boolean
+    K364 : realDebridBaseUrl : String
+    K364 : cacheMutex : not declared
+    K364 : premiumCache : not declared
+    class K365["Companion"]
+    K365 : REAL_DEBRID_API_BASE : not declared
+    K365 : manifestSuffix : not declared
+    K365 : videoFilePattern : not declared
+    class K366["StreamProbeResult"]
+    K366 : ok : Boolean
+    K366 : isHls : Boolean
+    K366 : status : Int?
+    K366 : retryAfter : String?
+    class K367["StreamProbe"]
+    K367 : client : HttpClient
+    K367 : ownsClient : Boolean
+    class K368["Companion"]
+    K368 : headFallbackStatuses : not declared
+    K368 : hlsExtension : not declared
+    K368 : hlsTarget : not declared
+    K368 : videoExtension : not declared
+    K368 : paywallTarget : not declared
+    K368 : htmlPrefix : not declared
+    class K369["VodCandidateRanking"]
+    K369 : directPaywall : not declared
+    K369 : originalAudioOrMulti : not declared
+    K369 : foreignDub : not declared
+    K369 : freeMarker : not declared
+    K369 : originalAudio : not declared
+    K369 : directPlaybackTag : not declared
+    K369 : fullHd : not declared
+    K369 : hd : not declared
+    K369 : freeTrial : not declared
+    K369 : foreignAudio : not declared
+    K369 : progressiveOrHls : not declared
+    K369 : debridFailure : not declared
+    K369 : cachedBadge : not declared
+    K369 : rdDownload : not declared
+    K369 : browserFormat : not declared
+    K369 : browserAudio : not declared
+    K369 : avc : not declared
+    K369 : ultraHd : not declared
+    K369 : heavyAudio : not declared
+    K369 : heavyVideo : not declared
+    K369 : stereoscopic : not declared
+    K369 : quality : not declared
+    K369 : whitespace : not declared
+    K369 : freeBadge : not declared
+    class K370["VodCooldownPolicy"]
+    K370 : nowMillis : [] -] Long
+    K370 : parseHttpDate : [String] -] Long?
+    K370 : limited : not declared
+    class K371["VodTier"]
+    K371 : wireId : String
+    class K372["DirectHttp"]
+    class K373["Embed"]
+    class K374["Debrid"]
+    class K375["Companion"]
+    class K376["VodMediaIdentity"]
+    K376 : tmdbId : String
+    K376 : mediaType : String
+    K376 : imdbId : String
+    K376 : season : Int
+    K376 : episode : Int
+    class K377["VodConfiguration"]
+    K377 : owner : String
+    K377 : order : not declared
+    K377 : servers : List[Source]
+    K377 : playerBase : not declared
+    K377 : selectedEmbed : Source?
+    K377 : addons : not declared
+    K377 : hasDirectAddon : not declared
+    K377 : hasDebridAddon : not declared
+    class K378["VodTierPolicy"]
+    K378 : standard : not declared
+    class K379["VodRawCandidate"]
+    K379 : url : String
+    K379 : name : String
+    K379 : title : String
+    K379 : description : String
+    K379 : providerReference : String?
+    K379 : fileIndex : Int?
+    class K380["VodCandidate"]
+    K380 : tier : VodTier
+    K380 : originalIndex : Int
+    K380 : label : String
+    K380 : score : Int
+    K380 : raw : VodRawCandidate
+    class K381["VodResolvedStream"]
+    K381 : source : StreamSource
+    K381 : hostKey : String
+    class K382["VodCandidateResolution"]
+    class K383["Ready"]
+    K383 : stream : VodResolvedStream
+    class K384["CooledDown"]
+    class K385["Unavailable"]
+    class K386["VodAttempt"]
+    K386 : owner : String
+    K386 : generation : Long
+    K386 : tier : VodTier
+    K386 : index : Int
+    K386 : candidate : VodCandidate
+    K386 : stream : VodResolvedStream
+    K386 : manual : Boolean
+    class K387["VodTierResult"]
+    K387 : tier : VodTier
+    class K388["Native"]
+    K388 : tier : VodTier
+    K388 : candidates : List[VodCandidate]
+    K388 : selectedIndex : Int?
+    K388 : selectedStream : VodResolvedStream?
+    class K389["Embedded"]
+    K389 : servers : List[Source]
+    K389 : selected : Source?
+    K389 : tier : not declared
+    class K390["VodPlaybackPlan"]
+    K390 : owner : String
+    K390 : media : VodMediaIdentity
+    K390 : order : List[VodTier]
+    K390 : results : Map[VodTier, VodTierResult]
+    K390 : active : VodTierResult
+    class K391["VodProviderPort"]
+    class K392["VodHttpDateParser"]
+    K392 : months : not declared
+    K392 : rfc1123 : not declared
+    K392 : rfc850 : not declared
+    K392 : asctime : not declared
+    class K393["VodResolver"]
+    K393 : configuration : VodConfiguration
+    K393 : media : VodMediaIdentity
+    K393 : provider : VodProviderPort
+    K393 : cooldown : VodCooldownPolicy
+    K393 : ownerCurrent : [String] -] Boolean
+    class K394["VodNext"]
+    class K395["Play"]
+    K395 : attempt : VodAttempt
+    class K396["Embed"]
+    K396 : result : VodTierResult.Embedded
+    class K397["ManualFailure"]
+    K397 : candidate : VodCandidate?
+    K397 : status : Int?
+    class K398["TierFailure"]
+    K398 : tier : VodTier
+    K398 : status : Int?
+    class K399["Stale"]
+    class K400["VodRetrySession"]
+    K400 : resolver : VodResolver
+    K400 : owner : not declared
+    K400 : order : not declared
+    K400 : tiers : not declared
+    K400 : initial : not declared
+    K400 : generation : not declared
+    K400 : closed : not declared
+    K400 : started : not declared
+    K400 : active : VodAttempt?
+    K400 : pending : Job?
+    K400 : firstIndex : not declared
+    K400 : directRefreshes : not declared
+    class K56["ProfileSettings"]
+    class K57["Source"]
+    class K362["StreamSource"]
+    K364 --|> K391 : declares supertype
+    K372 --|> K371 : declares supertype
+    K373 --|> K371 : declares supertype
+    K374 --|> K371 : declares supertype
+    K377 ..> K56 : settings : one declared
+    K377 ..> K57 : servers : zero to many declared
+    K377 ..> K57 : selectedEmbed : zero or one declared
+    K380 ..> K371 : tier : one declared
+    K380 ..> K379 : raw : one declared
+    K381 ..> K362 : source : one declared
+    K383 --|> K382 : declares supertype
+    K383 ..> K381 : stream : one declared
+    K384 --|> K382 : declares supertype
+    K385 --|> K382 : declares supertype
+    K386 ..> K371 : tier : one declared
+    K386 ..> K380 : candidate : one declared
+    K386 ..> K381 : stream : one declared
+    K387 ..> K371 : tier : one declared
+    K388 --|> K387 : declares supertype
+    K388 ..> K371 : tier : one declared
+    K388 ..> K380 : candidates : zero to many declared
+    K388 ..> K381 : selectedStream : zero or one declared
+    K389 --|> K387 : declares supertype
+    K389 ..> K57 : servers : zero to many declared
+    K389 ..> K57 : selected : zero or one declared
+    K390 ..> K376 : media : one declared
+    K390 ..> K371 : order : zero to many declared
+    K390 ..> K371 : results : zero to many declared
+    K390 ..> K387 : results : zero to many declared
+    K390 ..> K387 : active : one declared
+    K393 ..> K377 : configuration : one declared
+    K393 ..> K376 : media : one declared
+    K393 ..> K391 : provider : one declared
+    K393 ..> K370 : cooldown : one declared
+    K395 --|> K394 : declares supertype
+    K395 ..> K386 : attempt : one declared
+    K396 --|> K394 : declares supertype
+    K396 ..> K389 : result : one declared
+    K397 --|> K394 : declares supertype
+    K397 ..> K380 : candidate : zero or one declared
+    K398 --|> K394 : declares supertype
+    K398 ..> K371 : tier : one declared
+    K399 --|> K394 : declares supertype
+    K400 ..> K393 : resolver : one declared
+    K400 ..> K390 : plan : one declared
+    K400 ..> K386 : active : zero or one declared
 ```
 
 ### `com.kenjigames.ivids.player.vod.NetworkVodProvider`

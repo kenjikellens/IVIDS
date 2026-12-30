@@ -21,6 +21,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -170,7 +172,7 @@ class SearchUiTest {
             waitForIdle()
             onNodeWithContentDescription(label("search.searchCountries", "Search countries...")).performTextInput("Japan")
             waitForIdle()
-            onNodeWithText("Japan").performClick()
+            onAllNodesWithText("Japan").onLast().performClick()
             waitForIdle()
             onNodeWithText("Japan").assertIsDisplayed()
 

@@ -42,7 +42,9 @@ internal class CatalogPlaylistView(private val coordinator: CatalogPlaylistCoord
             HomeLayout.Desktop -> (viewport * .017f).coerceIn(16.dp, 28.dp)
         }
         val gridFocus = remember { FocusRequester() }
-        if (list == null && !compact) LaunchedEffect(owner.id) { gridFocus.requestFocus() }
+        if (list == null && !compact && lists.isNotEmpty()) LaunchedEffect(owner.id, lists.size) {
+            runCatching { gridFocus.requestFocus() }
+        }
         Column(Modifier.fillMaxSize().padding(horizontal = horizontal, vertical = if (compact) 0.dp else 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             if (list == null) {

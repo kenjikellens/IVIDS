@@ -179,7 +179,6 @@ class SearchToolbarView(
             shape = shape,
             color = containerColor,
             border = BorderStroke(borderWidth, borderColor),
-            interactionSource = hoverInteraction,
             modifier = modifier
                 .heightIn(min = fieldHeight)
                 .hoverable(hoverInteraction)

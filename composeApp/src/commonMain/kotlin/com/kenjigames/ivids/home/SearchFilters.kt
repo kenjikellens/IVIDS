@@ -861,7 +861,6 @@ class SearchDialog(
             shape = RoundedCornerShape(10.dp),
             color = containerColor,
             border = BorderStroke(2.dp, borderColor),
-            interactionSource = hoverInteraction,
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 44.dp)

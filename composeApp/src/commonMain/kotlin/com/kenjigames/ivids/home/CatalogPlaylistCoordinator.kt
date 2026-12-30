@@ -154,6 +154,17 @@ internal class CatalogPlaylistCoordinator(private val library: CatalogLibraryPor
         return PlaylistMoveReceipt(owner,shown.id,PlaylistMediaKey.of(shown.items[from]),to,actual.items.toList())
     }
 
+    /** Removes all saved recent searches for this installation and adopts the refreshed profile. */
+    suspend fun clearRecents() {
+        try {
+            adopt(library.clearRecents())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            writeError = true
+        }
+    }
+
     private suspend fun mutate(owner: String, listId: String, expected: PlaylistDialog?,
                                stillCurrent: () -> Boolean = { true }, change: (Playlist?) -> Playlist?): Boolean {
         if (busy || profile?.id != owner) return false

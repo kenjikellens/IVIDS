@@ -306,6 +306,17 @@ class LibraryStore(private val driver: SqlDriver, private val publish: ((JsonObj
         }
     }
 
+    /** Ensures [id] exists in `profile`, updates its metadata, and activates it in `installation`. */
+    fun switchActiveProfile(id: String, name: String, color: String? = null) = database.transaction {
+        require(id.isNotBlank())
+        val safeName = name.ifBlank { if (id == Profile.GUEST_ID) "Guest" else id }
+        ensureStandaloneGuest(id)
+        sql.ensureProfile(id, safeName, color)
+        sql.updateProfileMetadata(safeName, color, id)
+        sql.initialize(id, "en", "manual", "1.0", 100L)
+        sql.updateInstallationSettings(id, null, null, null, null)
+    }
+
     /** Reads only the active owner's collections for the catalog. */
     fun activeProfile(): CatalogProfile = database.transactionWithResult {
         val owner = activeId()

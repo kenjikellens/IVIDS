@@ -161,7 +161,7 @@ class AuthAndAccountUiTest {
             onNodeWithTag("login_password").performTextClearance()
             onNodeWithTag("login_password").performTextInput("valid-pass-1")
             onNodeWithTag("login_submit").performClick()
-            waitUntil(3_000L) { authenticated != null }
+            waitUntil(timeoutMillis = 3_000L) { authenticated != null }
             assertEquals("UiTester", authenticated?.session?.username)
         } finally {
             service.close()
@@ -242,14 +242,14 @@ class AuthAndAccountUiTest {
             onNodeWithText("Kenji").assertIsDisplayed()
             onNodeWithText("K").assertIsDisplayed()
             onNodeWithText("kenji@example.com").assertIsDisplayed()
-            waitUntil(3_000L) {
+            waitUntil(timeoutMillis = 3_000L) {
                 runCatching { onNodeWithText("Email not verified").assertIsDisplayed() }.isSuccess
             }
 
             // Click Resend verification email -> shows requested message and enters 60s disabled cooldown.
             onNodeWithTag("account_resend_verification").assertIsEnabled()
             onNodeWithTag("account_resend_verification").performClick()
-            waitUntil(3_000L) {
+            waitUntil(timeoutMillis = 3_000L) {
                 runCatching {
                     onNodeWithText("Verification email requested for kenji@example.com. Check your inbox and spam.")
                         .assertIsDisplayed()

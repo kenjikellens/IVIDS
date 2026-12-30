@@ -15,11 +15,14 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.kenjigames.ivids.data.AndroidLibrary
 import com.kenjigames.ivids.data.AndroidSecurePreferenceStore
+import com.kenjigames.ivids.data.CloudAccountSession
+import com.kenjigames.ivids.data.CloudAuthService
 import com.kenjigames.ivids.data.HistoryEntry
 import com.kenjigames.ivids.data.I18nCatalog
 import com.kenjigames.ivids.data.Media
 import com.kenjigames.ivids.data.Profile
 import com.kenjigames.ivids.data.SettingsRepository
+import com.kenjigames.ivids.home.auth.LoginScreen
 import com.kenjigames.ivids.home.settings.AppRelease
 import com.kenjigames.ivids.home.settings.ReleaseAsset
 import com.kenjigames.ivids.home.settings.SettingsController
@@ -42,6 +45,7 @@ class AndroidHome(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val secureStore = AndroidSecurePreferenceStore(activity)
     private val settingsRepository = SettingsRepository(library.installationPort(), secureStore)
+    private val authService = CloudAuthService(secureStore, languageProvider = { settingsRepository.loadGlobal().language })
     private var screen: CatalogScreen? = null
     private var client: CatalogService? = null
     private var view: ComposeView? = null
@@ -99,7 +103,9 @@ class AndroidHome(
                     val rowsConfig = settings["rows"] as? JsonObject
 
                     val (ownerId, service, labels, fallbackLabels, i18n, settingsController) = withContext(Dispatchers.IO) {
-                        val activeOwner = runCatching { library.withStore { it.activeId() } }.getOrDefault(Profile.GUEST_ID)
+                        authService.restoreSession()
+                        val activeOwner = authService.currentSession()?.pushId?.ifBlank { Profile.GUEST_ID }
+                            ?: runCatching { library.withStore { it.activeId() } }.getOrDefault(Profile.GUEST_ID)
                         val globalSettings = settingsRepository.loadGlobal()
                         val profileSnapshot = settingsRepository.loadProfile(activeOwner)
                         val language = globalSettings.language.ifBlank { preferences.language }
@@ -150,7 +156,9 @@ class AndroidHome(
                                 includePlaybackExternalId = true, dataSaver = saver
                             ).also { client = it }
                         },
-                        initialSection = initialSection
+                        initialSection = initialSection,
+                        cloudAuthService = authService,
+                        onCloudSessionChanged = ::handleCloudSessionChanged
                     )
                     resume = null
                     screen = catalog
@@ -292,8 +300,24 @@ class AndroidHome(
         screen?.openSettingsTarget(target)
     }
 
+    /** Synchronizes the local profile database row whenever cloud authentication changes. */
+    private fun handleCloudSessionChanged(session: CloudAccountSession?) {
+        val nextOwner = session?.pushId?.ifBlank { Profile.GUEST_ID } ?: Profile.GUEST_ID
+        activeOwnerId = nextOwner
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                library.withStore { store ->
+                    store.switchActiveProfile(nextOwner, session?.username ?: "Guest", session?.accentColor)
+                    store.activeProfile()
+                }
+            }
+        }
+    }
+
     /** Forwards an explicit sign-out action to the same original-profile boundary as settings. */
     override fun signOut() {
+        authService.signOut()
+        handleCloudSessionChanged(null)
         val revision = settingsRevision ?: return
         resume = screen?.returnState()
         hide()
@@ -317,6 +341,18 @@ class AndroidHome(
         }
         if (route == "settings" && screen != null) {
             screen?.openSettingsTarget(null)
+            return
+        }
+        if (route == "login" && screen != null) {
+            screen?.openLogin(LoginScreen.Mode.SignIn)
+            return
+        }
+        if (route == "register" && screen != null) {
+            screen?.openLogin(LoginScreen.Mode.Register)
+            return
+        }
+        if (route == "account" && screen != null) {
+            screen?.open(HomeDestination.Account)
             return
         }
         dispatch(route, title, season, episode, trailer, null)
@@ -369,6 +405,7 @@ class AndroidHome(
     /** Releases activity-owned resources. */
     fun close() {
         scope.cancel()
+        authService.close()
         hide()
     }
 }

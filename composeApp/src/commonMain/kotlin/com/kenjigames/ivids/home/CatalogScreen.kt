@@ -26,6 +26,8 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import com.kenjigames.ivids.data.*
+import com.kenjigames.ivids.home.auth.AccountScreen
+import com.kenjigames.ivids.home.auth.LoginScreen
 import com.kenjigames.ivids.home.settings.AppRelease
 import com.kenjigames.ivids.home.settings.ReleaseAsset
 import com.kenjigames.ivids.home.settings.SettingsController
@@ -64,13 +66,32 @@ class CatalogScreen(
     private val onPlayVod: ((CatalogDetails, Int?, Int?) -> Unit)? = null,
     private val onPlayTrailer: ((HomeTitle, String) -> Unit)? = null,
     private val serviceFactory: ((language: String, includeAdult: Boolean, dataSaver: Boolean) -> CatalogService)? = null,
-    initialSection: HomeDestination? = null
+    initialSection: HomeDestination? = null,
+    private val cloudAuthService: CloudAuthService? = null,
+    private val onCloudSessionChanged: ((CloudAccountSession?) -> Unit)? = null
 ) : HomeNavigation {
     private var service by mutableStateOf(initialService)
     private var activeScope: CoroutineScope? = null
     private val actionGate = ActionDelayGate()
     private val settingsUiState = SettingsUiState()
-    private val profileScreen = ProfileScreen(ProfileSettingsEditor(profileInput, navigation), navigation, ::label)
+    private var loginMode by mutableStateOf<LoginScreen.Mode?>(null)
+    private val profileScreen = ProfileScreen(
+        editor = ProfileSettingsEditor(profileInput, navigation),
+        navigation = navigation,
+        label = ::label,
+        onOpenLogin = cloudAuthService?.let {
+            { register -> openLogin(if (register) LoginScreen.Mode.Register else LoginScreen.Mode.SignIn) }
+        },
+        onOpenAccount = cloudAuthService?.let { { open(HomeDestination.Account) } },
+        cloudAccountName = cloudAuthService?.let { { it.currentSession()?.username } },
+        onSignOutAccount = cloudAuthService?.let { svc ->
+            {
+                svc.signOut()
+                onCloudSessionChanged?.invoke(null)
+                refreshLibrary()
+            }
+        }
+    )
     private val mobileSettings = MobileSettingsDirectory(::label) { target ->
         if (settingsController != null) openSettingsTarget(target) else navigation.openSettings(target)
     }
@@ -157,12 +178,22 @@ class CatalogScreen(
         libraryRefreshTick++
     }
 
+    /** Opens the native Kotlin login or registration view when [cloudAuthService] is attached. */
+    fun openLogin(mode: LoginScreen.Mode = LoginScreen.Mode.SignIn) {
+        if (cloudAuthService != null) {
+            loginMode = mode
+        } else {
+            navigation.leave(if (mode == LoginScreen.Mode.Register) "register" else "login")
+        }
+    }
+
     /** Opens the catalog section or hands an existing route to its owning application. */
     override fun open(destination: HomeDestination) {
         if (!actionGate.tryAcquire(settingsController?.globalSettings?.delayAction ?: 0)) return
         when (destination) {
             HomeDestination.Home, HomeDestination.Movies, HomeDestination.Series, HomeDestination.Search,
             HomeDestination.Playlists, HomeDestination.Account, HomeDestination.Settings -> {
+                loginMode = null
                 if (destination == section && selected == null) return
                 if (destination != HomeDestination.Home) restore = null
                 if (destination != HomeDestination.Settings) pendingSettingsTarget = null
@@ -196,12 +227,15 @@ class CatalogScreen(
     fun back() {
         failed = false
         when {
+            loginMode != null -> loginMode = null
             section == HomeDestination.Settings && settingsUiState.handleBack() -> Unit
             playlistView.dismissOptions() -> Unit
             playlists.dismiss() -> Unit
             filtering -> filtering = false
-            season != null -> season = null
-            selected != null -> selected = null
+            selected != null -> {
+                selected = null
+                season = null
+            }
             listId != null -> playlists.select(null)
             section != HomeDestination.Home -> open(HomeDestination.Home)
             else -> navigation.leave("back")
@@ -366,7 +400,27 @@ class CatalogScreen(
                     if (item != null) screenFocus.requestFocus()
                 }
                 val catalog = catalogs[currentSection]
-                if (!failed && item == null && catalog != null && currentSection in BrowseSections) {
+                val activeLoginMode = loginMode
+                val auth = cloudAuthService
+                val activeAccentHex = settingsController?.accentColorHex ?: "#46d369"
+                if (activeLoginMode != null && auth != null) {
+                    val rememberedLogin = remember(auth, layout, activeAccentHex, activeLoginMode) {
+                        LoginScreen(
+                            authService = auth,
+                            layout = layout,
+                            label = ::label,
+                            accentColorHex = activeAccentHex,
+                            initialMode = activeLoginMode,
+                            onAuthenticated = { result ->
+                                loginMode = null
+                                onCloudSessionChanged?.invoke(result.session)
+                                refreshLibrary()
+                            },
+                            onBack = { loginMode = null }
+                        )
+                    }
+                    rememberedLogin.Content()
+                } else if (!failed && item == null && catalog != null && currentSection in BrowseSections) {
                     CatalogueRows(catalog, currentSection)
                 } else navigationView.Shell(currentSection, screenFocus, detail = item != null || listId != null) { viewport ->
                     Box(Modifier.fillMaxSize()) {
@@ -378,9 +432,27 @@ class CatalogScreen(
                             currentSection == HomeDestination.Playlists -> profile?.let { playlistView.Content(it, viewport, scope) }
                             currentSection == HomeDestination.Search -> Browse()
                             currentSection == HomeDestination.Account -> {
-                                Column(Modifier.fillMaxSize().padding(16.dp)) {
-                                    Header(label("account.title", "Account"))
-                                    profileScreen.Account(::open)
+                                if (auth != null) {
+                                    val rememberedAccount = remember(auth, layout, activeAccentHex) {
+                                        AccountScreen(
+                                            authService = auth,
+                                            layout = layout,
+                                            label = ::label,
+                                            accentColorHex = activeAccentHex,
+                                            onSignIn = { openLogin(LoginScreen.Mode.SignIn) },
+                                            onCreateAccount = { openLogin(LoginScreen.Mode.Register) },
+                                            onSignedOut = {
+                                                onCloudSessionChanged?.invoke(null)
+                                                refreshLibrary()
+                                            }
+                                        )
+                                    }
+                                    rememberedAccount.Content()
+                                } else {
+                                    Column(Modifier.fillMaxSize().padding(16.dp)) {
+                                        Header(label("account.title", "Account"))
+                                        profileScreen.Account(::open)
+                                    }
                                 }
                             }
                             currentSection == HomeDestination.Settings -> {
@@ -456,21 +528,28 @@ class CatalogScreen(
         }
     }
 
-    /** Displays live catalog results with a paginated grid and keyboard navigation. */
+    /** Displays live catalog results with the styled search toolbar, filters modal, and poster grid. */
     @Composable
     private fun Browse() {
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Header(label("search.title", section.name))
             if (section == HomeDestination.Search) {
                 val focus = remember { FocusRequester() }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(query, { query = it; page = 1; restore = null }, singleLine = true,
-                        placeholder = { Text(label("search.placeholder", "Search")) },
-                        modifier = Modifier.weight(1f).focusRequester(focus))
-                    TextButton(onClick = { filtering = true }) { Text(label("search.filters", "Filters")) }
-                }
+                val scope = rememberCoroutineScope()
+                val toolbar = remember(layout, accent) { SearchToolbarView(layout, accent, ::label) }
+                toolbar.Content(
+                    query = query,
+                    activeFilterCount = filters.activeCount(),
+                    recentSearches = profile?.recentSearches.orEmpty(),
+                    onQueryChange = { query = it; page = 1; restore = null },
+                    onSearch = { page = 1; lastBrowse = null; retry++ },
+                    onOpenFilters = { filtering = true },
+                    onSelectRecent = { term -> query = term; page = 1 },
+                    onClearRecents = { scope.launch { playlists.clearRecents() } },
+                    searchFocusRequester = focus
+                )
                 if (filtering) {
-                    val dialog = remember { SearchDialog(service, ::label) }
+                    val dialog = remember(service, layout, accent) { SearchDialog(service, ::label, layout, accent) }
                     dialog.Content(filters, {
                         filters = it
                         lastBrowse = null
@@ -479,13 +558,6 @@ class CatalogScreen(
                     }, { filtering = false })
                 }
                 LaunchedEffect(Unit) { if (restore == null) focus.requestFocus() }
-                if (query.isBlank()) {
-                    LazyRow {
-                        items(profile?.recentSearches.orEmpty()) { term ->
-                            TextButton(onClick = { query = term; page = 1 }) { Text(term) }
-                        }
-                    }
-                }
             }
             CatalogSearchResults.Content(results, more, loading, query.trim().length != 1,
                 layout, grid, restore, section != HomeDestination.Search, ::label, ::details,
@@ -493,80 +565,47 @@ class CatalogScreen(
         }
     }
 
-    /** Uses actual season and episode numbers when handing playback to the app. */
+    /** Renders full title details, tabs, trailers, cast, recommendations, and episodes natively. */
     @Composable
     private fun Details(info: CatalogDetails) {
-        val current = season
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Header(info.title.title)
-            LazyColumn(state = if (current == null) detailsScroll else episodeScroll,
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (current == null) {
-                    item { Text(info.metadata) }
-                    item { Text(info.description.ifBlank { label("details.noDescription", "No description") }) }
-                    val watched = profile?.history?.firstOrNull {
-                        it.media.id == info.title.id && it.media.mediaType == info.title.type
-                    }
-                    if (watched?.season != null && watched.episode != null) {
-                        item {
-                            Button(onClick = { onPlayVod?.invoke(info, watched.season, watched.episode) ?: navigation.play(info, watched.season, watched.episode) }) {
-                                Text(label("details.resume", "Resume") + " · S${watched.season} E${watched.episode}")
-                            }
-                        }
-                    }
-                    item {
-                        OutlinedButton(onClick = { playlists.choose(info) }, enabled = profile != null && !playlists.busy) {
-                            Text(label("details.addToPlaylist", "Add to playlist"))
-                        }
-                    }
-                    if (info.title.type == "movie") item {
-                        Button(onClick = { onPlayVod?.invoke(info, null, null) ?: navigation.play(info) }) { Text(label("details.play", "Play")) }
-                    }
-                    info.trailer?.let { key ->
-                        item {
-                            OutlinedButton(onClick = { onPlayTrailer?.invoke(info.title, key) ?: navigation.leave("trailer", info.title, trailer = key) }) {
-                                Text(label("details.watchTrailer", "Watch trailer"))
-                            }
-                        }
-                    }
-                    if (info.title.type == "tv" && info.seasons.isEmpty()) item {
-                        Text(label("details.noSeasons", "No seasons available"))
-                    }
-                    items(info.seasons) { number ->
-                        Button(onClick = { episodes = emptyList(); episodeScroll = LazyListState(); season = number }) {
-                            Text(label("details.season", "Season") + " " + number)
-                        }
-                    }
-                    if (info.cast.isNotEmpty()) item {
-                        Text(label("details.castAndCrew", "Cast"))
-                        Text(info.cast.joinToString(" · "))
-                    }
-                    if (info.recommendations.isNotEmpty()) item {
-                        Text(label("details.recommendations", "Recommendations"))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            items(info.recommendations, key = { it.id }) { title ->
-                                Surface(onClick = { details(title) }) {
-                                    AsyncImage(title.image, title.title, Modifier.width(128.dp).aspectRatio(2f / 3f),
-                                        contentScale = ContentScale.Crop)
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    if (episodes.isEmpty() && !loading) item { Text(label("details.noEpisodes", "No episodes")) }
-                    items(episodes, key = { it.number }) { episode ->
-                        Surface(onClick = { onPlayVod?.invoke(info, current, episode.number) ?: navigation.play(info, current, episode.number) }) {
-                            Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                AsyncImage(episode.image, null, Modifier.width(120.dp).aspectRatio(16f / 9f))
-                                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                                    Text("${episode.number}. ${episode.title}")
-                                    Text(episode.description, maxLines = 3)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+        val watched = profile?.history?.firstOrNull {
+            it.media.id == info.title.id && it.media.mediaType == info.title.type
         }
+        val detailsView = remember(layout, accent, service) {
+            MediaDetailsView(layout = layout, accent = accent, label = ::label, imageUrl = service::image)
+        }
+        detailsView.Content(
+            details = info,
+            episodes = episodes,
+            selectedSeason = season,
+            episodesLoading = loading,
+            watchedSeason = watched?.season,
+            watchedEpisode = watched?.episode,
+            playlistEnabled = profile != null && !playlists.busy,
+            scrollState = detailsScroll,
+            onBack = { back() },
+            onPlay = { s, e -> onPlayVod?.invoke(info, s, e) ?: navigation.play(info, s, e) },
+            onPlayTrailer = { ytKey ->
+                onPlayTrailer?.invoke(info.title, ytKey) ?: navigation.leave("trailer", info.title, trailer = ytKey)
+            },
+            onAddToPlaylist = { playlists.choose(info) },
+            onSelectSeason = { chosen ->
+                if (season != chosen) {
+                    episodes = emptyList()
+                    episodeScroll = LazyListState()
+                    season = chosen
+                }
+            },
+            onSelectTitle = ::details,
+            onGenreClick = { genre ->
+                filters = SearchFilters(types = setOf(info.title.type), genres = setOf(genre.id))
+                section = HomeDestination.Search
+                selected = null
+                season = null
+                lastBrowse = null
+                page = 1
+                results = emptyList()
+            }
+        )
     }
 }
