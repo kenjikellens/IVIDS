@@ -41,6 +41,7 @@ export class StreamOptionsDrawer {
         this.onRender = onRender;
         this.activeSubmenu = null;
         this.lastCategoryKey = null;
+        this.notice = '';
     }
 
     /**
@@ -60,6 +61,7 @@ export class StreamOptionsDrawer {
      */
     open() {
         if (!this.panelEl) return;
+        this.notice = '';
         this.activeSubmenu = null;
         if (typeof this.onOpen === 'function') this.onOpen();
         this.render();
@@ -89,6 +91,7 @@ export class StreamOptionsDrawer {
      */
     close(restoreFocus = false) {
         if (!this.panelEl) return;
+        this.notice = '';
         this.activeSubmenu = null;
         this.anchorBtnEl?.setAttribute('aria-expanded', 'false');
         if (this.useModalClass) {
@@ -100,6 +103,21 @@ export class StreamOptionsDrawer {
             SpatialNav.setFocus(this.anchorBtnEl);
         }
         if (typeof this.onClose === 'function') this.onClose();
+    }
+
+    /** Opens the requested group and focuses an exact option after a failed manual attempt. */
+    showAttemptFailure(categoryKey, value, message) {
+        if (!this.isOpen()) this.open();
+        const category = this.getCategories?.().find(item => item.key === categoryKey && !item.isDirectAction);
+        if (!category || !this.optionsEl) return;
+        this.activeSubmenu = categoryKey;
+        this.lastCategoryKey = categoryKey;
+        this.notice = message;
+        this.render();
+        const index = category.options.findIndex(item => item.value === value);
+        const next = index < 0 ? this.backBtnEl
+            : this.optionsEl.querySelector(`.${this.itemBaseClass}[data-opt-idx="${index}"]`);
+        if (next) SpatialNav.setFocus(next);
     }
 
     /**
@@ -123,6 +141,7 @@ export class StreamOptionsDrawer {
         if (this.activeSubmenu) {
             const prevCat = this.activeSubmenu;
             this.activeSubmenu = null;
+            this.notice = '';
             this.render();
             const catBtn = this.optionsEl?.querySelector(`.${this.itemBaseClass}[data-submenu="${prevCat}"]`)
                 || this.optionsEl?.querySelector(`.${this.itemBaseClass}.focusable`);
@@ -193,6 +212,13 @@ export class StreamOptionsDrawer {
         }
 
         this.optionsEl.innerHTML = activeCategory.options.map((opt, idx) => this._buildOptionHtml(activeCategory, opt, idx)).join('');
+        if (this.notice) {
+            const status = document.createElement('p');
+            status.className = 'empty-state__text';
+            status.setAttribute('role', 'status');
+            status.textContent = this.notice;
+            this.optionsEl.prepend(status);
+        }
         if (this.panelEl) SpatialNav.ensureTabindex(this.panelEl);
         this.optionsEl.querySelectorAll(`.${this.itemBaseClass}[data-opt-idx]`).forEach(btn => {
             btn.onclick = (e) => {
@@ -200,6 +226,7 @@ export class StreamOptionsDrawer {
                 const idx = Number(btn.dataset.optIdx);
                 const picked = activeCategory.options[idx];
                 if (picked && typeof picked.onPick === 'function') {
+                    this.notice = '';
                     const result = picked.onPick();
                     if (this.waitForPick && result?.then) {
                         void Promise.resolve(result).catch(() => {}).then(() => this.refresh());

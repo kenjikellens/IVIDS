@@ -60,6 +60,7 @@ export class M3uProvider extends BaseStreamProvider {
             const optimizedPlaylistUrl = StreamOptimizer.optimizePlaylistUrl(this.url);
             if (!/^https?:\/\//i.test(optimizedPlaylistUrl) || !isSafeMediaUrl(optimizedPlaylistUrl)) return [];
             let rawText;
+            let parsedItems;
             /** Bound the decoded playlist before parsing individual channels. */
             const readPlaylist = response => readLiveText(response, MAX_PLAYLIST_BYTES);
 
@@ -80,10 +81,16 @@ export class M3uProvider extends BaseStreamProvider {
                     ? `${proxiedUrl}&raw=1`
                     : proxiedUrl;
                 if (isCorsSafePublic && rawTargetUrl === optimizedPlaylistUrl) return [];
-                rawText = await this.fetchWithTimeout(rawTargetUrl, readPlaylist);
+                if (typeof window !== 'undefined' && window.AndroidSettings && rawTargetUrl.startsWith('/proxy?')) {
+                    const rows = await this.fetchWithTimeout(rawTargetUrl + '&guide=1', readPlaylist);
+                    parsedItems = JSON.parse(rows);
+                    if (!Array.isArray(parsedItems)) return [];
+                } else {
+                    rawText = await this.fetchWithTimeout(rawTargetUrl, readPlaylist);
+                }
             }
 
-            const parsedItems = M3UParser.parse(rawText);
+            parsedItems ??= M3UParser.parse(rawText);
 
             const normalizedChannels = parsedItems
                 .map(item => ({ ...item, url: this._unwrapProxyEntryUrl((item.url || '').trim()) }))

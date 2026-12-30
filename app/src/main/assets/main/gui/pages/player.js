@@ -1,9 +1,11 @@
 import { Api } from '../../logic/api.js';
+import { getActiveAccountId } from '../../logic/account-helper.js';
 import { Router } from '../js/router.js';
 import { addToRecentlyWatched } from '../../logic/recentlyWatched.js';
 import { ErrorHandler } from '../js/error-handler.js';
 import { SpatialNav } from '../js/spatial-nav.js';
 import { VodStreamResolver } from '../../logic/vod/vod-stream-resolver.js';
+import { DesktopVodEligibility, DesktopVodDirectReceipt } from '../../logic/vod/desktop-vod-eligibility.js';
 import { proxyUrl } from '../js/utils/proxy.js';
 import { StreamOptionsDrawer } from '../js/utils/stream-options-drawer.js';
 import { HlsLoader } from '../js/hls-loader.js';
@@ -264,6 +266,7 @@ window.playerCleanups = function() {
     delete window.playerSeek;
     delete window.playerSettingsBack;
     delete window.playerRefreshOptions;
+    delete window.kotlinPlayer;
 };
 
 /**
@@ -1388,8 +1391,10 @@ export async function init(params) {
             }
         }).catch(() => {});
 
-        if (params.type === 'tv' && params.season && params.episode) {
-            checkForNextEpisode(params.id, parseInt(params.season, 10), parseInt(params.episode, 10), metadata, routeSignal)
+        let nextLookup = Promise.resolve();
+        if (params.type === 'tv' && /^\d+$/.test(String(params.season)) &&
+            Number.isInteger(Number(params.episode)) && Number(params.episode) >= 1) {
+            nextLookup = checkForNextEpisode(params.id, parseInt(params.season, 10), parseInt(params.episode, 10), metadata, routeSignal)
                 .then(next => {
                     if (routeSignal.aborted) return;
                     nextEpisodeTarget = next;
@@ -1424,6 +1429,7 @@ export async function init(params) {
         const loadingOverlay = document.getElementById('player-loading-overlay');
         if (loadingOverlay) loadingOverlay.style.display = 'flex';
 
+        const originalVodOwner = window.ElectronAPI?.playVod ? getActiveAccountId() : null;
         const resolver = new VodStreamResolver();
         const plan = await resolver.resolveInitialPlayback(params, {
             details: metadata,
@@ -1442,7 +1448,7 @@ export async function init(params) {
             resolver,
             mediaMeta: plan.mediaMeta,
             order: plan.order,
-            tierResults: { [plan.active.tierId]: plan.active },
+            tierResults: plan.tierResults,
             activeTierId: plan.active.tierId,
             activeStreamIndex: plan.active.kind === 'native' ? (plan.active.selectedStreamIndex || 0) : -1,
             activeServerId: plan.active.kind === 'embed' ? (configuredEmbedServer?.id || 'vidlink') : null,
@@ -1462,38 +1468,189 @@ export async function init(params) {
             renderSettingsPanel();
         };
 
-        /** Apply a native selection and capture its candidate index for a possible fallback. */
-        const activateNativeSource = (tierId, idx, url, request) => {
+        // Once the native decoder yields, the same source request remains with the working web decoder.
+        let desktopWebRequest = null;
+        /** Runs the direct HTTP queue in the packaged player while retaining the browser resolver. */
+        const playDesktop = async (idx, request, manual) => {
+            const nativeCurrent = () => isCurrentSource(request) && getActiveAccountId() === originalVodOwner;
+            if (!nativeCurrent()) return true;
+            const streams = vodState.tierResults.direct_http?.streams || [];
+            const links = streams.map(item => item.rawUrl);
+            const selected = streams[idx]?.rawUrl;
+            // A mixed or unknown queue stays intact in the existing renderer decoder and resolver.
+            if (!window.ElectronAPI?.playVod || desktopWebRequest === request) return false;
+            if (!DesktopVodEligibility.allows(links, selected)) {
+                desktopWebRequest = request;
+                return false;
+            }
+            const index = links.indexOf(selected);
+            await nextLookup;
+            if (!nativeCurrent()) return true;
+            if (typeof globalThis.crypto?.randomUUID !== 'function') { desktopWebRequest = request; return false; }
+            const nativeRequestId = globalThis.crypto.randomUUID();
+            const servers = Api.SERVERS.map(({ id, name }) => ({ id, name }));
+            servers.sort((a, b) => Number(b.id === configuredEmbedServer?.id) - Number(a.id === configuredEmbedServer?.id));
+            const payload = {
+                requestId: nativeRequestId, title: titleEl?.textContent || 'IVIDS', sources: links, index, manual, servers,
+                next: nextEpisodeTarget && { season: nextEpisodeTarget.season, episode: nextEpisodeTarget.episode },
+                accent: getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim()
+            };
+            /** Fetches fresh links only for the current route and retains them in the browser's server list. */
+            let cancellationSent = false;
+            const cancel = () => {
+                if (cancellationSent) return;
+                cancellationSent = true;
+                window.ElectronAPI.cancelVod(nativeRequestId);
+            };
+            const refresh = async () => {
+                if (!nativeCurrent()) { cancel(); return []; }
+                const fresh = await resolver.resolveTier('direct_http', vodState.mediaMeta, routeSignal);
+                if (!nativeCurrent()) { cancel(); return []; }
+                const known = new Set(streams.map(item => item.rawUrl));
+                for (const candidate of fresh?.streams || []) {
+                    if (candidate.rawUrl && !known.has(candidate.rawUrl)) {
+                        streams.push(candidate);
+                        known.add(candidate.rawUrl);
+                    }
+                }
+                const candidates = (fresh?.streams || []).map(item => item.rawUrl);
+                // Mixed refresh remains in the retained browser queue; exhausted native returns to it.
+                return DesktopVodEligibility.allows(candidates, candidates[0]) ? candidates : [];
+            };
+            /** Cancels the player if navigation replaces this route while a lookup is pending. */
+            routeSignal.addEventListener('abort', cancel, { once: true });
+            // Account changes must stop only this native request, even with no refresh pending.
+            const ownerWatch = setInterval(() => { if (!nativeCurrent()) cancel(); }, 500);
+            try {
+                if (!nativeCurrent()) return true;
+                const result = await window.ElectronAPI.playVod(payload, refresh);
+                if (!nativeCurrent()) return true;
+                if (result?.action === 'direct-web') {
+                    desktopWebRequest = request;
+                    // Automatic native exhaustion continues through the ORIGINAL resolved browser candidate.
+                    if (!result.digest) return false;
+                    // A manual recovery must select the very same source, not a different server.
+                    const matched = await DesktopVodDirectReceipt.find(streams, result.digest, nativeCurrent);
+                    if (!nativeCurrent()) return true;
+                    if (!matched || streams[matched.index] !== matched.stream || matched.stream.rawUrl !== matched.raw || !matched.stream.url) {
+                        showPlaybackStatus(t('error.contentLoadFailed', 'Failed to load content.'));
+                        return true;
+                    }
+                    const exact = matched.index;
+                    vodState.activeTierId = 'direct_http';
+                    vodState.activeStreamIndex = exact;
+                    vodState.activeServerId = null;
+                    setLoadingSource(`${tierDisplayName('direct_http')} #${exact + 1}`);
+                    void startNativePlayback(matched.stream.url, status => reportManualFailure('direct_http', exact, request, status));
+                    renderSettingsPanel();
+                    return true;
+                }
+                if (result?.action === 'direct-web-rejected') {
+                    desktopWebRequest = request;
+                    showPlaybackStatus(t('error.contentLoadFailed', 'Failed to load content.'));
+                    return true;
+                }
+                if (result?.action === 'web') activateEmbedServer(result.id);
+                else if (result?.action === 'next' && nextEpisodeTarget) Router.loadPage('player', nextEpisodeTarget);
+                else if (result?.action === 'back') exitPlayer(params);
+                else { desktopWebRequest = request; return false; }
+                return true;
+            } catch {
+                if (!nativeCurrent()) return true;
+                desktopWebRequest = request;
+                return false;
+            } finally {
+                clearInterval(ownerWatch);
+                routeSignal.removeEventListener('abort', cancel);
+            }
+        };
+
+        /** Keeps a failed manual choice selected and never starts another provider without user input. */
+        const reportManualFailure = (tierId, idx, request, status = null) => {
+            if (!isCurrentSource(request)) return;
             vodState.activeTierId = tierId;
             vodState.activeStreamIndex = idx;
             vodState.activeServerId = null;
-            void startNativePlayback(url, status => advanceFallbackPlayback(tierId, idx, request, status));
+            const message = status ? t('error.serverError', 'Server error ({status})').replace('{status}', String(status))
+                : t('error.contentLoadFailed', 'Failed to load content.');
+            showPlaybackStatus(message);
+            settingsDrawer.showAttemptFailure('server', `tier:${tierId}:${idx}`, message);
+        };
+
+        /** Apply a native selection and capture its candidate index for a possible fallback. */
+        const activateNativeSource = async (tierId, idx, url, request, firstIndex = idx, manual = false) => {
+            vodState.activeTierId = tierId;
+            vodState.activeStreamIndex = idx;
+            vodState.activeServerId = null;
+            if (tierId === 'direct_http') {
+                setLoadingSource(`${tierDisplayName(tierId)} #${idx + 1}`);
+                console.info(`[IVIDS Player] Direct HTTP attempt ${idx + 1}/${vodState.tierResults[tierId].streams.length}`);
+                if (window.ElectronAPI?.playVod && await playDesktop(idx, request, manual)) return;
+                if (!isCurrentSource(request)) return;
+                if (window.AndroidSettings?.openPlayer && window.kotlinPlayer?.snapshot()) {
+                    await nextLookup;
+                    if (!isCurrentSource(request)) return;
+                    window.kotlinPlayer.manual = manual;
+                    window.AndroidSettings.openPlayer();
+                    return;
+                }
+            }
+            void startNativePlayback(url, status => manual ? reportManualFailure(tierId, idx, request, status)
+                : advanceFallbackPlayback(tierId, idx, request, status, firstIndex));
             renderSettingsPanel();
         };
 
         /** Try the remaining candidates in order while the original source choice is current. */
-        const advanceFallbackPlayback = async (fromTierId, failedIndex, request, previousStatus = null) => {
+        const advanceFallbackPlayback = async (fromTierId, failedIndex, request, previousStatus = null, firstIndex = failedIndex) => {
             if (!isCurrentSource(request)) return;
             if (loadingOverlay) loadingOverlay.style.display = 'flex';
             try {
                 const tierRes = vodState.tierResults[fromTierId];
-                const maxTries = Math.min(tierRes?.streams?.length || 0, 6);
-                for (let idx = failedIndex + 1; idx < maxTries; idx++) {
-                    const candidate = tierRes.streams[idx];
+                const streams = tierRes?.streams || [];
+                // A manual HTTP selection can start mid-list. Wrap once, stopping at that selection.
+                const end = fromTierId === 'direct_http' ? streams.length + firstIndex : Math.min(streams.length, 6);
+                const offset = failedIndex < firstIndex ? streams.length : 0;
+                for (let next = failedIndex + offset + 1; next < end; next++) {
+                    const idx = next % streams.length;
+                    const candidate = streams[idx];
                     if (PlaybackDiagnostics.getCooldown(candidate.url) || (previousStatus === 429 && !candidate.url)) continue;
-                    setLoadingSource(`${tierDisplayName(fromTierId)} #${idx + 1}`);
+                    if (fromTierId !== 'direct_http') setLoadingSource(`${tierDisplayName(fromTierId)} #${idx + 1}`);
                     const url = await resolver.resolveCandidateUrl(candidate, fromTierId, routeSignal);
                     if (!isCurrentSource(request)) return;
                     if (url && !PlaybackDiagnostics.getCooldown(url)) {
-                        activateNativeSource(fromTierId, idx, url, request);
+                        activateNativeSource(fromTierId, idx, url, request, firstIndex);
                         return;
                     }
                 }
 
+                // The add-on can return a different set of links on a new lookup.
+                // Continue while the provider supplies new candidates, stopping on repeats or rate limits.
+                // Bound lookups if the add-on keeps issuing new signed URLs for the same streams.
+                if (fromTierId === 'direct_http' && previousStatus !== 429 && (tierRes.refreshCount || 0) < 4) {
+                    tierRes.refreshCount = (tierRes.refreshCount || 0) + 1;
+                    const fresh = await resolver.resolveTier(fromTierId, vodState.mediaMeta, routeSignal);
+                    if (!isCurrentSource(request)) return;
+                    const known = new Set(streams.map(stream => stream.rawUrl || stream.url));
+                    const extra = (fresh?.streams || []).filter(stream => !known.has(stream.rawUrl || stream.url));
+                    const firstNew = streams.length;
+                    streams.push(...extra);
+                    const next = streams.findIndex((stream, index) =>
+                        index >= firstNew && !PlaybackDiagnostics.getCooldown(stream.url)
+                    );
+                    if (next >= 0) {
+                        activateNativeSource(fromTierId, next, streams[next].url, request, 0);
+                        return;
+                    }
+                }
+
+                if (fromTierId === 'direct_http') {
+                    console.info(`[IVIDS Player] Direct HTTP finished: candidates=${streams.length}, lastStatus=${previousStatus ?? 'media error'}`);
+                }
                 const startTierPos = Math.max(0, vodState.order.indexOf(fromTierId) + 1);
                 for (const tierId of vodState.order.slice(startTierPos)) {
                     setLoadingSource(tierDisplayName(tierId));
-                    const tier = vodState.tierResults[tierId] || await resolver.resolveTier(tierId, vodState.mediaMeta, routeSignal);
+                    const cached = vodState.tierResults[tierId];
+                    const tier = cached?.url ? cached : await resolver.resolveTier(tierId, vodState.mediaMeta, routeSignal);
                     if (!isCurrentSource(request)) return;
                     if (!tier) continue;
                     vodState.tierResults[tierId] = tier;
@@ -1520,7 +1677,7 @@ export async function init(params) {
                 try {
                     const cooldown = PlaybackDiagnostics.getCooldown(candidate.url);
                     if (cooldown) {
-                        showRateLimitStatus(cooldown);
+                        reportManualFailure(tierId, idx, request, 429);
                         return;
                     }
                     const url = await resolver.resolveCandidateUrl(candidate, tierId, routeSignal);
@@ -1528,15 +1685,15 @@ export async function init(params) {
                     if (url) {
                         const remaining = PlaybackDiagnostics.getCooldown(url);
                         if (remaining) {
-                            showRateLimitStatus(remaining);
+                            reportManualFailure(tierId, idx, request, 429);
                             return;
                         }
-                        activateNativeSource(tierId, idx, url, request);
+                        activateNativeSource(tierId, idx, url, request, idx, true);
                     } else {
-                        await advanceFallbackPlayback(tierId, idx, request);
+                        reportManualFailure(tierId, idx, request);
                     }
                 } catch {
-                    if (isCurrentSource(request)) showPlaybackStatus();
+                    reportManualFailure(tierId, idx, request);
                 }
             },
             /** Reuse a resolved tier or request a new one for the user's most recent choice. */
@@ -1567,6 +1724,59 @@ export async function init(params) {
             },
             onSelectEmbedServer: (serverId) => activateEmbedServer(serverId)
         };
+
+        // The Android player receives the active resolver queue through the trusted bridge.
+        if (window.location.hostname === 'appassets.androidplatform.net') {
+            const links = tier => (tier?.streams || []).map(item => item.rawUrl).filter(Boolean);
+            let freshLinks = null;
+            let freshAttempt = null;
+            window.kotlinPlayer = {
+                snapshot() {
+                    if (routeSignal.aborted) return null;
+                    const sources = links(vodState.tierResults.direct_http);
+                    if (!sources.length && vodState.activeTierId !== 'embed_servers') return null;
+                    return JSON.stringify({
+                        title: titleEl?.textContent || 'IVIDS',
+                        sources,
+                        servers: Api.SERVERS.map(({ id, name }) => ({ id, name })),
+                        current: vodState.activeServerId,
+                        index: vodState.activeTierId === 'direct_http'
+                            ? sources.indexOf(vodState.tierResults.direct_http.streams[vodState.activeStreamIndex]?.rawUrl) : -1,
+                        manual: this.manual === true,
+                        next: nextEpisodeTarget && { season: nextEpisodeTarget.season, episode: nextEpisodeTarget.episode },
+                        accent: getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim()
+                    });
+                },
+                suspend() {
+                    sourceRequest++;
+                    teardownNativeMedia();
+                    document.getElementById('player-iframe')?.remove();
+                },
+                openServer(id) {
+                    if (Api.SERVERS.some(server => server.id === id)) activateEmbedServer(id);
+                },
+                next() {
+                    if (nextEpisodeTarget) Router.loadPage('player', nextEpisodeTarget);
+                },
+                /** Resolves links for one request identity, dropping any older asynchronous result. */
+                refresh(attempt) {
+                    if (!Number.isSafeInteger(attempt) || attempt < 1 || routeSignal.aborted) return;
+                    freshAttempt = attempt;
+                    freshLinks = null;
+                    const request = sourceRequest;
+                    void resolver.resolveTier('direct_http', vodState.mediaMeta, routeSignal)
+                        .then(tier => {
+                            if (isCurrentSource(request) && freshAttempt === attempt) freshLinks = links(tier);
+                        }).catch(() => {
+                            if (isCurrentSource(request) && freshAttempt === attempt) freshLinks = [];
+                        });
+                },
+                /** Returns only the current route's correlated resolver response. */
+                refreshed(attempt) {
+                    return !routeSignal.aborted && freshAttempt === attempt && freshLinks ? JSON.stringify(freshLinks) : null;
+                }
+            };
+        }
 
         if (plan.active.kind === 'native' && plan.active.url) {
             activateNativeSource(plan.active.tierId, plan.active.selectedStreamIndex || 0, plan.active.url, sourceRequest);

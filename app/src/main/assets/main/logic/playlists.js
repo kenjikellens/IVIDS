@@ -11,6 +11,13 @@ const HISTORY_ID = 'history';
 let _playlistsCache = null;
 let _cacheOwnerId = null;
 
+/** Rebuilds the active list cache after an edit in the native client. */
+function invalidatePlaylists() {
+    _playlistsCache = null;
+    _cacheOwnerId = null;
+}
+window.addEventListener('ivids-library-updated', invalidatePlaylists);
+
 function isMusic(item) {
     const type = item.media_type;
     return type === 'music' || type === 'music_song' || type === 'music_track';

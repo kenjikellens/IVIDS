@@ -8,6 +8,7 @@ import { Api } from '../../logic/api.js';
 import { getNamespacedKey } from '../../logic/account-helper.js';
 import { restoreSession } from '../../logic/crypto.js?v=20261219-email-address';
 import { PersistentStorage } from '../../logic/persistent-storage.js';
+import { LibraryTransfer } from '../../logic/library-transfer.js';
 import { manageModal, applyAccentColorTheme } from './utils/ui-helper.js';
 import { NETWORK_CONFIG } from '../../logic/constants.js';
 import { imageCache } from '../../logic/image-cache.js';
@@ -522,6 +523,7 @@ class AppBootstrapper {
             }
 
             await restoreSession();
+            LibraryTransfer.connect();
             this.initServices();
             this.initHistoryTrap();
             this.networkMonitor.init();

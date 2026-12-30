@@ -29,6 +29,10 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String TAG = "MainActivity";
     private WebView mWebView;
+    private com.kenjigames.ivids.home.AndroidHome kotlinHome;
+    private com.kenjigames.ivids.player.AndroidPlayer kotlinPlayer;
+    private com.kenjigames.ivids.livetv.AndroidLiveGuide kotlinLive;
+    private com.kenjigames.ivids.data.AndroidLibrary library;
     private UpdateManager mUpdateManager;
 
     /**
@@ -64,6 +68,19 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         int keyCode = event.getKeyCode();
+        if (BuildConfig.DEBUG && keyCode == android.view.KeyEvent.KEYCODE_F8) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                if (kotlinHome.isVisible()) kotlinHome.hide();
+                else if (kotlinLive.isVisible()) kotlinLive.hide();
+                else if (kotlinPlayer.isVisible()) kotlinPlayer.exit();
+                else mWebView.evaluateJavascript("window.Router?.currentPage", page -> {
+                    if ("\"player\"".equals(page)) kotlinPlayer.show();
+                    else if ("\"livetv\"".equals(page)) kotlinLive.show();
+                    else if ("\"home\"".equals(page)) kotlinHome.show();
+                });
+            }
+            return true;
+        }
         if (keyCode == android.view.KeyEvent.KEYCODE_BACK || keyCode == android.view.KeyEvent.KEYCODE_ESCAPE) {
             if (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                 triggerWebViewBack();
@@ -88,6 +105,18 @@ public class MainActivity extends AppCompatActivity {
      * Ensures TV remotes and embedded player iframes cannot swallow back navigation before JavaScript handles it.
      */
     private void triggerWebViewBack() {
+        if (kotlinLive != null && kotlinLive.isVisible()) {
+            kotlinLive.back();
+            return;
+        }
+        if (kotlinPlayer != null && kotlinPlayer.isVisible()) {
+            kotlinPlayer.back();
+            return;
+        }
+        if (kotlinHome != null && kotlinHome.isVisible()) {
+            kotlinHome.back();
+            return;
+        }
         if (mWebView != null) {
             mWebView.evaluateJavascript(
                     "if (window.SpatialNav && typeof window.SpatialNav.back === 'function') { window.SpatialNav.back(); }",
@@ -141,6 +170,7 @@ public class MainActivity extends AppCompatActivity {
             return false;
         }
 
+        /** Routes authorized guide responses through the shared parser on the WebView worker. */
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
@@ -155,7 +185,21 @@ public class MainActivity extends AppCompatActivity {
                     return new WebResourceResponse("text/plain", "UTF-8", 200, "OK",
                             AndroidStreamProxy.createCorsHeaders(), new ByteArrayInputStream(new byte[0]));
                 }
-                return AndroidStreamProxy.handleRequest(request);
+                WebResourceResponse response = AndroidStreamProxy.handleRequest(request);
+                if ("1".equals(url.getQueryParameter("guide")) && "1".equals(url.getQueryParameter("raw"))
+                        && response != null && response.getStatusCode() == 200) {
+                    try {
+                        byte[] rows = new com.kenjigames.ivids.livetv.AndroidPlaylist().parse(response.getData());
+                        java.util.Map<String, String> headers = AndroidStreamProxy.createCorsHeaders();
+                        headers.put("Content-Length", Integer.toString(rows.length));
+                        headers.put("Cache-Control", "no-store");
+                        return new WebResourceResponse("application/json", "UTF-8", 200, "OK",
+                                headers, new ByteArrayInputStream(rows));
+                    } catch (Exception failure) {
+                        return LocalAssetHandler.buildErrorResponse(502, "Invalid Playlist", AndroidStreamProxy.createCorsHeaders());
+                    }
+                }
+                return response;
             }
             if (url != null && AdHostFilter.isAdHost(url.getHost())) {
                 Log.d(TAG, "Blocking ad request: " + url);
@@ -214,6 +258,10 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
 
         mWebView = new WebView(this);
+        kotlinPlayer = new com.kenjigames.ivids.player.AndroidPlayer(this, mWebView);
+        library = new com.kenjigames.ivids.data.AndroidLibrary(getApplicationContext());
+        kotlinHome = new com.kenjigames.ivids.home.AndroidHome(this, mWebView, library);
+        kotlinLive = new com.kenjigames.ivids.livetv.AndroidLiveGuide(this, mWebView, library);
         setContentView(mWebView);
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
@@ -243,7 +291,12 @@ public class MainActivity extends AppCompatActivity {
         String bridgeCapability = UUID.randomUUID().toString() + UUID.randomUUID().toString();
         String proxyCapability = UUID.randomUUID().toString() + UUID.randomUUID().toString();
         AndroidStreamProxy.setSessionCapability(proxyCapability);
-        mWebView.addJavascriptInterface(new TrustedNativeBridge(bridgeCapability, new SettingsBridge(this), mUpdateManager), "IVIDSNativeBridge");
+        mWebView.addJavascriptInterface(new TrustedNativeBridge(bridgeCapability, new SettingsBridge(this), mUpdateManager,
+                () -> runOnUiThread(kotlinLive::show),
+                () -> runOnUiThread(kotlinLive::leave),
+                () -> runOnUiThread(kotlinHome::show),
+                () -> runOnUiThread(kotlinPlayer::show),
+                () -> runOnUiThread(this::importLibrary)), "IVIDSNativeBridge");
 
         mWebView.setWebChromeClient(new android.webkit.WebChromeClient() {
             @Override
@@ -284,6 +337,8 @@ public class MainActivity extends AppCompatActivity {
      */
     @Override
     protected void onPause() {
+        if (kotlinLive != null) kotlinLive.pause();
+        if (kotlinPlayer != null) kotlinPlayer.pause();
         if (mWebView != null) {
             mWebView.onPause();
         }
@@ -296,6 +351,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (kotlinPlayer != null) kotlinPlayer.resume();
+        if (kotlinLive != null) kotlinLive.resume();
         if (mWebView != null) {
             mWebView.onResume();
             mWebView.evaluateJavascript(
@@ -305,11 +362,19 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /**
-     * Releases UpdateManager executor threads and destroys the WebView cleanly to prevent activity memory leaks.
-     */
+    /** Reads the library only from the bundled top-level application after restoring the session. */
+    private void importLibrary() {
+        if (isFinishing() || isDestroyed() || !LocalAssetHandler.isAppAssetUrl(mWebView.getUrl())) return;
+        mWebView.evaluateJavascript("window.ividsLibrarySnapshot?.()", library::importSnapshot);
+    }
+
+    /** Releases database, update and browser resources owned by this activity. */
     @Override
     protected void onDestroy() {
+        if (kotlinLive != null) kotlinLive.close();
+        if (kotlinHome != null) kotlinHome.close();
+        if (library != null) library.close();
+        if (kotlinPlayer != null) kotlinPlayer.close();
         if (mUpdateManager != null) {
             mUpdateManager.shutdown();
         }

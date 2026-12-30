@@ -11,6 +11,19 @@
 class PersistentStorage {
     /** Static in-memory read-through cache to avoid repeated synchronous Android bridge calls */
     static _memCache = new Map();
+    static _writeObservers = new Set();
+
+    /** Optional local observers see only key names, never protected values. */
+    static subscribeWrites(observer) {
+        this._writeObservers.add(observer);
+        return () => this._writeObservers.delete(observer);
+    }
+
+    static notifyWrite(key) {
+        for (const observer of this._writeObservers) {
+            try { observer(key); } catch { /* Optional observers cannot prevent persistence. */ }
+        }
+    }
 
     /** Identifies settings and cloud-session keys containing provider credentials or personal data. */
     static isProtectedKey(key) {
@@ -103,6 +116,7 @@ class PersistentStorage {
                 const saved = native.setString(key, stringValue);
                 if (PersistentStorage.isProtectedKey(key) && saved === true) {
                     localStorage.removeItem(key);
+                    PersistentStorage.notifyWrite(key);
                     return;
                 }
             } catch (e) {
@@ -113,9 +127,11 @@ class PersistentStorage {
         if (key === 'ivids-cloud-session' && native) {
             try { native.remove(key); } catch { /* Continue with the in-memory session. */ }
             localStorage.removeItem(key);
+            PersistentStorage.notifyWrite(key);
             return;
         }
         localStorage.setItem(key, stringValue);
+        PersistentStorage.notifyWrite(key);
     }
 
     /**
@@ -136,6 +152,7 @@ class PersistentStorage {
             }
         }
         localStorage.removeItem(key);
+        PersistentStorage.notifyWrite(key);
     }
 
     /**

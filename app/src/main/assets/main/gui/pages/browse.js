@@ -25,77 +25,97 @@ function resolveCategoryFetcher(cat, view) {
         }
     }
 
-    const staticFetchers = {
-        // Universal / Home & Shared
-        'trending-today-row': () => Api.fetchTrendingToday(),
-        'top-rated-row': () => Api.fetchTopRated(),
-        'new-this-year-row': () => Api.fetchNewThisYear(),
-        'popular-movies-row': () => Api.fetchTrending(),
-        'popular-series-row': () => Api.fetchPopularTV(),
-        'blockbuster-movies-row': () => Api.fetchTrending(),
-        'award-winners-row': () => Api.fetchAwardWinners(),
-        'true-story-row': () => Api.fetchTrueStoryMovies(),
-        'heist-movies-row': () => Api.fetchHeistMovies(),
-        'zombie-apocalypse-row': () => Api.fetchZombieMovies(),
-        'sports-movies-row': () => Api.fetchSportsMovies(),
-        'marvel-row': () => Api.fetchMarvelMovies(),
-        'dc-universe-row': () => Api.fetchDcMovies(),
-        'anime-row': () => (view === 'series' ? Api.fetchAnimeSeries() : Api.fetchAnimeMovies()),
-        'anime-movies-row': () => Api.fetchAnimeMovies(),
-        'anime-series-row': () => Api.fetchAnimeSeries(),
-        'classics-row': () => Api.fetchClassicMovies(),
-        'action-movies-row': () => Api.fetchActionMovies(),
-        'comedy-movies-row': () => Api.fetchComedyMovies(),
-        'romcom-movies-row': () => Api.fetchRomComMovies(),
-        'thriller-movies-row': () => Api.fetchThrillerMovies(),
-        'horror-movies-row': () => Api.fetchHorrorMovies(),
-        'scifi-movies-row': () => Api.fetchSciFiMovies(),
-        'family-movies-row': () => (view === 'series' ? Api.fetchFamilySeries() : Api.fetchFamilyMovies()),
-        'documentary-movies-row': () => (view === 'series' ? Api.fetchDocumentarySeries() : Api.fetchDocumentaryMovies()),
-        'fantasy-movies-row': () => Api.fetchFantasyMovies(),
-
-        // Movies Page Specific
-        'trending-movies-today-row': () => Api.fetchTrendingToday(),
-        'top-rated-movies-row': () => Api.fetchTopRated(),
-        'award-winners-movies-row': () => Api.fetchAwardWinners(),
-        'true-story-movies-row': () => Api.fetchTrueStoryMovies(),
-        'zombie-movies-row': () => Api.fetchZombieMovies(),
-        'psychological-thriller-movies-row': () => Api.fetchPsychologicalThrillers(),
-        'cyberpunk-movies-row': () => Api.fetchCyberpunkMovies(),
-        'adventure-movies-row': () => Api.fetchAdventureMovies(),
-        'animation-movies-row': () => Api.fetchAnimationMovies(),
-        'crime-movies-row': () => (view === 'series' ? Api.fetchCrimeSeries() : Api.fetchCrimeMovies()),
-        'mystery-movies-row': () => (view === 'series' ? Api.fetchMysterySeries() : Api.fetchMysteryMovies()),
-        'romance-movies-row': () => Api.fetchRomanceMovies(),
-        'western-movies-row': () => (view === 'series' ? Api.fetchWesternSeries() : Api.fetchWesternMovies()),
-        'standup-comedy-movies-row': () => Api.fetchStandupComedy(),
-        'music-movies-row': () => Api.fetchMusicMovies(),
-
-        // Series Page Specific
-        'trending-series-today-row': () => Api.fetchTrendingToday(),
-        'top-rated-series-row': () => Api.fetchTopRatedTV(),
-        'mini-series-row': () => Api.fetchMiniSeries(),
-        'docuseries-series-row': () => Api.fetchDocuseries(),
-        'sitcoms-series-row': () => Api.fetchSitcoms(),
-        'marvel-series-row': () => Api.fetchMarvelSeries(),
-        'dc-series-row': () => Api.fetchDcSeries(),
-        'action-adventure-series-row': () => Api.fetchActionAdventureSeries(),
-        'scifi-fantasy-series-row': () => Api.fetchSciFiFantasySeries(),
-        'crime-series-row': () => Api.fetchCrimeSeries(),
-        'mystery-series-row': () => Api.fetchMysterySeries(),
-        'animation-series-row': () => Api.fetchAnimationSeries(),
-        'family-series-row': () => Api.fetchFamilySeries(),
-        'drama-series-row': () => Api.fetchDramaSeries(),
-        'kids-series-row': () => Api.fetchKidsSeries(),
-        'reality-series-row': () => Api.fetchRealitySeries()
-    };
+    const staticFetchers = catalogMethods(view);
 
     if (staticFetchers[cat.id]) {
-        return staticFetchers[cat.id];
+        return () => Api[staticFetchers[cat.id]]();
     }
 
     // Fallback: popularity discover by type
     return () => (view === 'series' ? Api.fetchPopularTV() : Api.fetchTrending());
+}
+
+/** Shares the configured category methods between the web and Kotlin catalogs. */
+function catalogMethods(view) {
+    return {
+        // Universal / Home & Shared
+        'trending-today-row': 'fetchTrendingToday',
+        'top-rated-row': 'fetchTopRated',
+        'new-this-year-row': 'fetchNewThisYear',
+        'popular-movies-row': 'fetchTrending',
+        'popular-series-row': 'fetchPopularTV',
+        'blockbuster-movies-row': 'fetchTrending',
+        'award-winners-row': 'fetchAwardWinners',
+        'true-story-row': 'fetchTrueStoryMovies',
+        'heist-movies-row': 'fetchHeistMovies',
+        'zombie-apocalypse-row': 'fetchZombieMovies',
+        'sports-movies-row': 'fetchSportsMovies',
+        'marvel-row': 'fetchMarvelMovies',
+        'dc-universe-row': 'fetchDcMovies',
+        'anime-row': (view === 'series' ? 'fetchAnimeSeries' : 'fetchAnimeMovies'),
+        'anime-movies-row': 'fetchAnimeMovies',
+        'anime-series-row': 'fetchAnimeSeries',
+        'classics-row': 'fetchClassicMovies',
+        'action-movies-row': 'fetchActionMovies',
+        'comedy-movies-row': 'fetchComedyMovies',
+        'romcom-movies-row': 'fetchRomComMovies',
+        'thriller-movies-row': 'fetchThrillerMovies',
+        'horror-movies-row': 'fetchHorrorMovies',
+        'scifi-movies-row': 'fetchSciFiMovies',
+        'family-movies-row': (view === 'series' ? 'fetchFamilySeries' : 'fetchFamilyMovies'),
+        'documentary-movies-row': (view === 'series' ? 'fetchDocumentarySeries' : 'fetchDocumentaryMovies'),
+        'fantasy-movies-row': 'fetchFantasyMovies',
+
+        // Movies Page Specific
+        'trending-movies-today-row': 'fetchTrendingToday',
+        'top-rated-movies-row': 'fetchTopRated',
+        'award-winners-movies-row': 'fetchAwardWinners',
+        'true-story-movies-row': 'fetchTrueStoryMovies',
+        'zombie-movies-row': 'fetchZombieMovies',
+        'psychological-thriller-movies-row': 'fetchPsychologicalThrillers',
+        'cyberpunk-movies-row': 'fetchCyberpunkMovies',
+        'adventure-movies-row': 'fetchAdventureMovies',
+        'animation-movies-row': 'fetchAnimationMovies',
+        'crime-movies-row': (view === 'series' ? 'fetchCrimeSeries' : 'fetchCrimeMovies'),
+        'mystery-movies-row': (view === 'series' ? 'fetchMysterySeries' : 'fetchMysteryMovies'),
+        'romance-movies-row': 'fetchRomanceMovies',
+        'western-movies-row': (view === 'series' ? 'fetchWesternSeries' : 'fetchWesternMovies'),
+        'standup-comedy-movies-row': 'fetchStandupComedy',
+        'music-movies-row': 'fetchMusicMovies',
+
+        // Series Page Specific
+        'trending-series-today-row': 'fetchTrendingToday',
+        'top-rated-series-row': 'fetchTopRatedTV',
+        'mini-series-row': 'fetchMiniSeries',
+        'docuseries-series-row': 'fetchDocuseries',
+        'sitcoms-series-row': 'fetchSitcoms',
+        'marvel-series-row': 'fetchMarvelSeries',
+        'dc-series-row': 'fetchDcSeries',
+        'action-adventure-series-row': 'fetchActionAdventureSeries',
+        'scifi-fantasy-series-row': 'fetchSciFiFantasySeries',
+        'crime-series-row': 'fetchCrimeSeries',
+        'mystery-series-row': 'fetchMysterySeries',
+        'animation-series-row': 'fetchAnimationSeries',
+        'family-series-row': 'fetchFamilySeries',
+        'drama-series-row': 'fetchDramaSeries',
+        'kids-series-row': 'fetchKidsSeries',
+        'reality-series-row': 'fetchRealitySeries'
+    };
+}
+
+/** Describes the actual configured rows without serializing any credentials or content. */
+export function catalogRows() {
+    const pages = {};
+    for (const view of ['home', 'movies', 'series']) {
+        const methods = catalogMethods(view);
+        const configs = regionalCategoryService.generateShuffledPageCategories(view, CATEGORY_CONFIG[view]);
+        pages[view] = configs.map(cat => {
+            const recipe = Api.catalogRecipe(methods[cat.id], cat.fetchConfig);
+            if (!recipe) return null;
+            return { id: cat.id, name: window.i18n?.getTranslation(cat.i18nKey) || cat.defaultTitle, ...recipe };
+        }).filter(Boolean);
+    }
+    return pages;
 }
 
 /**

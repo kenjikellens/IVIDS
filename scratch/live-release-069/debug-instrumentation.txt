@@ -1,0 +1,8 @@
+INSTRUMENTATION_STATUS: class=com.kenjigames.ivids.LiveGuideRemoteTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+com.kenjigames.ivids.LiveGuideRemoteTest:
+INSTRUMENTATION_STATUS: test=returnsToTheExactGuideRowAfterFullscreen
+INSTRUMENTATION_STATUS_CODE: 1

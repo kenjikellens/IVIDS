@@ -15,6 +15,18 @@ export async function init() {
     SpatialNav.focusFirst();
 }
 
+/** Clears the current account through the original credential owner and restores the global accent. */
+export function signOutAccount() {
+    PersistentStorage.removeItem('ivids-current-profile');
+    PersistentStorage.removeItem('ivids-cloud-session');
+    clearActiveAccountCache();
+    clearSession();
+    let accent = '#46d369';
+    try { accent = JSON.parse(PersistentStorage.getItem('ivids-settings') || '{}')?.accentColor || accent; }
+    catch { /* Invalid global preferences must not prevent sign-out. */ }
+    applyAccentColorTheme(accent);
+}
+
 /** Binds the shared profile controls in Account and the mobile You library. */
 export function initializeAccountControls(returnPage = 'account') {
     disposeAccountControls();
@@ -115,21 +127,7 @@ export function initializeAccountControls(returnPage = 'account') {
          * restores default accent styling, and reloads the account view.
          */
         signOutBtn.onclick = () => {
-            PersistentStorage.removeItem('ivids-current-profile');
-            PersistentStorage.removeItem('ivids-cloud-session');
-            clearActiveAccountCache();
-            clearSession();
-
-            const savedSettings = PersistentStorage.getItem('ivids-settings');
-            let globalSettings = {};
-            if (savedSettings) {
-                try {
-                    globalSettings = JSON.parse(savedSettings) || {};
-                } catch (parseErr) {
-                    console.warn('Account: Failed to parse ivids-settings during sign out:', parseErr);
-                }
-            }
-            applyAccentColorTheme(globalSettings.accentColor || '#46d369');
+            signOutAccount();
 
             // Reset Router's current page to force reload the account view
             Router.currentPage = null;

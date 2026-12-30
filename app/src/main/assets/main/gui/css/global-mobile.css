@@ -754,8 +754,6 @@
 /* Animates open mobile bottom action sheet cleanly into view. */
 .modal.modal--sheet.is-open .modal__dialog,
 .modal.modal--sheet.show .modal__dialog { transform: translateY(0); }
-/* Vertical offset for mobile bottom sheet header back button. */
-.modal.modal--sheet .modal__back-btn { top: 18px; }
 /* Left-and-right cleared compact title inside mobile bottom sheet header. */
 .modal.modal--sheet .modal__title { border-bottom: 1px solid var(--mobile-border); font-size: var(--text-md); margin: 0 0 4px; padding: 0 48px 12px; }
 
@@ -846,6 +844,25 @@
     padding: 8px 18px 8px 60px;
     text-align: left;
     width: 100%;
+}
+/* Keep the back action and title in the same row below the dialog safe area. */
+.modal .modal__heading {
+    align-items: center;
+    border-bottom: 1px solid var(--mobile-border);
+    display: flex;
+    flex-shrink: 0;
+    gap: 0.5rem;
+    padding-inline-start: 0.5rem;
+}
+.modal .modal__heading > .modal__back-btn {
+    position: static;
+}
+.modal .modal__heading > .modal__title {
+    border: 0;
+    flex: 1;
+    margin: 0;
+    min-width: 0;
+    padding-inline-start: 0;
 }
 /* Positioned circular close button offset below safe top status bar inset. */
 .modal .modal__close {

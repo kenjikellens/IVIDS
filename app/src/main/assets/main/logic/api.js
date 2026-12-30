@@ -746,6 +746,24 @@ const DISCOVER_RECIPES = {
 };
 
 export const Api = {
+    /** Shares the existing discovery rules with the native catalog without passing the API key. */
+    catalogRecipe(method, regional) {
+        if (regional) {
+            const field = regional.type === 'country' ? 'with_origin_country' : 'with_original_language';
+            return { path: 'discover/' + regional.mediaType, filters: { [field]: regional.code, sort_by: 'popularity.desc' } };
+        }
+        const recipe = DISCOVER_RECIPES[method];
+        if (recipe) {
+            const [type, rules] = recipe;
+            const params = typeof rules === 'function' ? rules() : rules;
+            return { path: 'discover/' + type, filters: Object.fromEntries(new URLSearchParams(params)) };
+        }
+        const paths = {
+            fetchTrending: 'trending/all/week', fetchTrendingToday: 'trending/all/day',
+            fetchTopRated: 'movie/top_rated', fetchPopularTV: 'tv/popular', fetchTopRatedTV: 'tv/top_rated'
+        };
+        return paths[method] ? { path: paths[method] } : null;
+    },
     /** Returns the active TMDb API key string. @returns {string} */
     getApiKey: () => API_KEY,
 

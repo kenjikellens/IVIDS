@@ -94,7 +94,7 @@ export class VodStreamResolver {
             const streams = await this.httpProvider.fetchStreams(mediaMeta, signal);
             if (signal?.aborted) return null;
             const selectedStreamIndex = streams?.findIndex(stream => !PlaybackDiagnostics.getCooldown(stream.url)) ?? -1;
-            if (selectedStreamIndex < 0) {
+            if (!streams?.length) {
                 this.lastError = this.httpProvider.lastError || 'No free HTTP streams found';
                 return null;
             }
@@ -102,7 +102,7 @@ export class VodStreamResolver {
             return {
                 tierId: 'direct_http',
                 kind: 'native',
-                url: streams[selectedStreamIndex].url,
+                url: streams[selectedStreamIndex]?.url || null,
                 selectedStreamIndex,
                 streams
             };
@@ -182,6 +182,7 @@ export class VodStreamResolver {
         const mediaMeta = await this.resolveMediaMetadata(params, details);
         if (signal?.aborted) return null;
         const order = this.getSourceOrder();
+        const tierResults = {};
 
         for (const tierId of order) {
             if (typeof onTierAttempt === 'function') {
@@ -195,13 +196,17 @@ export class VodStreamResolver {
             }
             if (signal?.aborted) return null;
             if (result) {
-                return { mediaMeta, order, active: result };
+                tierResults[tierId] = result;
+                // Keep rate-limited candidates visible without starting a blocked request.
+                if (result.kind === 'native' && !result.url) continue;
+                return { mediaMeta, order, tierResults, active: result };
             }
         }
 
         return {
             mediaMeta,
             order,
+            tierResults,
             active: {
                 tierId: 'embed_servers',
                 kind: 'embed',

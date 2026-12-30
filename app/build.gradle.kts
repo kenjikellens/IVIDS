@@ -41,8 +41,8 @@ android {
         applicationId = "com.kenjigames.ivids"
         minSdk = 21
         targetSdk = 35
-        versionCode = 130
-        versionName = "v0.6.7"
+        versionCode = 142
+        versionName = "v0.6.18"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -101,6 +101,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":composeApp"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation("com.squareup.okhttp3:okhttp:4.12.1")

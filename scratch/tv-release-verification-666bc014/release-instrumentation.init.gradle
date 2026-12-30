@@ -1,0 +1,6 @@
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin('com.android.application') {
+        project.extensions.getByName('android').testBuildType = 'release'
+        project.dependencies.add('androidTestImplementation', project.files('C:/Users/kenji/.gradle/caches/modules-2/files-2.1/com.google.errorprone/error_prone_annotations/2.30.0/ff171acb7fb9cbe2b9f50b391e1d52459d30ee62/error_prone_annotations-2.30.0.jar'))
+    }
+}

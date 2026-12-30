@@ -1,0 +1,30 @@
+[
+  {
+    "case": "hls",
+    "directory": "C:\\Users\\kenji\\AppData\\Local\\Temp\\IVIDS-ReleaseProof\\scratch\\desktop-parity-7099e542e04c4723988bad972c3f2165",
+    "mounted": true,
+    "witness": null
+  },
+  {
+    "case": "hls-variant",
+    "directory": "C:\\Users\\kenji\\AppData\\Local\\Temp\\IVIDS-ReleaseProof\\scratch\\desktop-parity-a480b3f035ff4a01a86dcc9cb0954492",
+    "mounted": true,
+    "witness": {
+      "decoded": false,
+      "failure": "MEDIA_UNSUPPORTED"
+    }
+  },
+  {
+    "case": "mp4",
+    "directory": "C:\\Users\\kenji\\AppData\\Local\\Temp\\IVIDS-ReleaseProof\\scratch\\desktop-parity-251d69b2d5204079b6710e1cc21ae930",
+    "mounted": true,
+    "witness": {
+      "decoded": true,
+      "positionMs": 100,
+      "sampledBlue": 9,
+      "mediaWidth": 160,
+      "mediaHeight": 90,
+      "attached": true
+    }
+  }
+]

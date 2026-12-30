@@ -65,7 +65,11 @@ export class HttpStreamProvider {
             return [];
         }
 
-        return this._rankAndNormalizeStreams(rawStreams);
+        const candidates = this._rankAndNormalizeStreams(rawStreams);
+        if (!signal?.aborted) {
+            console.info(`[IVIDS Player] Direct HTTP candidates: received=${rawStreams.length}, usable=${candidates.length}`);
+        }
+        return candidates;
     }
 
     /**
@@ -77,18 +81,18 @@ export class HttpStreamProvider {
      */
     _rankAndNormalizeStreams(streams) {
         const usable = [];
+        const seen = new Set();
         for (let i = 0; i < streams.length; i++) {
             const s = streams[i];
             if (!s || !s.url || !/^https?:\/\//i.test(s.url)) continue;
-            if (s.externalUrl && !s.url) continue;
+            if (seen.has(s.url)) continue;
 
             const combined = `${s.name || ''} ${s.title || ''} ${s.description || ''}`;
             if (/🔒|paypal|premium streams available|free trial/i.test(combined)) continue;
-            // Skip foreign-dubbed streams unless Original Audio / MultiLang / English / Dutch is present
+            // Prefer original audio, but keep dubbed links as fallback candidates.
             const hasOriginalOrMulti = /original audio|multilang|english|dutch|nederlands|🌐|🇬🇧|🇺🇸|🇳🇱/i.test(combined);
             const isForeignDub = /türkçe|turkish|audio latino|castellano|hindi|dublado|vf\b|vostfr|italiano|deutsch|polski|русск|🇹🇷|🇲🇽|🇪🇸|🇮🇳|🇧🇷/i.test(combined);
-            if (isForeignDub && !hasOriginalOrMulti) continue;
-
+            seen.add(s.url);
             const score = this._scoreHttpStream(s, combined);
             const label = this._extractCompactLabel(s, combined, i);
             usable.push({
@@ -98,14 +102,14 @@ export class HttpStreamProvider {
                 rawUrl: s.url,
                 label,
                 rawTitle: (s.title || s.description || s.name || '').trim(),
-                score
+                score: isForeignDub && !hasOriginalOrMulti ? score - 500 : score
             });
         }
         usable.sort((a, b) => b.score - a.score);
         if (usable.length === 0 && !this.lastError) {
             this.lastError = 'No free HTTP streams found for this title';
         }
-        return usable.slice(0, 10);
+        return usable;
     }
 
     /**

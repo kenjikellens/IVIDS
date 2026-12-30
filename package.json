@@ -1,11 +1,14 @@
 {
   "name": "ivids",
-  "version": "0.6.7",
+  "version": "0.6.18",
   "description": "IVIDS Standalone Desktop App",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder"
+    "native:windows": "gradlew.bat :composeApp:verifyDesktopDistribution",
+    "dist": "npm run native:windows && electron-builder",
+    "release:stage": "node tools/local-release-gate.cjs --stage",
+    "release:verify": "node tools/local-release-gate.cjs --verify"
   },
   "author": "Kenji Games",
   "license": "ISC",
@@ -18,6 +21,12 @@
     "appId": "com.kenjigames.ivids",
     "asar": true,
     "compression": "maximum",
+    "extraResources": [
+      {
+        "from": "composeApp/build/compose/binaries/main/app/IVIDS",
+        "to": "native-live"
+      }
+    ],
     "win": {
       "target": "portable",
       "icon": "app/src/main/ic_launcher-playstore.png"
@@ -25,6 +34,14 @@
     "files": [
       "main.js",
       "desktop-stream-proxy.js",
+      "desktop-live-transfer.js",
+      "desktop-live-host.js",
+      "desktop-live-fallback-host.js",
+      "desktop-vod-host.js",
+      "packaged-release-fixture.js",
+      "native-search-fixture.js",
+      "release-artifact-manifest.js",
+      "tests/fixtures/guide-test.ts",
       "preload.js",
       "app/src/main/assets/**/*",
       "!**/*.map"

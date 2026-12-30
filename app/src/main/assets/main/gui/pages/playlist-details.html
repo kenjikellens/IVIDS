@@ -82,10 +82,12 @@
     <!-- Item Context Modal matching Player Stream Options styling on Mobile -->
     <div id="item-context-modal" class="modal modal--sheet modal--option-list">
         <div class="modal__dialog modal__dialog--sm">
-            <button id="context-back-btn" type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
-                <img src="images/back.svg" class="btn__icon" alt="Back">
-            </button>
-            <h2 id="context-item-title" class="modal__title modal__title--truncate">Movie Title</h2>
+            <div class="modal__heading">
+                <button id="context-back-btn" type="button" class="modal__back-btn app-back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
+                    <img src="images/back.svg" class="btn__icon" alt="Back">
+                </button>
+                <h2 id="context-item-title" class="modal__title modal__title--truncate">Movie Title</h2>
+            </div>
             <div class="modal__body modal__body--scroll">
                 <div class="settings-container">
                     <button id="context-move-btn" class="setting-item setting-item--desktop-only focusable universal-onclick" type="button">
@@ -104,10 +106,12 @@
     <!-- Add to Another Playlist Modal matching Player Stream Options styling -->
     <div id="add-to-other-playlist-modal" class="modal modal--option-list">
         <div class="modal__dialog modal__dialog--sm">
-            <button id="other-playlist-back-btn" type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
-                <img src="images/back.svg" class="btn__icon" alt="Back">
-            </button>
-            <h2 class="modal__title" data-i18n="playlists.addToOtherPlaylist">Add to Another Playlist</h2>
+            <div class="modal__heading">
+                <button id="other-playlist-back-btn" type="button" class="modal__back-btn app-back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
+                    <img src="images/back.svg" class="btn__icon" alt="Back">
+                </button>
+                <h2 class="modal__title" data-i18n="playlists.addToOtherPlaylist">Add to Another Playlist</h2>
+            </div>
             <div class="modal__body modal__body--scroll">
                 <div id="other-playlist-selection-list" class="settings-container playlist-selection-list"></div>
             </div>

@@ -1,0 +1,6 @@
+fixed native witness ready
+HEAD /native-proof.m3u8?case=variant - 200 132
+GET /native-proof.m3u8?case=variant - 200 132
+GET /native-proof.m3u8?case=variant - 200 132
+HEAD /native-proof.mp4 - 200 2639
+GET /native-proof.mp4 - 200 2639

@@ -1,0 +1,161 @@
+CREATE TABLE profile (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    color TEXT
+);
+
+CREATE TABLE installation (
+    singleton INTEGER NOT NULL PRIMARY KEY CHECK (singleton = 1),
+    active_id TEXT NOT NULL REFERENCES profile(id),
+    language TEXT NOT NULL,
+    update_mode TEXT NOT NULL,
+    ui_scale TEXT NOT NULL,
+    delay_action INTEGER NOT NULL
+);
+
+CREATE TABLE favorite (
+    profile_id TEXT NOT NULL REFERENCES profile(id),
+    channel_id TEXT NOT NULL,
+    PRIMARY KEY (profile_id, channel_id)
+);
+
+CREATE TABLE guide_file (
+    profile_id TEXT NOT NULL PRIMARY KEY REFERENCES profile(id),
+    path TEXT NOT NULL
+);
+
+CREATE TABLE playlist (
+    profile_id TEXT NOT NULL REFERENCES profile(id),
+    id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    ordinal INTEGER NOT NULL,
+    PRIMARY KEY (profile_id, id),
+    UNIQUE (profile_id, ordinal)
+);
+
+CREATE TABLE media_entry (
+    profile_id TEXT NOT NULL,
+    playlist_id TEXT NOT NULL,
+    media_type TEXT NOT NULL,
+    media_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    name TEXT NOT NULL,
+    poster TEXT,
+    backdrop TEXT,
+    overview TEXT,
+    season INTEGER,
+    episode INTEGER,
+    saved_at INTEGER NOT NULL,
+    ordinal INTEGER NOT NULL,
+    PRIMARY KEY (profile_id, playlist_id, media_type, media_id),
+    UNIQUE (profile_id, playlist_id, ordinal),
+    FOREIGN KEY (profile_id, playlist_id) REFERENCES playlist(profile_id, id)
+);
+
+CREATE TABLE recent_search (
+    ordinal INTEGER NOT NULL PRIMARY KEY,
+    query TEXT NOT NULL
+);
+
+CREATE TABLE imported (
+    owner TEXT NOT NULL,
+    collection TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    item_count INTEGER NOT NULL,
+    PRIMARY KEY (owner, collection, version)
+);
+
+ensureProfile:
+INSERT OR IGNORE INTO profile VALUES (?, ?, ?);
+
+updateProfileMetadata:
+UPDATE profile SET name = ?, color = COALESCE(?, color) WHERE id = ?;
+
+profiles:
+SELECT * FROM profile ORDER BY id;
+
+knownProfile:
+SELECT id FROM profile WHERE id = ?;
+
+initialize:
+INSERT OR IGNORE INTO installation VALUES (1, ?, ?, ?, ?, ?);
+
+settings:
+SELECT * FROM installation;
+
+updateInstallationSettings:
+UPDATE installation SET active_id = ?, language = COALESCE(?, language), update_mode = COALESCE(?, update_mode),
+    ui_scale = COALESCE(?, ui_scale), delay_action = COALESCE(?, delay_action) WHERE singleton = 1;
+
+addFavorite:
+INSERT OR IGNORE INTO favorite VALUES (?, ?);
+
+removeFavorite:
+DELETE FROM favorite WHERE profile_id = ? AND channel_id = ?;
+
+favorites:
+SELECT channel_id FROM favorite WHERE profile_id = ? ORDER BY channel_id;
+
+saveFile:
+INSERT OR REPLACE INTO guide_file VALUES (?, ?);
+
+lastFile:
+SELECT path FROM guide_file WHERE profile_id = ?;
+
+addPlaylist:
+INSERT INTO playlist VALUES (?, ?, ?, ?, ?);
+
+playlists:
+SELECT * FROM playlist WHERE profile_id = ? ORDER BY ordinal;
+
+playlistById:
+SELECT * FROM playlist WHERE profile_id = ? AND id = ?;
+
+playlistWriteExtent:
+SELECT COUNT(*), COALESCE(MAX(ordinal), -1) FROM playlist WHERE profile_id = ? AND id != 'history';
+
+updatePlaylistMetadata:
+UPDATE playlist SET name = ?, created_at = ? WHERE profile_id = ? AND id = ?;
+
+deletePlaylistById:
+DELETE FROM playlist WHERE profile_id = ? AND id = ? AND id != 'history';
+
+addEntry:
+INSERT INTO media_entry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+entries:
+SELECT * FROM media_entry WHERE profile_id = ? AND playlist_id = ? ORDER BY ordinal;
+
+addSearch:
+INSERT INTO recent_search VALUES (?, ?);
+
+searches:
+SELECT query FROM recent_search ORDER BY ordinal;
+
+recordImport:
+INSERT INTO imported VALUES (?, ?, 1, ?);
+
+importCount:
+SELECT item_count FROM imported WHERE owner = ? AND collection = ? AND version = 1;
+
+clearItems:
+DELETE FROM media_entry WHERE profile_id = ? AND playlist_id = ?;
+
+clearPlaylists:
+DELETE FROM playlist WHERE profile_id = ? AND id != 'history';
+
+clearUserItems:
+DELETE FROM media_entry WHERE profile_id = ? AND playlist_id != 'history';
+
+clearSearches:
+DELETE FROM recent_search;
+
+markPending:
+INSERT OR REPLACE INTO imported VALUES (?, ?, 2, 1);
+
+pending:
+SELECT owner, collection FROM imported WHERE version = 2 ORDER BY owner, collection;
+
+acknowledge:
+DELETE FROM imported WHERE owner = ? AND collection = ? AND version = 2;

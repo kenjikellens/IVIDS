@@ -1,4 +1,10 @@
 import { SpatialNav } from './spatial-nav.js';
+import { getActiveAccount, getNamespacedKey } from '../../logic/account-helper.js';
+import { applyAccentColorTheme } from './utils/ui-helper.js';
+import { PersistentStorage } from '../../logic/persistent-storage.js';
+import { LibraryTransfer } from '../../logic/library-transfer.js';
+import { CatalogSettingsHandoff } from '../../logic/catalog-settings-handoff.js';
+import { catalogSettingsSelector } from './catalog-settings-targets.js';
 import { getLoaderHtml } from './loader.js';
 import { Splash } from './splash.js';
 import { Sidebar } from '../components/sidebar/sidebar.js';
@@ -7,18 +13,20 @@ import { domRecycler } from './dom-recycler.js';
 import { NavigationTransitionCoordinator } from './mobile/navigation-transition-coordinator.js';
 
 const _transitionCoordinator = new NavigationTransitionCoordinator();
+const _catalogSettingsHandoff = new CatalogSettingsHandoff();
 
 /** In-memory cache of fetched page HTML templates, keyed by page name. Eliminates re-fetching on back-nav. */
 const _htmlCache = new Map();
 
 /** Keep the page templates in sync with the stylesheet revisions in index.html. */
-const PAGE_TEMPLATE_CACHE_VERSION = '20261222-mobile-search';
+const PAGE_TEMPLATE_CACHE_VERSION = '20261226-modal-heading';
 
 /** Flag to track whether the initial boot page has loaded. Used to skip splash signals on subsequent loads. */
 let _initialLoadComplete = false;
 
 /** Tracks the current loading generation to prevent race conditions during rapid navigation. */
 let _loadGeneration = 0;
+let _androidCatalogVodRevision = null;
 
 /** Active AbortController for aborting in-flight HTML template fetches on page change or timeout. */
 let _activeAbortController = null;
@@ -61,6 +69,141 @@ export const Router = {
     _pendingBack: null,
     _shellController: null,
     _temporaryViewClose: null,
+    _catalogOpen: false,
+    _catalogResume: null,
+
+    /** Supplies only the current profile's display and catalog preferences. */
+    catalogSettings() {
+        const general = JSON.parse(PersistentStorage.getItem('ivids-settings') || '{}');
+        const ownerKey = getNamespacedKey('settings');
+        const profile = JSON.parse(PersistentStorage.getItem(ownerKey) || '{}');
+        const settings = { ...general, ...profile };
+        const settingsRevision = _catalogSettingsHandoff.begin(ownerKey);
+        if (window.location.hostname === 'appassets.androidplatform.net' && window.AndroidSettings?.openCatalog)
+            _androidCatalogVodRevision = { revision: settingsRevision, generation: _loadGeneration };
+        return {
+            language: settings.language || document.documentElement.lang || 'en',
+            settingsRevision,
+            languages: window.i18n?.availableLanguages || [],
+            account: getActiveAccount()?.name || null,
+            dataSaver: settings.dataSaver === true || settings.dataSaver === 'true',
+            rows: _activePageModule?.catalogRows?.(),
+            accent: getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim(),
+            includeAdult: settings.includeAdult === true || settings.includeAdult === 'true'
+        };
+    },
+
+    /** Android-only VOD compatibility boundary: the private owner never leaves the trusted renderer. */
+    openAndroidCatalogVod(revision, media, changes) {
+        if (window.location.hostname !== 'appassets.androidplatform.net' ||
+            !window.AndroidSettings?.openCatalog || this.currentPage !== 'home' || this.isLoading ||
+            !Number.isSafeInteger(media?.id) || media.id < 1 || !['movie', 'tv'].includes(media.type)) return false;
+        const params = { id: media.id, type: media.type };
+        if (media.type === 'tv') {
+            if (!Number.isInteger(media.season) || media.season < 0 ||
+                !Number.isInteger(media.episode) || media.episode < 1) return false;
+            Object.assign(params, { season: media.season, episode: media.episode });
+        }
+        const pending = _androidCatalogVodRevision;
+        if (!pending || pending.revision !== revision || pending.generation !== _loadGeneration) return false;
+        _androidCatalogVodRevision = null;
+        const ownerKey = getNamespacedKey('settings');
+        if (!_catalogSettingsHandoff.claim(revision, ownerKey)) return false;
+        if (typeof changes === 'string') window.ividsApplyLibrary?.(changes);
+        if (pending.generation !== _loadGeneration || this.currentPage !== 'home' ||
+            this.isLoading || ownerKey !== getNamespacedKey('settings')) return false;
+        // Keep the existing provider/player implementation authoritative in compatibility mode.
+        void this.loadPage('player', params);
+        return true;
+    },
+
+    /** Merges display edits with the current profile's existing protected preferences. */
+    async saveCatalogSettings(values, revision) {
+        if (this.currentPage !== 'home' || !window.i18n?.availableLanguages.includes(values?.language) ||
+            !/^#[0-9a-f]{6}$/i.test(values.accent) || typeof values.includeAdult !== 'boolean' ||
+            typeof values.dataSaver !== 'boolean') return false;
+        const key = getNamespacedKey('settings');
+        if (!_catalogSettingsHandoff.claim(revision, key)) return false;
+        const general = JSON.parse(PersistentStorage.getItem('ivids-settings') || '{}');
+        const profile = JSON.parse(PersistentStorage.getItem(key) || '{}');
+        PersistentStorage.setItem('ivids-settings', JSON.stringify({ ...general, language: values.language }));
+        PersistentStorage.setItem(key, JSON.stringify({
+            ...profile, accentColor: values.accent, includeAdult: values.includeAdult, dataSaver: values.dataSaver
+        }));
+        applyAccentColorTheme(values.accent);
+        document.documentElement.lang = values.language;
+        await window.i18n.setLanguage(values.language);
+        const { Api } = await import('../../logic/api.js');
+        Api.invalidatePlayerConfig();
+        await this.openCatalog();
+        return true;
+    },
+
+    /** Signs out only the account that opened the native catalogue and restores its route as guest. */
+    async signOutCatalog(revision) {
+        if (this.currentPage !== 'home' || !getActiveAccount()) return false;
+        const { signOutAccount } = await import('../pages/account.js');
+        if (this.currentPage !== 'home' || !_catalogSettingsHandoff.claim(revision, getNamespacedKey('settings'))) return false;
+        signOutAccount();
+        await this.openCatalog();
+        return true;
+    },
+
+    /** Opens the native catalog after the current Home route has committed. */
+    async openCatalog() {
+        if (this.currentPage !== 'home' || this._catalogOpen || this.isLoading) return;
+        if (window.AndroidSettings?.openCatalog) {
+            window.AndroidSettings.libraryReady();
+            window.AndroidSettings.openCatalog();
+            return;
+        }
+        if (!window.ElectronAPI?.openCatalog) return;
+        this._catalogOpen = true;
+        try {
+            if (!window.ElectronAPI.exportLibrary(JSON.stringify(LibraryTransfer.capture()))) return;
+            const settings = this.catalogSettings();
+            const result = await window.ElectronAPI.openCatalog({ ...settings, resume: this._catalogResume });
+            this._catalogResume = null;
+            LibraryTransfer.applyChanges();
+            if (this.currentPage !== 'home' || !result?.route) return;
+            const { route, id, type, season, episode } = result;
+            if (route === 'saveSettings') {
+                this._catalogOpen = false;
+                await this.saveCatalogSettings(result.values, settings.settingsRevision);
+            } else if (route === 'signout') {
+                this._catalogOpen = false;
+                this._catalogResume = result.resume;
+                await this.signOutCatalog(settings.settingsRevision);
+            } else if (route === 'login' || route === 'register') {
+                this._catalogResume = result.resume;
+                await this.loadPage('login', { mode: route === 'register' ? 'register' : 'signin' });
+            } else if (route === 'settings' && catalogSettingsSelector(result.catalogTarget)) {
+                this._catalogOpen = false;
+                this._catalogResume = result.resume;
+                await this.loadPage('settings', { catalogTarget: result.catalogTarget });
+            } else if (['livetv', 'settings', 'account', 'playlists'].includes(route)) {
+                this._catalogOpen = false;
+                if (route === 'account') this._catalogResume = result.resume;
+                await this.loadPage(route);
+            } else if (route === 'trailer' && ['movie', 'tv'].includes(type) && /^[1-9]\d*$/.test(id) &&
+                /^[A-Za-z0-9_-]{1,32}$/.test(result.trailer)) {
+                this._catalogResume = result.resume;
+                await this.loadPage('player', { id: Number(id), type: 'trailer', mediaType: type, ytKey: result.trailer });
+            } else if (route === 'player' && ['movie', 'tv'].includes(type) && /^[1-9]\d*$/.test(id)) {
+                const params = { id: Number(id), type };
+                if (type === 'tv') {
+                    if (!Number.isInteger(season) || season < 0 || !Number.isInteger(episode) || episode < 1) return;
+                    Object.assign(params, { season, episode });
+                }
+                this._catalogResume = result.resume;
+                await this.loadPage('player', params);
+            }
+        } catch (error) {
+            console.warn('Catalog unavailable', error.name);
+        } finally {
+            this._catalogOpen = false;
+        }
+    },
 
     /** Registers the close action for a view mounted inside the current route. */
     setTemporaryView(close) {
@@ -289,6 +432,33 @@ export const Router = {
      */
     async loadPage(pageName, params = {}, addToHistory = true, targetFocus = null, isBackTransition = false, restoreScrollTop = null) {
         if (this.isLoading) return; // Prevent double loading
+        this._desktopLiveFallback = null; // Only the active native result may populate this one-shot state.
+        if (pageName === 'livetv' && this.currentPage && this.currentPage !== 'livetv' && this.currentPage !== 'tv-player' &&
+                this.currentPage !== 'player' && !isBackTransition && window.ElectronAPI?.openLive) {
+            this.isLoading = true;
+            let result;
+            try {
+                if (window.ElectronAPI.exportLibrary(JSON.stringify(LibraryTransfer.capture()))) {
+                    result = await window.ElectronAPI.openLive();
+                    if (result?.action === 'canonical-required') {
+                        const { captureDesktopLiveGuide } = await import('../pages/livetv.js');
+                        const guide = await captureDesktopLiveGuide();
+                        result = guide ? await window.ElectronAPI.openLive({ ...guide, revision: result.revision }) : 'web';
+                    }
+                    LibraryTransfer.applyChanges();
+                }
+            } catch (failure) {
+                console.warn('Native guide unavailable', failure.name);
+            } finally {
+                this.isLoading = false;
+            }
+            if (result === 'back') {
+                if (this.currentPage === 'home') setTimeout(() => this.openCatalog(), 0);
+                return;
+            }
+            if (result === 'settings') return this.loadPage('settings');
+            if (result?.action === 'webLive') this._desktopLiveFallback = result;
+        }
         this._temporaryViewClose?.();
         if (!VALID_ROUTES.has(pageName)) pageName = 'home';
         if (pageName === 'account' && window.matchMedia?.('(max-aspect-ratio: 1/1), (max-height: 500px) and (pointer: coarse), (max-width: 950px) and (max-height: 500px)').matches) {
@@ -537,6 +707,7 @@ export const Router = {
             if (currentGen !== _loadGeneration) return;
 
             this.currentPage = pageName;
+            if (pageName === 'livetv') window.kotlinLiveGuide?.activate();
             this.syncUrl(pageName, params, !addToHistory);
 
             // 4. Update active nav item
@@ -552,9 +723,14 @@ export const Router = {
             const restored = previousPage === 'tv-player' && pageName === 'livetv'
                 ? mainView.querySelector('#channels-list .channel-list-item.focused') : null;
             this.resetFocus(restored || targetFocus, restoreScrollTop);
+            if (pageName === 'settings') {
+                const selector = catalogSettingsSelector(params.catalogTarget);
+                if (selector) mainView.querySelector(selector)?.click();
+            }
 
         } catch (error) {
             if (currentGen !== _loadGeneration) return;
+            this._desktopLiveFallback = null;
             console.error(`Critical error loading page ${pageName}:`, error);
 
             // Restore original content or show error
@@ -606,6 +782,8 @@ export const Router = {
                     const back = this._pendingBack;
                     this._pendingBack = null;
                     this.goBack(back.page, back.params);
+                } else if (pageName === 'home' && this.currentPage === 'home') {
+                    void this.openCatalog();
                 }
             }
         }

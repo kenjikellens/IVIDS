@@ -67,3 +67,65 @@ test('guide UI API: different selected channels share fetch and index; entity er
     assert.equal(await epg.fetchGuideXml(url),xml.replace('Other','Local &#99999999; title'));assert.equal(requests,1);
 });
 
+test('real XMLTV parser certifies known empty channels but not absent, malformed or cancelled feeds', async t => {
+    const url = 'https://fixture.invalid/partial.xml';
+    const malformedUrl = 'https://fixture.invalid/malformed.xml';
+    const partial = '<tv><channel id="known-empty"><display-name>Empty</display-name></channel>' +
+        '<!-- <channel id="comment-only"/> -->' + row('actual', 'Actual show') +
+        '<programme channel="invalid-programme" start="not-a-date" stop="20990101100000"><title>Invalid</title></programme></tv>';
+    const oldWindow = globalThis.window;
+    globalThis.window = {location:{hostname:'fixture.invalid',protocol:'https:'}};
+    t.after(() => {epg.clearGuideCache();epg.channelProgramCache.clear();epg.guideLookup.clear();epg.initialized=false;if(oldWindow===undefined)delete globalThis.window;else globalThis.window=oldWindow;});
+    epg.initialized = true;
+    for (const id of ['absent','known-empty','actual','invalid-programme','comment-only']) epg.guideLookup.set(id,{channelId:id,urls:[url]});
+    epg.guideLookup.set('malformed',{channelId:'malformed',urls:[malformedUrl]});
+    t.mock.method(globalThis,'fetch',async target => {
+        if (String(target) === url) return new Response(partial);
+        assert.equal(String(target), malformedUrl);
+        return new Response('<tv><channel id="malformed"/><unclosed></tv>');
+    });
+    const bundle = id => epg.getChannelEpgBundle('', '', id);
+    assert.equal((await bundle('absent')).resolved,false);
+    assert.equal((await bundle('known-empty')).resolved,true);
+    assert.equal((await bundle('actual')).resolved,true);
+    assert.equal((await bundle('actual')).upcoming[0].title,'Actual show');
+    assert.equal((await bundle('invalid-programme')).resolved,false);
+    assert.equal((await bundle('comment-only')).resolved,false);
+    assert.equal((await bundle('malformed')).resolved,false);
+    // Both legacy arrays remain empty; repeat selects prove explicit status survives cache hits.
+    assert.deepEqual(await epg.getProgramsForChannel('absent'),[]);
+    assert.deepEqual(await epg.getProgramsForChannel('known-empty'),[]);
+    assert.equal((await bundle('absent')).resolved,false);
+    assert.equal((await bundle('known-empty')).resolved,true);
+    const controller = new AbortController(); controller.abort();
+    const record = {xml:partial};
+    assert.equal(await epg.certifyRecord(record,controller.signal),null);
+    assert.equal(Object.hasOwn(record,'certifiedChannels'),false);
+});
+
+test('XML certificate rejects invalid declarations, processing instructions and forbidden characters', async () => {
+    const body = '<tv><channel id="known-empty"/></tv>';
+    const signal = new AbortController().signal;
+    const certify = xml => epg.certifyRecord({xml}, signal);
+    const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    for (const xml of [
+        `<tv><?xml version="1.0"?><channel id="known-empty"/></tv>`,
+        `<tv><??><channel id="known-empty"/></tv>`,
+        `<??>${body}`,
+        `<?xml encoding="UTF-8" version="1.0"?>${body}`,
+        `<?xml version="1.0"?>${declaration}${body}`,
+        ` ${declaration}${body}`,
+        `${body}<?other instruction?>`,
+        '<tv><channel id="known-empty"/>\uD800</tv>',
+        '<tv><channel id="known-empty" code="\uDC00"/></tv>',
+        '<tv><channel id="known-empty"/>\uFFFE</tv>',
+        '<tv><channel id="known-empty"/><!--\uFFFF--></tv>',
+        '<tv><channel id="known-empty"/><![CDATA[\uD800]]></tv>'
+    ]) assert.equal(await certify(xml), null, JSON.stringify(xml));
+    for (const xml of [body, `\uFEFF${declaration}\n${body}`, `\uFEFF  \n${body}`,
+        '<tv><channel id="known-empty"><display-name>Valid \uD83D\uDE80</display-name></channel></tv>']) {
+        const ids = await certify(xml);
+        assert.ok(ids?.has('known-empty'), JSON.stringify(xml));
+    }
+});
+

@@ -29,6 +29,11 @@
     const call = (operation, ...args) => JSON.parse(nativeBridge.invoke(capability, operation, JSON.stringify(args)) || 'null');
 
     window.AndroidSettings = Object.freeze({
+        libraryReady: () => call('library.ready'),
+        openCatalog: () => call('catalog.open'),
+        openPlayer: () => call('player.open'),
+        openLiveGuide: () => call('live.open'),
+        closeLiveGuide: () => call('live.close'),
         getString: key => call('settings.getString', key),
         setString: (key, value) => call('settings.setString', key, value),
         remove: key => call('settings.remove', key),

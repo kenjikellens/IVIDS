@@ -3,6 +3,10 @@
 Welcome to the modular documentation for IVIDS. This hub replaces the monolithic `about.md` with structured, easy-to-maintain modules.
 
 ## Architecture
+- [Kotlin architecture](ARCHITECTURE.md) — Implemented classes, attributes, relationships and SQLite schema.
+- [Logical EERD](EERD.md) - Domain entities, cardinalities and migration rules; also distinguishes proposed changes.
+- Generated source inventories: [Kotlin/Mermaid](EERD-GENERATED.md), [Android Java](EERD-JAVA.md), and [browser/Electron JavaScript](EERD-JAVASCRIPT.md). Regenerate with `gradlew.bat :composeApp:generateSourceEerd` (JDK and Node 24, no network required with a populated Gradle cache).
+- [Migration plan](KOTLIN-PLAN.md) — Delivery sequence and acceptance checks.
 - [SPA Router & Lifecycle](architecture/router.md) — How page transitions and history work.
 - [Spatial Navigation](architecture/spatial-nav.md) — Geometric focus engine for TV remotes.
 - [Internationalization (i18n)](architecture/i18n.md) — Multi-language support and translation application.

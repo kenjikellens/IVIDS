@@ -7,12 +7,40 @@ const { contextBridge, ipcRenderer } = require('electron');
  * This acts as the secure bridge for calling backend Node.js APIs from UI JavaScript.
  */
 contextBridge.exposeInMainWorld('ElectronAPI', {
+    /** Keeps resolver updates scoped to the lifetime of the requesting player. */
+    async playVod(request, resolveLinks) {
+        /** Replies to the native player's bounded refresh requests. */
+        const refresh = async (_event, id, requestId) => {
+            if ((id == null) || (requestId ?? null) !== (request.requestId ?? null)) return;
+            let links = [];
+            try { links = await resolveLinks(); } catch { /* Continue with the next provider. */ }
+            ipcRenderer.send('vod:refresh', id, links);
+        };
+        ipcRenderer.on('vod:refresh', refresh);
+        try {
+            return await ipcRenderer.invoke('vod:open', request);
+        } finally {
+            ipcRenderer.removeListener('vod:refresh', refresh);
+        }
+    },
+    /** Releases playback on route departure. */
+    cancelVod: requestId => ipcRenderer.send('vod:cancel', requestId),
+    /** Opens the packaged Windows guide and returns its navigation result. */
+    openLive: guide => ipcRenderer.invoke('live:open', guide),
+    /** Requests the native catalog for the current profile. */
+    openCatalog: settings => ipcRenderer.invoke('catalog:open', settings),
+    /** Retrieves the native profile changes without exposing filesystem access. */
+    readLibraryChanges: () => ipcRenderer.sendSync('library:changes'),
+    /** Completes the transfer before Chromium tears down the old origin. */
+    exportLibrary: snapshot => ipcRenderer.sendSync('library:export', snapshot),
     /** Reads a device-protected application preference. */
     getStoredPreference: key => ipcRenderer.sendSync('secure-pref:get', key),
     /** Stores a device-protected application preference. */
     setStoredPreference: (key, value) => ipcRenderer.sendSync('secure-pref:set', key, value),
     /** Removes a device-protected application preference. */
     removeStoredPreference: key => ipcRenderer.sendSync('secure-pref:remove', key),
+    readProtectedSyncJournal: owner => ipcRenderer.sendSync('sync-journal:get', owner),
+    writeProtectedSyncJournal: (owner, value) => ipcRenderer.sendSync('sync-journal:set', owner, value),
     /**
      * checkPcUpdate function
      * ----------------------

@@ -11,9 +11,20 @@ public final class TrustedNativeBridge {
     private final String capability;
     private final SettingsBridge settings;
     private final UpdateManager updates;
+    private final Runnable openGuide;
+    private final Runnable closeGuide;
+    private final Runnable libraryReady;
+    private final Runnable openCatalog;
+    private final Runnable openPlayer;
 
     /** Creates the bridge for one WebView session. */
-    public TrustedNativeBridge(String capability, SettingsBridge settings, UpdateManager updates) {
+    public TrustedNativeBridge(String capability, SettingsBridge settings, UpdateManager updates, Runnable openGuide, Runnable closeGuide,
+            Runnable openCatalog, Runnable openPlayer, Runnable libraryReady) {
+        this.openCatalog = openCatalog;
+        this.openPlayer = openPlayer;
+        this.libraryReady = libraryReady;
+        this.openGuide = openGuide;
+        this.closeGuide = closeGuide;
         this.capability = capability;
         this.settings = settings;
         this.updates = updates;
@@ -30,6 +41,11 @@ public final class TrustedNativeBridge {
             JSONArray args = new JSONArray(arguments);
             Object result = null;
             switch (operation) {
+                case "library.ready": libraryReady.run(); break;
+                case "catalog.open": openCatalog.run(); break;
+                case "player.open": openPlayer.run(); break;
+                case "live.open": openGuide.run(); break;
+                case "live.close": closeGuide.run(); break;
                 case "settings.getString": result = settings.getString(args.getString(0)); break;
                 case "settings.setString": result = settings.setString(args.getString(0), args.getString(1)); break;
                 case "settings.remove": settings.remove(args.getString(0)); break;

@@ -4,9 +4,11 @@ import { applyAccentColorTheme } from '../js/utils/ui-helper.js';
 import { Toast } from '../js/toast.js';
 import { login, register, resetPassword, cancelPendingAuthentication } from '../../logic/crypto.js?v=20261219-email-address';
 import { PersistentStorage } from '../../logic/persistent-storage.js';
+import { CloudProfileRestore } from '../../logic/cloud-profile-restore.js';
 
 const RATE_LIMIT_KEY = 'ivids-login-rate-limit';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const profileRestore = new CloudProfileRestore(PersistentStorage);
 
 let mode = 'signin';
 let successRoute = 'home';
@@ -274,21 +276,8 @@ function setLoading(loading) {
  * @param {object} sessionPayload - Authenticated account payload returned by CloudAuthClient.
  */
 function hydrateSession({ pushId, info }) {
-    const ns = `ivids-acc-${pushId}`;
-    // Only read recognized cloud data. Never overwrite local collections when remote data is absent.
-    if (Array.isArray(info?.playlists)) PersistentStorage.setItem(`${ns}-user_playlists`, JSON.stringify(info.playlists.slice(0, 50)));
-    if (Array.isArray(info?.recentlyWatched)) PersistentStorage.setItem(`${ns}-recentlyWatched`, JSON.stringify(info.recentlyWatched.slice(0, 20)));
-    const settings = info?.settings;
-    if (settings && typeof settings === 'object' && !Array.isArray(settings)) {
-        let local = {};
-        try { local = JSON.parse(PersistentStorage.getItem(`${ns}-settings`) || '{}') || {}; } catch { /* Keep defaults. */ }
-        const safe = {};
-        if (typeof settings.accentColor === 'string' && /^#[0-9a-f]{6}$/i.test(settings.accentColor)) safe.accentColor = settings.accentColor;
-        if (typeof settings.includeAdult === 'boolean') safe.includeAdult = settings.includeAdult;
-        if (typeof settings.dataSaver === 'boolean') safe.dataSaver = settings.dataSaver;
-        PersistentStorage.setItem(`${ns}-settings`, JSON.stringify({ ...local, ...safe }));
-        if (safe.accentColor) applyAccentColorTheme(safe.accentColor);
-    }
+    const accent = profileRestore.apply(pushId, info);
+    if (accent) applyAccentColorTheme(accent);
 }
 
 /**

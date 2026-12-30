@@ -52,6 +52,7 @@ public class SettingsBridge {
      */
     @JavascriptInterface
     public String getString(String key) {
+        if (isSyncJournalKey(key)) return null;
         try {
             String stored = mPrefs.getString(key, null);
             if (stored == null || Build.VERSION.SDK_INT < 23) return stored;
@@ -73,6 +74,7 @@ public class SettingsBridge {
      */
     @JavascriptInterface
     public boolean setString(String key, String value) {
+        if (isSyncJournalKey(key)) return false;
         try {
             String stored = Build.VERSION.SDK_INT >= 23 ? encodePreference(value) : value;
             return mPrefs.edit().putString(key, stored).commit();
@@ -120,6 +122,22 @@ public class SettingsBridge {
         return new String(cipher.doFinal(Base64.decode(parts[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
     }
 
+    private boolean isSyncJournalKey(String key) {
+        return key != null && key.startsWith("ivids-library-sync-v");
+    }
+
+    /** Android's JavaScriptInterface does not attest the calling frame or a server session.
+     * Keep protected journal access unavailable until an owner-bound trusted bridge exists. */
+    @JavascriptInterface
+    public String readProtectedSyncJournal(String owner) {
+        return "{\"status\":\"unavailable\"}";
+    }
+
+    @JavascriptInterface
+    public boolean writeProtectedSyncJournal(String owner, String value) {
+        return false;
+    }
+
     /**
      * Removes a stored preference from SharedPreferences for a given key.
      *
@@ -127,6 +145,7 @@ public class SettingsBridge {
      */
     @JavascriptInterface
     public void remove(String key) {
+        if (isSyncJournalKey(key)) return;
         try {
             mPrefs.edit().remove(key).apply();
         } catch (Exception e) {
@@ -145,6 +164,7 @@ public class SettingsBridge {
             Map<String, ?> allEntries = mPrefs.getAll();
             JSONObject jsonObject = new JSONObject();
             for (Map.Entry<String, ?> entry : allEntries.entrySet()) {
+                if (isSyncJournalKey(entry.getKey())) continue;
                 jsonObject.put(entry.getKey(), getString(entry.getKey()));
             }
             return jsonObject.toString();

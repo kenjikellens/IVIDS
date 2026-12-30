@@ -8,7 +8,21 @@ const { pipeline } = require('stream/promises');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
 const { handleDesktopStreamRequest, isPublicAddress } = require('./desktop-stream-proxy.js');
+const { DesktopLiveTransfer } = require('./desktop-live-transfer.js');
+const { DesktopLiveHost } = require('./desktop-live-host.js');
+const { DesktopVodHost } = require('./desktop-vod-host.js');
+const { PackagedReleaseFixture } = require('./packaged-release-fixture.js');
 const { isIP } = require('node:net');
+// Configure isolated synthetic storage before deriving any profile or update path.
+const releaseFixture = PackagedReleaseFixture.create(app, process.argv);
+
+// A detached development launch can outlive the terminal that received its logs.
+for (const stream of [process.stdout, process.stderr]) {
+    stream.on('error', error => {
+        if (error.code !== 'EPIPE') throw error;
+        stream.destroy();
+    });
+}
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'ivids', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }]);
 
@@ -152,7 +166,7 @@ function registerAppProtocol() {
         if (url.hostname !== 'app' || (request.initiatorOrigin && request.initiatorOrigin !== APP_ORIGIN)) return new Response('Forbidden', { status: 403 });
         if (url.pathname === '/proxy') {
             if (request.initiatorOrigin !== APP_ORIGIN) return new Response('Forbidden', { status: 403 });
-            return handleDesktopStreamRequest(request);
+            return releaseFixture ? releaseFixture.mediaResponse(request) : handleDesktopStreamRequest(request);
         }
         if (url.pathname === '/bootstrap') return new Response('<!doctype html><html><body></body></html>', {
             headers: {
@@ -346,7 +360,8 @@ function isTrustedRenderer(event) {
 
 /** Limits secure preference IPC to the application keys that may contain account credentials. */
 function isSecurePreferenceKey(key) {
-    return typeof key === 'string' && key.length <= 256 && (key === 'ivids-settings' || key === 'ivids-cloud-session' || /^ivids-.*-settings$/.test(key));
+    return typeof key === 'string' && key.length <= 256 && !key.startsWith('ivids-library-sync-v') &&
+        (key === 'ivids-settings' || key === 'ivids-cloud-session' || /^ivids-.*-settings$/.test(key));
 }
 
 /** Reads the device-bound encrypted preferences once per desktop session. */
@@ -359,10 +374,16 @@ function readSecurePreferences() {
 }
 
 /** Atomically persists encrypted preference values to the application data directory. */
-function writeSecurePreferences(values) {
+function writeSecurePreferences(values, durable = false) {
     const temporary = SECURE_PREFS_PATH + '.' + crypto.randomUUID() + '.tmp';
     try {
-        fs.writeFileSync(temporary, JSON.stringify(values), { flag: 'wx' });
+        if (durable) {
+            const file = fs.openSync(temporary, 'wx');
+            try {
+                fs.writeFileSync(file, JSON.stringify(values));
+                fs.fsyncSync(file);
+            } finally { fs.closeSync(file); }
+        } else fs.writeFileSync(temporary, JSON.stringify(values), { flag: 'wx' });
         fs.renameSync(temporary, SECURE_PREFS_PATH);
         securePreferences = values;
     } finally {
@@ -370,8 +391,112 @@ function writeSecurePreferences(values) {
     }
 }
 
+/** Separate journal namespace, authorized by the encrypted current cloud-session owner. */
+function syncJournalKey(event, owner) {
+    if (!isTrustedRenderer(event) || process.platform !== 'win32' || !safeStorage.isEncryptionAvailable() ||
+        typeof owner !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(owner) || ['anon', 'guest'].includes(owner)) return null;
+    const stored = readSecurePreferences()['ivids-cloud-session'];
+    if (typeof stored !== 'string' || !stored) return null;
+    const session = JSON.parse(safeStorage.decryptString(Buffer.from(stored, 'base64')));
+    if (session?.pushId !== owner || typeof session.refreshToken !== 'string' || !session.refreshToken) return null;
+    return 'ivids-library-sync-v2-' + owner;
+}
+
 /** Registers synchronous, origin-checked preference operations required by the existing storage API. */
 function registerSecurePreferenceIpc() {
+    const liveHost = new DesktopLiveHost(app);
+    let liveOwner = null;
+    let exportRevision = 0;
+    const vodHost = new DesktopVodHost(app);
+    /** Restricts playback, refresh and cancellation to the bundled main frame. */
+    ipcMain.handle('vod:open', (event, request) =>
+        isTrustedRenderer(event) && !releaseFixture ? vodHost.open(mainWindow, request) : null);
+    ipcMain.on('vod:refresh', (event, id, links) => {
+        if (isTrustedRenderer(event)) vodHost.refresh(id, links);
+    });
+    ipcMain.on('vod:cancel', (event, requestId) => {
+        if (isTrustedRenderer(event)) vodHost.cancel(requestId);
+    });
+    /** Only the top-level local renderer may open the fixed native guide. */
+    ipcMain.handle('live:open', (event, guide) => {
+        if (!isTrustedRenderer(event)) return 'web';
+        const owner = liveOwner;
+        const revision = exportRevision;
+        const ownerIsCurrent = () => owner != null && liveOwner === owner && exportRevision === revision && isTrustedRenderer(event);
+        if (releaseFixture?.nativeLiveProof) return liveHost.openNativeFixture(mainWindow,owner,ownerIsCurrent,releaseFixture.nativeFixture);
+        if (releaseFixture) return releaseFixture.takeLiveIntent(owner);
+        if (!guide) return { action: 'canonical-required', revision };
+        if (!ownerIsCurrent() || guide.profileId !== owner || guide.revision !== revision) return 'web';
+        return liveHost.openCanonical(mainWindow, owner, ownerIsCurrent, guide);
+    });
+    /** Opens the catalog with display preferences from the trusted renderer. */
+    ipcMain.handle('catalog:open', (event, settings) => {
+        if (!isTrustedRenderer(event) || !settings || (releaseFixture && !releaseFixture.nativeEnabled)) return 'web';
+        const catalog = {
+            language: String(settings.language || 'en').slice(0, 12),
+            languages: Array.isArray(settings.languages) ? settings.languages.filter(code => /^[a-z-]{2,12}$/i.test(code)) : [],
+            account: typeof settings.account === 'string' ? settings.account.slice(0, 100) : null,
+            dataSaver: settings.dataSaver === true,
+            rows: settings.rows && JSON.stringify(settings.rows).length < 65536 ? settings.rows : null,
+            accent: String(settings.accent || '').slice(0, 9),
+            resume: settings.resume && JSON.stringify(settings.resume).length < 4096 ? settings.resume : null,
+            includeAdult: settings.includeAdult === true
+        };
+        if (releaseFixture?.nativeSearchProof) {
+            const owner = liveOwner, revision = exportRevision, window = mainWindow, frame = event.senderFrame, url = frame.url;
+            const ownerIsCurrent = () => {
+                try { return owner === 'anon' && liveOwner === owner && exportRevision === revision && mainWindow === window &&
+                    !window.isDestroyed() && event.senderFrame === frame && frame.url === url && isTrustedRenderer(event); }
+                catch { return false; }
+            };
+            return liveHost.openSearchFixture(window,catalog,releaseFixture.searchFixture,owner,ownerIsCurrent);
+        }
+        return liveHost.open(mainWindow,catalog);
+    });
+    /** Reads the native library handoff only for the trusted application window. */
+    ipcMain.on('library:changes', event => {
+        event.returnValue = null;
+        if (!isTrustedRenderer(event)) return;
+        const file = path.join(app.getPath('userData'), 'library-changes.json');
+        try {
+            if (fs.statSync(file).size <= 16 * 1024 * 1024) event.returnValue = fs.readFileSync(file, 'utf8');
+        } catch { /* No pending transfer on a fresh installation. */ }
+    });
+    /** Publishes only a complete transfer from the bundled top-level renderer. */
+    ipcMain.on('library:export', (event, snapshot) => {
+        const target = path.join(app.getPath('userData'), 'library-v1.json');
+        const temporary = target + '.' + crypto.randomUUID() + '.tmp';
+        let exported = false;
+        try {
+            if (!isTrustedRenderer(event) || typeof snapshot !== 'string') return;
+            liveOwner = null;
+            exportRevision++;
+            const library = JSON.parse(snapshot);
+            if (library.version !== 1 || !Array.isArray(library.profiles)) return;
+            if (!library.profiles.some(profile => profile.id === library.activeId)) return;
+            delete library.liveTransferId;
+            if (process.platform === 'win32') {
+                try {
+                    const transfer = new DesktopLiveTransfer(app.getPath('userData'), key => {
+                        const value = readSecurePreferences()[key];
+                        return value ? JSON.parse(safeStorage.decryptString(Buffer.from(value, 'base64'))) : {};
+                    });
+                    library.liveTransferId = transfer.publish(library.activeId);
+                } catch (failure) {
+                    console.warn('Live TV transfer unavailable', failure.name);
+                }
+            }
+            fs.writeFileSync(temporary, JSON.stringify(library), { flag: 'wx', mode: 0o600 });
+            fs.renameSync(temporary, target);
+            liveOwner = typeof library.activeId === 'string' && library.activeId.length <= 100 ? library.activeId : null;
+            exported = true;
+        } catch (error) {
+            console.warn('Library transfer failed', error.name);
+        } finally {
+            event.returnValue = exported;
+            if (!exported) fs.rm(temporary, { force: true }, () => {});
+        }
+    });
     ipcMain.on('secure-pref:get', (event, key) => {
         let result = null;
         try {
@@ -405,6 +530,32 @@ function registerSecurePreferenceIpc() {
             }
         } catch { /* A failed delete must not overwrite the store. */ }
         event.returnValue = removed;
+    });
+    ipcMain.on('sync-journal:get', (event, owner) => {
+        let response = { status: 'unavailable' };
+        try {
+            const key = syncJournalKey(event, owner);
+            if (!key) return;
+            const stored = readSecurePreferences()[key];
+            if (stored === undefined) { response = { status: 'absent' }; return; }
+            if (typeof stored !== 'string' || !stored) return;
+            const value = safeStorage.decryptString(Buffer.from(stored, 'base64'));
+            if (value.length > 5 * 1024 * 1024) return;
+            response = { status: 'ok', value };
+        } catch { /* Missing and unavailable remain distinguishable; no plaintext fallback. */ }
+        finally { event.returnValue = response; }
+    });
+    ipcMain.on('sync-journal:set', (event, owner, value) => {
+        let saved = false;
+        try {
+            const key = syncJournalKey(event, owner);
+            if (!key || typeof value !== 'string' || value.length > 5 * 1024 * 1024) return;
+            const next = Object.assign(Object.create(null), readSecurePreferences());
+            next[key] = safeStorage.encryptString(value).toString('base64');
+            writeSecurePreferences(next, true);
+            saved = true;
+        } catch { /* Keep the last encrypted journal if platform protection fails. */ }
+        finally { event.returnValue = saved; }
     });
 }
 
@@ -465,13 +616,14 @@ async function createWindow() {
     });
 
     try {
-        await migrateDesktopStorage(mainWindow);
+        if (!releaseFixture) await migrateDesktopStorage(mainWindow);
     } catch (error) {
         console.warn('[IVIDS] Existing desktop preferences could not be migrated:', error.name);
     }
     if (mainWindow && !mainWindow.isDestroyed()) {
         await mainWindow.loadURL(APP_ENTRY);
         mainWindow.show();
+        if (releaseFixture) void releaseFixture.run(mainWindow);
     }
 }
 
@@ -488,6 +640,7 @@ function configureStreamNetworkInterceptors() {
 
     /** Restrict opaque local destinations and credentials before Chromium issues direct requests. */
     defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*'] }, (details, callback) => {
+        if (releaseFixture) { callback({ cancel: true }); return; }
         try {
             const target = new URL(details.url);
             const host = target.hostname.replace(/^\[|\]$/g, '');
@@ -605,6 +758,7 @@ app.on('window-all-closed', () => {
 ipcMain.handle('check-pc-update', async (event) => {
     try {
         if (!isTrustedRenderer(event)) throw new Error('Untrusted update caller.');
+        if (releaseFixture) return { status: 'error', message: 'Offline release fixture' };
         const release = await fetchJson(GITHUB_RELEASE_API_URL);
         return { status: 'ok', release };
     } catch (error) {
@@ -634,6 +788,7 @@ ipcMain.handle('get-app-version', (event) => {
 ipcMain.handle('download-pc-update', async (event, downloadUrl, version) => {
     try {
         if (!isTrustedRenderer(event)) throw new Error('Untrusted update caller.');
+        if (releaseFixture) throw new Error('Offline release fixture');
         const asset = await getVerifiedReleaseAsset(downloadUrl);
         const safeVersion = asset.tag.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 60) || 'latest';
         const resolvedUpdateDir = path.resolve(updateDir);
@@ -660,6 +815,7 @@ ipcMain.handle('download-pc-update', async (event, downloadUrl, version) => {
 ipcMain.handle('install-pc-update', async (event, filePath) => {
     try {
         if (!isTrustedRenderer(event)) throw new Error('Untrusted installer caller.');
+        if (releaseFixture) throw new Error('Offline release fixture');
         if (typeof filePath !== 'string' || !filePath.trim()) {
             throw new Error('Invalid update executable path.');
         }

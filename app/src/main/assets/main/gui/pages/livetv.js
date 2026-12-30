@@ -1,9 +1,11 @@
 import { sourceManager } from '../../logic/livetv/core/source-manager.js';
+import { DesktopLiveFallback } from '../../logic/desktop-live-fallback.js';
+import { Toast } from '../js/toast.js';
 import { LiveStreamEngine } from '../../logic/livetv/core/live-stream-engine.js';
 import { Router } from '../js/router.js';
 import { SpatialNav } from '../js/spatial-nav.js';
 import { EpgManager } from '../../logic/livetv/epg-manager.js';
-import { getNamespacedKey } from '../../logic/account-helper.js';
+import { getActiveAccountId, getNamespacedKey } from '../../logic/account-helper.js';
 import { PersistentStorage } from '../../logic/persistent-storage.js';
 import { escapeHtml, isSafeMediaUrl } from '../js/utils/sanitize.js';
 import { UrlSecurityPolicy } from '../js/utils/url-security-policy.js';
@@ -30,6 +32,32 @@ function loadMergedSettings() {
     }
 }
 
+/** Exports the actual configured provider result for the hosted desktop Kotlin guide. */
+export async function captureDesktopLiveGuide() {
+    const owner = getActiveAccountId();
+    const accountKey = getNamespacedKey('settings');
+    sourceManager.configureForAccount(loadMergedSettings(), accountKey);
+    const rows = await sourceManager.loadAllChannels();
+    if (owner !== getActiveAccountId() || accountKey !== getNamespacedKey('settings')) return null;
+    let favorites = [];
+    try {
+        const saved = JSON.parse(PersistentStorage.getItem(getNamespacedKey('livetv-favorites')) || '[]');
+        if (Array.isArray(saved)) favorites = saved;
+    } catch { /* An invalid saved list must not affect channel loading. */ }
+    const channels = rows.filter(channel => channel.url?.trim()).map(serializeCanonicalChannel);
+    return channels.length ? { profileId: owner, channels, favorites } : null;
+}
+
+/** Shared transfer shape; both Kotlin guides use the same normalized source result. */
+function serializeCanonicalChannel(channel) {
+    return {
+        id: channel.id, name: channel.name, url: channel.url, logo: channel.logo,
+        group: channel.group, groupTags: channel.groupTags, tvgId: channel.tvgId,
+        headers: channel.headers, fallbackUrls: channel.fallbackUrls, isSports: channel.isSports,
+        country: channel.country, countries: Array.from(channel.countries || [])
+    };
+}
+
 let allChannels = [];
 let filteredChannels = [];
 let searchQuery = '';
@@ -48,6 +76,49 @@ let isPageActive = false;
 let activeProgressCallback = null;
 let pendingRestoreChannel = null;
 let pendingRestoreIndex = -1;
+let desktopFallback = null;
+let desktopFallbackTimer = null;
+let fallbackManualCleanup = null;
+
+/** A retired route/filter/owner may never open the native request's web player. */
+function scheduleDesktopFallback() {
+    if (!desktopFallback?.hasTime() || desktopFallbackTimer !== null) return;
+    const request = desktopFallback;
+    desktopFallbackTimer = setTimeout(async () => {
+        desktopFallbackTimer = null;
+        if (desktopFallback !== request || !request.hasTime() || !isPageActive) return;
+        const intent = request.intent;
+        const current = () => isPageActive && desktopFallback === request &&
+            getActiveAccountId() === intent.owner && guideAccountKey === getNamespacedKey('settings') &&
+            searchQuery === intent.search && activeCategoryKey === intent.category;
+        if (!current()) { request.cancel(); return; }
+        if (Router.isLoading || Router.currentPage !== 'livetv') {
+            if (request.hasTime()) scheduleDesktopFallback();
+            else request.cancel();
+            return;
+        }
+        const rows = filteredChannels;
+        const result = await request.match(rows, sourceManager.isCacheComplete && !sourceManager.hasDeferredProviders(),
+            () => current() && Router.currentPage === 'livetv' && !Router.isLoading && filteredChannels === rows);
+        if (!current() || Router.currentPage !== 'livetv' || Router.isLoading) { request.cancel(); return; }
+        if (result.state === 'matched') {
+            if (filteredChannels !== rows) { request.discardMatched(result.row); scheduleDesktopFallback(); return; }
+            const index = rows.indexOf(result.row);
+            if (index < 0 || !request.claimMatched(result.row, () => current() && Router.currentPage === 'livetv' && !Router.isLoading && filteredChannels === rows)) return;
+            if (categoryFocusTimer !== null) clearTimeout(categoryFocusTimer);
+            categoryFocusTimer = null;
+            renderChannelWindow(index, true);
+            SpatialNav.setFocus(channelRows.get(index));
+            playChannel(result.row, rows, activeCategoryKey, searchQuery, true);
+        } else if (result.state === 'missing' || !request.hasTime()) {
+            request.cancel();
+            Toast.show(I18n.t('livetv.streamOffline'), {type: 'warning'});
+        } else {
+            if (sourceManager.hasDeferredProviders()) triggerDeferredLoad();
+            scheduleDesktopFallback();
+        }
+    }, 250);
+}
 
 // An explicit channel ID survives a refreshed endpoint. Prefer the exact variant
 // if two sources supplied the same ID; do not jump to an unrelated stream.
@@ -174,6 +245,8 @@ function triggerDeferredLoad() {
     sourceManager.loadDeferredProviders((updatedChannels) => {
         if (!isPageActive || loadToken !== activeSourceLoadId) return;
         allChannels = updatedChannels;
+        window.kotlinLiveGuide?.changed();
+        if (window.kotlinLiveGuide?.suspended) return;
         renderCategoriesList();
         filterAndRenderChannels(false);
     });
@@ -193,13 +266,20 @@ export async function init(params) {
     window.liveTvGetAdjacentChannelRow = getAdjacentChannelRow;
     window.liveTvPreferredChannelRow = getPreferredChannelRow;
     guideAccountKey = getNamespacedKey('settings');
-    sourceManager.configureForAccount(loadMergedSettings(), guideAccountKey);
+    const settings = loadMergedSettings();
+    sourceManager.configureForAccount(settings, guideAccountKey);
     const savedGuide = Router.currentPage === 'tv-player' && window.liveTvState?.guideState?.accountKey === guideAccountKey
         ? window.liveTvState.guideState : null;
-    searchQuery = savedGuide?.searchQuery || '';
-    activeCategoryKey = savedGuide?.categoryKey || 'all';
+    const fallbackIntent = Router._desktopLiveFallback;
+    Router._desktopLiveFallback = null;
+    desktopFallback = new DesktopLiveFallback(fallbackIntent, getActiveAccountId());
+    searchQuery = desktopFallback.intent?.search ?? savedGuide?.searchQuery ?? '';
+    activeCategoryKey = desktopFallback.intent?.category ?? (savedGuide?.categoryKey === 'favorites' && !savedGuide.native ? 'all' : savedGuide?.categoryKey || 'all');
     pendingRestoreIndex = savedGuide ? (window.liveTvState.lastPlayedIndex ?? window.liveTvState.currentIndex) : -1;
     pendingRestoreChannel = savedGuide ? window.liveTvState.channels?.[pendingRestoreIndex] : null;
+    // Kotlin presents the canonical web provider catalogue, including configured sources.
+    const nativePublic = false;
+    window.kotlinLiveGuide = createKotlinGuideAdapter(savedGuide, nativePublic);
     selectedChannel = null;
     cleanupPreview();
     initPreviewEngine();
@@ -210,6 +290,12 @@ export async function init(params) {
     const restoreRouter = () => {
         isPageActive = false;
         activeSourceLoadId++;
+        desktopFallback?.cancel();
+        desktopFallback = null;
+        if (desktopFallbackTimer !== null) clearTimeout(desktopFallbackTimer);
+        desktopFallbackTimer = null;
+        fallbackManualCleanup?.();
+        fallbackManualCleanup = null;
         if (activeProgressCallback) {
             sourceManager.unsubscribeProgress(activeProgressCallback);
             activeProgressCallback = null;
@@ -233,6 +319,8 @@ export async function init(params) {
         selectedRow = null;
         delete window.liveTvGetAdjacentChannelRow;
         delete window.liveTvPreferredChannelRow;
+        window.AndroidSettings?.closeLiveGuide?.();
+        delete window.kotlinLiveGuide;
         activeRestoreRouter = null;
         SpatialNav.setPageLogic(null);
         EpgManager.clearGuideCache();
@@ -251,10 +339,16 @@ export async function init(params) {
     if (window.i18n) window.i18n.applyTranslations();
 
     setupEventListeners();
+    const cancelManual = event => desktopFallback?.cancelFromInput(event);
+    if (desktopFallback.intent) {
+        const manualEvents = ['keydown','pointerdown','click','input'];
+        manualEvents.forEach(type => document.addEventListener(type, cancelManual, true));
+        fallbackManualCleanup = () => manualEvents.forEach(type => document.removeEventListener(type, cancelManual, true));
+    }
 
     const loadToken = ++activeSourceLoadId;
+    allChannels = sourceManager.cachedChannels;
     if (sourceManager.cachedChannels.length > 0) {
-        allChannels = sourceManager.cachedChannels;
         console.log(`[LiveTV] Instant render from memory cache: ${allChannels.length} channels (complete: ${sourceManager.isCacheComplete})`);
         renderCategoriesList();
         filterAndRenderChannels(true);
@@ -266,6 +360,14 @@ export async function init(params) {
         renderLoadingSkeletons();
     }
 
+    if (!nativePublic) startLegacySources(loadToken);
+    scheduleDesktopFallback();
+
+    if (!document.querySelector('.focused')) SpatialNav.focusFirst();
+}
+
+/** Starts the existing provider pipeline once the current route has chosen the web-backed source path. */
+function startLegacySources(loadToken) {
     loadAllSources(loadToken).then(() => {
         if (loadToken === activeSourceLoadId && Router.currentPage === 'livetv' && !document.querySelector('.focused')) {
             SpatialNav.focusFirst();
@@ -274,7 +376,6 @@ export async function init(params) {
         console.error('[LiveTV] Error in background source loading:', err);
     });
 
-    if (!document.querySelector('.focused')) SpatialNav.focusFirst();
 }
 
 /**
@@ -451,7 +552,12 @@ function renderCategoriesList() {
             <span class="category-list-count">${Number(cat.count) || 0}</span>
         `;
 
+        const visit = activeSourceLoadId;
         const activateCategory = (moveFocusToChannels = false) => {
+            // Focus restoration/refocus after a provider batch is not an explicit user category change.
+            // Recheck the live row and pending native intent when the delayed focus actually executes.
+            if (!isPageActive || visit !== activeSourceLoadId || !row.isConnected ||
+                (desktopFallback && !desktopFallback.allowsCategoryActivation(cat.key))) return;
             if (cat.key.startsWith('genre:')) {
                 triggerDeferredLoad();
             }
@@ -474,7 +580,11 @@ function renderCategoriesList() {
 
         row.onfocus = () => {
             if (categoryFocusTimer) clearTimeout(categoryFocusTimer);
+            categoryFocusTimer = null;
+            // Do not queue a mismatched automatic focus that could fire after a real user cancels the intent.
+            if (desktopFallback && !desktopFallback.allowsCategoryActivation(cat.key)) return;
             categoryFocusTimer = setTimeout(() => {
+                categoryFocusTimer = null;
                 activateCategory(false);
             }, 120);
         };
@@ -514,6 +624,7 @@ async function loadAllSources(loadToken = activeSourceLoadId) {
         if (empty) empty.classList.add('hidden');
 
         let initialRenderDone = sourceManager.cachedChannels.length > 0;
+        /** Publishes the first playable batch while the remaining providers load. */
         const onProgressUpdate = (progressChannels) => {
             if (!isPageActive || loadToken !== activeSourceLoadId) return;
             if (!Array.isArray(progressChannels) || progressChannels.length === 0) return;
@@ -521,6 +632,7 @@ async function loadAllSources(loadToken = activeSourceLoadId) {
             allChannels = progressChannels;
             if (!initialRenderDone && allChannels.length > 0) {
                 initialRenderDone = true;
+                window.kotlinLiveGuide?.changed();
                 console.log(`[LiveTV] First progressive batch rendered: ${allChannels.length} channels`);
                 renderCategoriesList();
                 const currentFocused = document.querySelector('.focused');
@@ -528,7 +640,7 @@ async function loadAllSources(loadToken = activeSourceLoadId) {
             } else if (initialRenderDone && !progressiveRenderTimer) {
                 progressiveRenderTimer = setTimeout(() => {
                     progressiveRenderTimer = null;
-                    if (!isPageActive || loadToken !== activeSourceLoadId) return;
+                    if (!isPageActive || loadToken !== activeSourceLoadId || window.kotlinLiveGuide?.suspended) return;
                     renderCategoriesList();
                     filterAndRenderChannels(false);
                 }, 400);
@@ -546,12 +658,14 @@ async function loadAllSources(loadToken = activeSourceLoadId) {
         }
         if (!isPageActive || loadToken !== activeSourceLoadId) return;
         allChannels = loadedChannels;
+        window.kotlinLiveGuide?.changed();
 
         if (progressiveRenderTimer) {
             clearTimeout(progressiveRenderTimer);
             progressiveRenderTimer = null;
         }
         console.log(`[LiveTV] Source load complete: ${allChannels.length} total channels, ${sourceManager.categoryIndex.size} categories.`);
+        if (window.kotlinLiveGuide?.suspended) return;
         renderCategoriesList();
         const currentFocused = document.querySelector('.focused');
         filterAndRenderChannels(!currentFocused && allChannels.length > 0);
@@ -561,6 +675,7 @@ async function loadAllSources(loadToken = activeSourceLoadId) {
     } catch (error) {
         console.error('[LiveTV] Error loading sources:', error);
         if (isPageActive && loadToken === activeSourceLoadId) {
+            if (window.kotlinLiveGuide?.suspended) return;
             allChannels = [];
             renderCategoriesList();
             filterAndRenderChannels(false);
@@ -606,6 +721,7 @@ function filterAndRenderChannels(resetFocus = false) {
     const focusWasVisible = oldMeta && oldMeta.index >= oldScrollIndex && oldMeta.index <= oldScrollIndex + oldVisibleCount;
     const preservedChannel = pendingRestoreChannel || (sameFilter ? (focusWasVisible ? oldMeta.channel : filteredChannels[oldScrollIndex] || selectedChannel) : null);
     updateFilteredChannelsArray();
+    scheduleDesktopFallback();
     const matchedIndex = findChannelIndex(filteredChannels, preservedChannel);
     const restoreNearest = pendingRestoreIndex >= 0 && matchedIndex < 0 && sourceManager.isCacheComplete && filteredChannels.length > 0;
     const fallbackIndex = restoreNearest ? pendingRestoreIndex : (sameFilter ? oldScrollIndex : 0);
@@ -656,6 +772,7 @@ function filterAndRenderChannels(resetFocus = false) {
  * @param {object} channel - The selected channel object to preview.
  */
 async function showChannelDetail(channel) {
+    if (window.kotlinLiveGuide?.suspended) return;
     const isInitialSelection = !selectedChannel;
     selectedChannel = channel;
     const reqId = ++detailRequestId;
@@ -841,18 +958,224 @@ function destroyPreviewEngine() {
     }
 }
 
+/** Connects the active Android guide to the original Channel objects used for zapping. */
+function createKotlinGuideAdapter(savedGuide, nativePublic = false) {
+    let channels = [];
+    let committed = '';
+    let previous = null;
+    let pending = null;
+    let sequence = 0;
+    let activated = false;
+    let fallback = false;
+    let programs = null;
+    let programsResolved = false;
+    let programIndex = -1;
+    let programRequest = 0;
+    let nativeRevision = null;
+    const favoritesKey = getNamespacedKey('livetv-favorites');
+    /** Rejects callbacks after route or account changes. */
+    const active = () => isPageActive && window.kotlinLiveGuide === adapter && Router.currentPage === 'livetv'
+        && guideAccountKey === getNamespacedKey('settings');
+
+    /** Reads favorites only within the guide's already checked profile namespace. */
+    const readFavorites = () => {
+        try {
+            const ids = JSON.parse(PersistentStorage.getItem(favoritesKey) || '[]');
+            return Array.isArray(ids) ? ids : [];
+        } catch { return []; }
+    };
+
+    /** Mirrors a validated favorite mutation to the existing profile store. */
+    const writeFavorite = (id, enabled) => {
+        const ids = new Set(readFavorites());
+        if (enabled) ids.add(id);
+        else ids.delete(id);
+        PersistentStorage.setItem(favoritesKey, JSON.stringify([...ids]));
+    };
+
+    const adapter = {
+        suspended: false,
+        /** Starts native rendering after the router commits the page. */
+        activate() {
+            if (activated) return;
+            activated = true;
+            if (nativePublic && active()) {
+                nativeRevision = activeSourceLoadId + ':native';
+                window.AndroidSettings.openLiveGuide();
+            } else this.changed();
+        },
+        /** Provides only display state for a Kotlin-owned curated catalog, not private provider credentials. */
+        nativeSeed() {
+            if (!active() || nativeRevision === null) return null;
+            return JSON.stringify({
+                revision: nativeRevision, profileId: getActiveAccountId(),
+                categoryKey: activeCategoryKey, searchQuery, favorites: readFavorites(),
+                accent: getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim()
+            });
+        },
+        /** Accepts a curated result for the current route only and stops the web preview. */
+        acceptNative(revision) {
+            if (!active() || nativeRevision !== revision) return false;
+            if (!this.suspended) cleanupPreview();
+            this.suspended = true;
+            return true;
+        },
+        /** Restarts legacy providers after a capability or first-load failure without overlapping loads. */
+        fallbackNative(revision) {
+            if (!active() || nativeRevision !== revision) return false;
+            nativeRevision = null;
+            this.suspended = false;
+            startLegacySources(activeSourceLoadId);
+            return true;
+        },
+        /** Notifies Android once a usable catalog is available. */
+        changed() {
+            if (activated && !fallback && active() && allChannels.length) {
+                window.AndroidSettings?.openLiveGuide?.();
+            }
+        },
+        /** Defers the larger Android lists until a search or genre actually needs them. */
+        expand(revision) {
+            if (active() && revision === committed && sourceManager.isCacheComplete) triggerDeferredLoad();
+        },
+        /** Freezes a row order for one transfer and retains the previously committed order. */
+        snapshot() {
+            if (!active()) return null;
+            const rows = allChannels.filter(channel => channel.url?.trim());
+            if (!rows.length) return null;
+            const revision = activeSourceLoadId + ':' + (++sequence);
+            pending = { revision, rows };
+            const selected = savedGuide ? window.liveTvState?.channels?.[window.liveTvState.lastPlayedIndex
+                ?? window.liveTvState.currentIndex] : selectedChannel;
+            return JSON.stringify({
+                profileId: getActiveAccountId(),
+                revision,
+                size: rows.length,
+                selected: selected && { id: selected.id, url: selected.url },
+                selectedIndex: savedGuide ? (window.liveTvState?.lastPlayedIndex ?? window.liveTvState?.currentIndex ?? 0) : 0,
+                categoryKey: savedGuide?.categoryKey || activeCategoryKey,
+                searchQuery, favorites: readFavorites(),
+                accent: getComputedStyle(document.documentElement).getPropertyValue('--primary-color').trim()
+            });
+        },
+        /** Reads a bounded page of the requested revision without changing playback indexes. */
+        rows(revision, offset, count) {
+            if (!active() || pending?.revision !== revision) return null;
+            return JSON.stringify(pending.rows.slice(offset, offset + count).map(serializeCanonicalChannel));
+        },
+        /** Commits the exact row order accepted by Compose and stops the web preview. */
+        suspend(revision) {
+            if (!active() || pending?.revision !== revision) return false;
+            previous = { revision: committed, channels };
+            committed = revision;
+            channels = pending.rows;
+            pending = null;
+            fallback = false;
+            programRequest++;
+            programs = null;
+            this.suspended = true;
+            cleanupPreview();
+            return true;
+        },
+        /** Restores the web guide for the current route if native rendering fails. */
+        resume(index) {
+            if (!active()) return;
+            fallback = true;
+            pending = null;
+            this.suspended = false;
+            programRequest++;
+            const channel = channels[index] || selectedChannel;
+            pendingRestoreChannel = channel;
+            filterAndRenderChannels();
+        },
+        /** Reflects an idempotent native favorite change in the current profile. */
+        favorite(id, enabled) {
+            if (!active() || !channels.some(channel => String(channel.id) === id)) return;
+            writeFavorite(id, enabled);
+        },
+        /** Accepts a bounded native channel ID only from the current curated guide revision. */
+        nativeFavorite(revision, id, enabled) {
+            if (!active() || !this.suspended || nativeRevision !== revision || typeof id !== 'string' ||
+                !/^[\w-]{1,128}$/.test(id)) return;
+            writeFavorite(id, enabled);
+        },
+        /** Passes the filtered committed rows to the app's fullscreen player. */
+        play(revision, index, indexes, category, query) {
+            if (!active()) return;
+            const rows = committed === revision ? channels : previous?.revision === revision ? previous.channels : null;
+            if (!rows?.[index]) return;
+            const playlist = indexes.map(i => rows[i]).filter(Boolean);
+            if (!playlist.includes(rows[index])) return;
+            playChannel(rows[index], playlist, category, query, true);
+        },
+        /** Rejects late EPG responses from an earlier selection. */
+        async requestPrograms(revision, index) {
+            const channel = channels[index];
+            if (!active() || !channel || revision !== committed) return;
+            await this.fetchPrograms(channel, index);
+        },
+        /** Retains legacy name-based EPG matching for Kotlin-owned rows when exact ID lookup misses. */
+        async requestNativePrograms(revision, index, name, group, tvgId) {
+            if (!active() || nativeRevision !== revision || !this.suspended || !Number.isInteger(index) || index < 0 ||
+                ![name, group, tvgId].every(value => typeof value === 'string' && value.length <= 512)) return;
+            await this.fetchPrograms({ name, group, tvgId }, index);
+        },
+        /** Loads EPG metadata only for the current live selection. */
+        async fetchPrograms(channel, index) {
+            const request = ++programRequest;
+            programIndex = index;
+            programs = null;
+            programsResolved = false;
+            try {
+                const {current, upcoming, resolved} = await EpgManager.getChannelEpgBundle(
+                    channel.name, channel.group, channel.tvgId, 3
+                );
+                if (!active() || request !== programRequest) return;
+                const items = current?.hasData ? [current, ...upcoming] : upcoming;
+                programsResolved = resolved === true;
+                programs = JSON.stringify(items.map(item => ({
+                    title: item.title, start: item.start, end: item.end,
+                    progress: item.progress == null ? null : item.progress / 100
+                })));
+            } catch {
+                if (request === programRequest) programs = '[]';
+            }
+        },
+        /** Returns the program bundle only for the current EPG request. */
+        programs(revision, index) {
+            return active() && (revision === committed || revision === nativeRevision) && index === programIndex ? programs : null;
+        },
+        /** Native clients distinguish a resolved empty schedule from a transient failure. */
+        programResult(revision, index) {
+            const result = this.programs(revision, index);
+            return result === null ? null : JSON.stringify({resolved: programsResolved, programs: JSON.parse(result)});
+        },
+        /** The native player's cancelled effect cannot leave the previous guide request running. */
+        cancelPrograms(revision, index) {
+            if (!active() || (revision !== committed && revision !== nativeRevision) || index !== programIndex) return;
+            programRequest++;
+            programIndex = -1;
+            programs = null;
+            programsResolved = false;
+            EpgManager.cancelPendingGuideRequests();
+        }
+    };
+    return adapter;
+}
+
 /**
  * Records the channel zapping index state variables and routes the app to the fullscreen TV player.
  * 
  * @param {object} channel - Target channel item.
  */
-function playChannel(channel) {
+function playChannel(channel, channels = filteredChannels, category = activeCategoryKey, query = searchQuery, native = false) {
     if (!channel || !channel.url) return;
-    const index = findChannelIndex(filteredChannels, channel);
+    desktopFallback?.cancel();
+    const index = findChannelIndex(channels, channel);
     window.liveTvState = {
-        channels: Object.freeze(filteredChannels.slice()),
+        channels: Object.freeze(channels.slice()),
         currentIndex: index >= 0 ? index : 0,
-        guideState: { accountKey: guideAccountKey, categoryKey: activeCategoryKey, searchQuery }
+        guideState: { accountKey: guideAccountKey, categoryKey: category, searchQuery: query, native }
     };
 
     destroyPreviewEngine();

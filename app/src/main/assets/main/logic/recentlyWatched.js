@@ -11,6 +11,13 @@ let _recentlyWatchedCache = null;
 let _cacheOwnerId = null;
 let _recentlyWatchedMap = new Map();
 
+/** Discards old episode metadata after a native library update. */
+function invalidateHistory() {
+    _recentlyWatchedCache = null;
+    _recentlyWatchedMap.clear();
+}
+window.addEventListener('ivids-library-updated', invalidateHistory);
+
 /**
  * Rebuilds the fast O(1) lookup Map from the recently watched cache array.
  */

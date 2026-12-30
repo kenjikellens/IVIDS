@@ -1,0 +1,636 @@
+{
+  "channels": [
+    {
+      "id": "fixture-0",
+      "name": "Fixture Channel 00",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 0",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-1",
+      "name": "Fixture Channel 01",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 1",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-2",
+      "name": "Fixture Channel 02",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 2",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-3",
+      "name": "Fixture Channel 03",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 3",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-4",
+      "name": "Fixture Channel 04",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 4",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-5",
+      "name": "Fixture Channel 05",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 5",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-6",
+      "name": "Fixture Channel 06",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 6",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-7",
+      "name": "Fixture Channel 07",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 7",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-8",
+      "name": "Fixture Channel 08",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 8",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-9",
+      "name": "Fixture Channel 09",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 9",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-10",
+      "name": "Fixture Channel 10",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 10",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-11",
+      "name": "Fixture Channel 11",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 11",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-12",
+      "name": "Fixture Channel 12",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 12",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-13",
+      "name": "Fixture Channel 13",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 13",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-14",
+      "name": "Fixture Channel 14",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 14",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-15",
+      "name": "Fixture Channel 15",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 15",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-16",
+      "name": "Fixture Channel 16",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 16",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-17",
+      "name": "Fixture Channel 17",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 17",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-18",
+      "name": "Fixture Channel 18",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 18",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-19",
+      "name": "Fixture Channel 19",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 19",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-20",
+      "name": "Fixture Channel 20",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 20",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-21",
+      "name": "Fixture Channel 21",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 21",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-22",
+      "name": "Fixture Channel 22",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 22",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-23",
+      "name": "Fixture Channel 23",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 23",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-24",
+      "name": "Fixture Channel 24",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 24",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-25",
+      "name": "Fixture Channel 25",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 25",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-26",
+      "name": "Fixture Channel 26",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 26",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-27",
+      "name": "Fixture Channel 27",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 27",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-28",
+      "name": "Fixture Channel 28",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 28",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-29",
+      "name": "Fixture Channel 29",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 29",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-30",
+      "name": "Fixture Channel 30",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 30",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-31",
+      "name": "Fixture Channel 31",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 31",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-32",
+      "name": "Fixture Channel 32",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 32",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-33",
+      "name": "Fixture Channel 33",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 33",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-34",
+      "name": "Fixture Channel 34",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 34",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-35",
+      "name": "Fixture Channel 35",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 35",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-36",
+      "name": "Fixture Channel 36",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 36",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-37",
+      "name": "Fixture Channel 37",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 37",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-38",
+      "name": "Fixture Channel 38",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 38",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-39",
+      "name": "Fixture Channel 39",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 39",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-40",
+      "name": "Fixture Channel 40",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 40",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-41",
+      "name": "Fixture Channel 41",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 41",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-42",
+      "name": "Fixture Channel 42",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 42",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-43",
+      "name": "Fixture Channel 43",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 43",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    },
+    {
+      "id": "fixture-44",
+      "name": "Fixture Channel 44",
+      "url": "file:///C:/Users/kenji/Documents/PROJECTS/IVIDS/IVIDS/scratch/live-release-069/fixture.mp4",
+      "group": "Fixture",
+      "programs": [
+        {
+          "title": "Fixture evening bulletin 44",
+          "start": "18:00",
+          "end": "18:30",
+          "progress": 0.5
+        }
+      ]
+    }
+  ],
+  "categoryKey": "all",
+  "selectedIndex": 0
+}

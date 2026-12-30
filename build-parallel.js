@@ -1,15 +1,11 @@
 const { spawn } = require('child_process');
 
 const buildType = process.argv[2] === 'release' ? 'release' : 'debug';
+const isWindows = process.platform === 'win32';
+const gradleCmd = isWindows ? 'gradlew.bat' : './gradlew';
+const androidTask = buildType === 'release' ? ':app:assembleRelease' : ':app:assembleDebug';
 
-console.log(`[INFO] Launching Windows EXE and Android APK builds simultaneously (${buildType} mode)...`);
-
-const winCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-const winArgs = ['electron-builder'];
-
-const gradleCmd = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
-const gradleTask = buildType === 'release' ? 'assembleRelease' : 'assembleDebug';
-
+/** Starts one build step and rejects on a nonzero exit or launch failure. */
 function runProcess(cmd, args, name) {
     return new Promise((resolve, reject) => {
         const proc = spawn(cmd, args, { stdio: 'inherit', shell: true });
@@ -25,20 +21,16 @@ function runProcess(cmd, args, name) {
     });
 }
 
-Promise.allSettled([
-    runProcess(winCmd, winArgs, 'Windows (Electron) Build'),
-    runProcess(gradleCmd, [gradleTask], 'Android (APK) Build')
-]).then(results => {
-    // Let both builders finish before returning control to a possible retry.
-    const failures = results.filter(result => result.status === 'rejected');
-    if (failures.length) {
-        for (const failure of failures) console.error('[ERROR]', failure.reason.message);
-        process.exitCode = 1;
-        return;
-    }
-    console.log('[OK] Simultaneous builds completed successfully.');
-    process.exit(0);
-}).catch((err) => {
-    console.error(`[ERROR] Simultaneous build failed: ${err.message}`);
-    process.exit(1);
+/** Builds both Gradle deliverables in one task graph, then packages the verified Windows image. */
+async function build() {
+    console.log(`[INFO] Building IVIDS (${buildType} mode)...`);
+    const gradleTasks = isWindows ? [androidTask, ':composeApp:verifyDesktopDistribution'] : [androidTask];
+    await runProcess(gradleCmd, gradleTasks, 'Gradle Build');
+    await runProcess(isWindows ? 'npx.cmd' : 'npx', ['electron-builder'], 'Windows (Electron) Build');
+    console.log('[OK] Android and Windows builds completed successfully.');
+}
+
+build().catch((err) => {
+    console.error('[ERROR]', err.message);
+    process.exitCode = 1;
 });

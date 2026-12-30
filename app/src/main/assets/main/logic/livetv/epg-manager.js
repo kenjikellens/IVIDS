@@ -3,7 +3,7 @@
  * Uses iptv-org guide metadata to lazily fetch only the guide files needed by
  * the channel currently being viewed.
  */
-import { GuideDownloadBudget, indexGuide } from './guide-work.js';
+import { GuideDownloadBudget, indexGuide, certifyGuideChannels } from './guide-work.js';
 import { proxyUrl } from '../../gui/js/utils/proxy.js';
 import { fetchLiveResponse, readLiveText } from './fetch-response.js';
 
@@ -306,7 +306,7 @@ export class EpgManager {
      * @returns {Promise<{current: object, upcoming: Array}>} Combined current and upcoming EPG bundle.
      */
     static async getChannelEpgBundle(channelName, channelGroup = '', tvgId = '', upcomingLimit = 3) {
-        const programs = await this.getProgramsForChannel(tvgId);
+        const { programs, resolved } = await this.lookupChannelPrograms(tvgId);
         const now = new Date();
         const currentNode = programs.find(program => program.startDate <= now && program.endDate > now);
 
@@ -337,7 +337,7 @@ export class EpgManager {
                 hasData: true
             }));
 
-        return { current, upcoming };
+        return { current, upcoming, resolved };
     }
 
     /**
@@ -348,12 +348,18 @@ export class EpgManager {
      * @returns {Promise<Array>}
      */
     static async getProgramsForChannel(tvgId) {
+        return (await this.lookupChannelPrograms(tvgId)).programs;
+    }
+
+    /** Keep legacy arrays available, but make the successful channel-presence proof explicit. */
+    static async lookupChannelPrograms(tvgId) {
+        const unavailable = () => ({programs: [], resolved: false});
         const normalizedTvgId = this.normalizeTvgId(tvgId);
-        if (!normalizedTvgId) return [];
+        if (!normalizedTvgId) return unavailable();
 
         const cachedPrograms = this.channelProgramCache.get(normalizedTvgId);
         if (cachedPrograms && Date.now() - cachedPrograms.timestamp < this.CACHE_TTL_MS) {
-            return cachedPrograms.programs;
+            return {programs: cachedPrograms.programs, resolved: cachedPrograms.resolved === true};
         }
 
         if (this.channelProgramPromises.has(normalizedTvgId)) {
@@ -363,21 +369,24 @@ export class EpgManager {
         const signal = this.getGuideSignal();
         const pending = (async () => {
             await this.init();
-            if (signal.aborted) return [];
+            if (signal.aborted) return unavailable();
             const guide = this.resolveGuide(normalizedTvgId);
-            if (!guide) return [];
+            if (!guide) return unavailable();
 
             const record = await this.fetchGuideRecord(guide.urls, signal);
-            if (!record || signal.aborted) return [];
+            if (!record || signal.aborted) return unavailable();
 
             const candidateIds = this.getCandidateChannelIds(normalizedTvgId, guide);
             const index = await this.indexRecord(record, signal);
-            if (signal.aborted) return [];
+            if (signal.aborted) return unavailable();
             const programs = await this.parsePrograms(record.xml, candidateIds, signal, index);
-            if (signal.aborted) return [];
+            if (signal.aborted) return unavailable();
+            const certified = await this.certifyRecord(record, signal);
+            if (signal.aborted) return unavailable();
+            const resolved = certified !== null && [...candidateIds].some(id => certified.has(id));
             programs.sort((a, b) => a.startDate - b.startDate);
-            this._setBoundedCache(this.channelProgramCache, normalizedTvgId, { programs, timestamp: Date.now() }, this.MAX_CHANNEL_PROGRAM_CACHE);
-            return programs;
+            this._setBoundedCache(this.channelProgramCache, normalizedTvgId, { programs, resolved, timestamp: Date.now() }, this.MAX_CHANNEL_PROGRAM_CACHE);
+            return {programs, resolved};
         })().finally(() => {
             if (this.channelProgramPromises.get(normalizedTvgId) === pending) {
                 this.channelProgramPromises.delete(normalizedTvgId);
@@ -386,6 +395,33 @@ export class EpgManager {
 
         this.channelProgramPromises.set(normalizedTvgId, pending);
         return pending;
+    }
+
+    /** Shares one bounded channel-presence certificate across every selection of a feed. */
+    static async certifyRecord(record, signal) {
+        if (signal?.aborted) return null;
+        if ('certifiedChannels' in record) return record.certifiedChannels;
+        if (record.certificationJob && record.certificationOwner === signal) return record.certificationJob;
+        const validDate = value => {
+            const parts = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?\s*(?:([+-])(\d{2})(\d{2})|Z)?$/.exec(value);
+            if (!parts) return false;
+            const [, y, m, d, h, min, sec = '00', , zh = '00', zm = '00'] = parts;
+            const month = +m, day = +d, year = +y;
+            const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+            const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+            return month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1] && +h <= 23 && +min <= 59 && +sec <= 59 && +zh <= 23 && +zm <= 59;
+        };
+        const job = certifyGuideChannels(record.xml,
+            value => this.normalizeTvgId(this._decodeXmlEntities(value)),
+            (start, stop) => validDate(start) && validDate(stop) && this.parseXmltvDate(start) < this.parseXmltvDate(stop), signal);
+        record.certificationJob = job; record.certificationOwner = signal;
+        try {
+            const result = await job;
+            if (!signal?.aborted) record.certifiedChannels = result;
+            return result;
+        } finally {
+            if (record.certificationJob === job) { delete record.certificationJob; delete record.certificationOwner; }
+        }
     }
 
     /**

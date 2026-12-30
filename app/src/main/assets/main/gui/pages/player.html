@@ -51,10 +51,12 @@
         <!-- Stream Options Popup Modal matching Settings styling on Desktop & Mobile -->
         <div id="player-settings-panel" class="modal modal--option-list">
             <div class="modal__dialog modal__dialog--md">
-                <button id="player-settings-back" type="button" class="modal__back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
-                    <img src="images/back.svg" class="btn__icon" alt="Back">
-                </button>
-                <h2 id="player-settings-title" class="modal__title modal__title--truncate" data-i18n="livetv.streamOptions">Stream Options</h2>
+                <div class="modal__heading">
+                    <button id="player-settings-back" type="button" class="modal__back-btn app-back-btn btn btn--ghost btn--circle edit-trigger focusable universal-onclick" aria-label="Back">
+                        <img src="images/back.svg" class="btn__icon" alt="Back">
+                    </button>
+                    <h2 id="player-settings-title" class="modal__title modal__title--truncate" data-i18n="livetv.streamOptions">Stream Options</h2>
+                </div>
                 <div class="modal__body modal__body--scroll">
                     <div id="player-settings-options" class="settings-container"></div>
                 </div>
