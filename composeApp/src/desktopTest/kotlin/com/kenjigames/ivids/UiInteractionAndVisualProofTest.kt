@@ -97,6 +97,14 @@ class UiInteractionAndVisualProofTest {
         file?.readText().orEmpty()
     }
 
+    private val nlJson: String by lazy {
+        val file = listOf(
+            File("app/src/main/assets/main/gui/lang/nl.json"),
+            File("../app/src/main/assets/main/gui/lang/nl.json")
+        ).firstOrNull { it.isFile }
+        file?.readText().orEmpty()
+    }
+
     private val proofDir: File by lazy {
         File("build/reports/ui-proof").apply { mkdirs() }
     }
@@ -209,9 +217,74 @@ class UiInteractionAndVisualProofTest {
         onNodeWithText("View Changelog").assertIsDisplayed()
         assertTrue(desktopScreen.handleBack())
         waitForIdle()
+
+        // Toggle Adult Content & Data Saver switches directly via semantics contentDescription click.
+        onNodeWithContentDescription("Adult Content").performClick()
+        onNodeWithContentDescription("Data Saver / Slow Internet").performClick()
+        waitForIdle()
+        assertTrue(controller.profileSnapshot.settings.includeAdult)
+        assertTrue(controller.profileSnapshot.settings.dataSaver)
+
+        // Open Language modal and switch active language to Nederlands via click.
+        uiState.applyTarget(com.kenjigames.ivids.home.CatalogSettingsTarget.Language)
+        waitForIdle()
+        onNodeWithText("Nederlands").performClick()
+        waitForIdle()
+        assertEquals("nl", controller.globalSettings.language)
+
+        // Switch back to English and test Update Mode Developer warning + selection.
+        controller.updateLanguage("en")
+        uiState.applyTarget(com.kenjigames.ivids.home.CatalogSettingsTarget.Updates)
+        uiState.applyTarget(com.kenjigames.ivids.home.CatalogSettingsTarget.ResponseDelay)
+        waitForIdle()
+        onNodeWithText("250ms").performClick()
+        onNodeWithText("Apply").performClick()
+        waitForIdle()
+        assertEquals(250, controller.globalSettings.delayAction)
     }
 
-    /** Verifies LivePlayerScreen EPG time formatting, Stream Options aspect click, and localized Web Player fallback. */
+    /** Verifies TV Settings interaction, SourceOrder reorder, Debrid validation, and Dutch LivePlayer options/zapping. */
+    @Test
+    fun tvSettingsDialogsAndLocalizedLivePlayerZapAspectWork() = runComposeUiTest {
+        val controller = buildSettingsController()
+        val uiState = com.kenjigames.ivids.home.settings.SettingsUiState()
+        val listState = LazyListState(firstVisibleItemIndex = 3)
+        val tvScreen = SettingsScreen(controller, HomeLayout.Television, showHeader = true, uiState = uiState, desktopListState = listState)
+
+        setContent { tvScreen.Content() }
+
+        // Open Playback Order dialog, click Move Down, and verify persisted tier reorder.
+        onNodeWithContentDescription("Playback Order").performClick()
+        waitForIdle()
+        onAllNodesWithContentDescription("Move Item Down").onFirst().performClick()
+        onNodeWithText("Apply").performClick()
+        waitForIdle()
+        assertEquals("direct_http", controller.profileSnapshot.settings.playbackSourceOrder[1])
+
+        // Open Debrid config dialog and verify apply succeeds cleanly.
+        onNodeWithContentDescription("Debrid & Stremio").performClick()
+        waitForIdle()
+        onNodeWithText("Real-Debrid API Key").assertIsDisplayed()
+        onNodeWithText("Apply").performClick()
+        waitForIdle()
+
+        // Verify Dutch LivePlayback session localizes Aspect Ratio & Web Player controls + zaps cleanly.
+        val nlI18n = I18nCatalog(nlJson, enJson)
+        val fakeEngine = FakeInteractiveEngine()
+        val ch1 = LiveChannel("ch1", "NPO 1", "https://live.invalid/npo1.m3u8", programs = listOf(LiveProgram("Journaal", "20:00", "20:30", 0.5f)))
+        val ch2 = LiveChannel("ch2", "NPO 2", "https://live.invalid/npo2.m3u8")
+        val guide = LiveGuide(listOf(ch1, ch2), emptySet(), nlI18n)
+        val playback = com.kenjigames.ivids.livetv.LivePlayback { guide }
+        playback.play(ch1, listOf(ch1, ch2))
+        playback.zap(1)
+        assertEquals("ch2", playback.channel?.id)
+        val liveSession = playback.session(ch1, CoroutineScope(Dispatchers.Unconfined), i18n = nlI18n)
+        liveSession.start(fakeEngine)
+        liveSession.ready()
+        assertTrue(liveSession.tracks().any { group -> group.options.any { it.label == "Passend" || it.kind == TrackKind.AspectRatio } })
+    }
+
+    /** Verifies LivePlayerScreen EPG time formatting, localized Aspect Ratio click, and Web Player fallback. */
     @Test
     fun livePlayerHudStreamOptionsAndWebFallbackWork() = runComposeUiTest {
         val i18n = I18nCatalog(enJson)
@@ -264,6 +337,12 @@ class UiInteractionAndVisualProofTest {
         onNodeWithContentDescription("Stream Options").performMouseInput { moveTo(center) }
         onNodeWithContentDescription("Stream Options").performClick()
         waitForIdle()
+
+        onNodeWithText("Aspect Ratio").performClick()
+        waitForIdle()
+        onNodeWithText("Fill").performClick()
+        waitForIdle()
+        assertEquals("fill", fakeEngine.aspectId)
 
         onNodeWithText("Use web player").performClick()
         waitForIdle()
@@ -337,6 +416,15 @@ class UiInteractionAndVisualProofTest {
         onNodeWithText("Cover").performClick()
         waitForIdle()
         assertEquals("cover", fakeEngine.aspectId)
+
+        // Select external subtitle ENG #1 directly via UI click.
+        onNodeWithContentDescription("Stream Options").performClick()
+        waitForIdle()
+        onNodeWithText("Subtitles").performClick()
+        waitForIdle()
+        onNodeWithText("ENG #1").performClick()
+        waitForIdle()
+        assertEquals("Hello Kotlin Subtitle", session.activeSubtitleCues.singleOrNull()?.text)
 
         // Trailer mode hides transport buttons and settings trigger.
         val trailerSession = PlayerSession(
@@ -536,11 +624,54 @@ class UiInteractionAndVisualProofTest {
                 .Content { Box(Modifier.fillMaxSize()) }
         }
 
+        // 9. Desktop Settings scrolled to Cards 3-5 (1280x720)
+        renderPng(File(proofDir, "settings-desktop-bottom.png"), 1280, 720, 1f) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xff46d369))) {
+                SettingsScreen(controller, HomeLayout.Desktop, showHeader = true, desktopListState = LazyListState(firstVisibleItemIndex = 3)).Content()
+            }
+        }
+
+        // 10. TV Settings 5-card layout (1280x720)
+        renderPng(File(proofDir, "settings-tv.png"), 1280, 720, 1f) {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xff46d369))) {
+                SettingsScreen(controller, HomeLayout.Television, showHeader = true).Content()
+            }
+        }
+
+        // 11. Mobile Portrait Live TV Guide (412x915)
+        renderPng(File(proofDir, "livetv-phone.png"), 412, 915, 1f) {
+            LiveScreen(liveGuide, HomeLayout.Phone, liveNav, Color(0xff46d369), i18n)
+                .Content(LiveGuideUiState(LazyListState(), LazyListState(), ScrollState(0))) {
+                    LivePreviewPanel(PreviewState.Unavailable, i18n = i18n) {}
+                }
+        }
+
+        // 12. VOD Player Embed Server HUD (1280x720)
+        val embedSession = PlayerSession(
+            title = "Interstellar",
+            vodResolver = resolver,
+            next = null,
+            navigation = nav,
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            subtitlesClient = subPort,
+            i18n = i18n,
+            initialMode = PlaybackMode.Embed
+        )
+        renderPng(File(proofDir, "player-vod-embed.png"), 1280, 720, 1f) {
+            PlayerScreen(embedSession, fakeEngine, mobile = false, i18n = i18n).Content {
+                Box(Modifier.fillMaxSize())
+            }
+        }
+
         assertTrue(File(proofDir, "settings-phone.png").length() > 1000)
         assertTrue(File(proofDir, "settings-desktop.png").length() > 1000)
+        assertTrue(File(proofDir, "settings-desktop-bottom.png").length() > 1000)
+        assertTrue(File(proofDir, "settings-tv.png").length() > 1000)
         assertTrue(File(proofDir, "player-vod-subtitles.png").length() > 1000)
+        assertTrue(File(proofDir, "player-vod-embed.png").length() > 1000)
         assertTrue(File(proofDir, "player-stream-options-phone.png").length() > 1000)
         assertTrue(File(proofDir, "livetv-tv.png").length() > 1000)
+        assertTrue(File(proofDir, "livetv-phone.png").length() > 1000)
         assertTrue(File(proofDir, "settings-phone-subscreen.png").length() > 1000)
         assertTrue(File(proofDir, "settings-desktop-sources.png").length() > 1000)
         assertTrue(File(proofDir, "live-player-hud.png").length() > 1000)

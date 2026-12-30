@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -74,96 +76,18 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kenjigames.ivids.data.I18nCatalog
 import com.kenjigames.ivids.home.CatalogSettingsTarget
 import com.kenjigames.ivids.home.HomeLayout
-
-/** Active modal dialog route within [SettingsScreen]. */
-internal enum class SettingsModalRoute {
-    Language,
-    AccentColor,
-    DelayAction,
-    AdultContent,
-    DataSaver,
-    SourceOrder,
-    PlayerProviders,
-    DebridConfig,
-    M3uPlaylists,
-    UpdateMode,
-    CheckUpdates,
-    AppInfo
-}
-
-/** Active Phone drill-down category sub-screen within [SettingsScreen]. */
-internal enum class PhoneCategorySubscreen {
-    Appearance,
-    PlaybackSources,
-    Updates
-}
-
-/** Remember-safe UI navigation state holding the active modal and Phone sub-screen for [SettingsScreen]. */
-class SettingsUiState {
-    /** Currently visible modal dialog or bottom sheet route, or `null` when closed. */
-    internal var activeModal by mutableStateOf<SettingsModalRoute?>(null)
-        private set
-
-    /** Currently visible Phone category drill-down page, or `null` at the root directory. */
-    internal var phoneSubscreen by mutableStateOf<PhoneCategorySubscreen?>(null)
-        private set
-
-    /** Whether a settings modal dialog or bottom sheet is currently open. */
-    val hasActiveModal: Boolean get() = activeModal != null
-
-    /** Whether a Phone category drill-down sub-screen is currently open. */
-    val hasPhoneSubscreen: Boolean get() = phoneSubscreen != null
-
-    /** Opens [route] as the active modal dialog or bottom sheet. */
-    internal fun openModal(route: SettingsModalRoute) {
-        activeModal = route
-    }
-
-    /** Dismisses any open modal dialog or bottom sheet. */
-    internal fun dismissModal() {
-        activeModal = null
-    }
-
-    /** Navigates into [subscreen] inside the Phone settings layout. */
-    internal fun openSubscreen(subscreen: PhoneCategorySubscreen) {
-        phoneSubscreen = subscreen
-    }
-
-    /** Applies an external [CatalogSettingsTarget] deep-link route into modal or sub-screen state. */
-    internal fun applyTarget(target: CatalogSettingsTarget?) {
-        when (target) {
-            CatalogSettingsTarget.Language -> activeModal = SettingsModalRoute.Language
-            CatalogSettingsTarget.Appearance -> phoneSubscreen = PhoneCategorySubscreen.Appearance
-            CatalogSettingsTarget.ResponseDelay -> activeModal = SettingsModalRoute.DelayAction
-            CatalogSettingsTarget.AdultContent -> activeModal = SettingsModalRoute.AdultContent
-            CatalogSettingsTarget.DataSaver -> activeModal = SettingsModalRoute.DataSaver
-            CatalogSettingsTarget.PlaybackSources -> phoneSubscreen = PhoneCategorySubscreen.PlaybackSources
-            CatalogSettingsTarget.LiveTvPlaylists -> activeModal = SettingsModalRoute.M3uPlaylists
-            CatalogSettingsTarget.Updates -> phoneSubscreen = PhoneCategorySubscreen.Updates
-            CatalogSettingsTarget.AppInfo -> activeModal = SettingsModalRoute.AppInfo
-            null -> Unit
-        }
-    }
-
-    /** Pops an active modal first, then an active Phone sub-screen, returning `true` when handled. */
-    fun handleBack(): Boolean = when {
-        activeModal != null -> {
-            activeModal = null
-            true
-        }
-        phoneSubscreen != null -> {
-            phoneSubscreen = null
-            true
-        }
-        else -> false
-    }
-}
 
 /** Multi-platform Settings screen rendering the YouTube-style Phone layout and 5-card Desktop/TV layout. */
 class SettingsScreen(
@@ -175,7 +99,8 @@ class SettingsScreen(
     private val onOpenDownloadUrl: ((AppRelease, ReleaseAsset?) -> Unit)? = null,
     private val onBack: () -> Unit = {},
     private val showHeader: Boolean = true,
-    private val uiState: SettingsUiState? = null
+    private val uiState: SettingsUiState? = null,
+    private val desktopListState: LazyListState? = null
 ) {
     private val ownState: SettingsUiState =
         uiState ?: SettingsUiState().apply { applyTarget(initialTarget) }
@@ -457,8 +382,10 @@ class SettingsScreen(
     ) {
         val widgets = SettingsComponents(palette)
         val updateMode = controller.globalSettings.updateMode
+        val listState = desktopListState ?: rememberLazyListState()
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.widthIn(max = 1060.dp).fillMaxSize(),
                 contentPadding = PaddingValues(
                     horizontal = if (palette.isTv) 36.dp else 28.dp,
@@ -539,6 +466,7 @@ class SettingsScreen(
                             FocusableSwitch(
                                 checked = controller.profileSnapshot.settings.includeAdult,
                                 palette = palette,
+                                contentDescription = controller.text("settings.adultContent", "Adult Content"),
                                 onCheckedChange = { controller.updateAdultContent(it) }
                             )
                         }
@@ -550,6 +478,7 @@ class SettingsScreen(
                             FocusableSwitch(
                                 checked = controller.profileSnapshot.settings.dataSaver,
                                 palette = palette,
+                                contentDescription = controller.text("settings.dataSaver", "Data Saver / Slow Internet"),
                                 onCheckedChange = { controller.updateDataSaver(it) }
                             )
                         }
@@ -773,6 +702,7 @@ class SettingsScreen(
     private fun FocusableSwitch(
         checked: Boolean,
         palette: SettingsPalette,
+        contentDescription: String,
         onCheckedChange: (Boolean) -> Unit
     ) {
         val hoverInteraction = remember { MutableInteractionSource() }
@@ -813,6 +743,11 @@ class SettingsScreen(
                 .height(34.dp)
                 .hoverable(hoverInteraction)
                 .onFocusChanged { focused = it.isFocused }
+                .semantics {
+                    role = Role.Switch
+                    toggleableState = ToggleableState(checked)
+                    this.contentDescription = contentDescription
+                }
         ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                 Box(
