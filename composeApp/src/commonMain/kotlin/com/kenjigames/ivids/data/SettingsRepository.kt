@@ -21,6 +21,7 @@ class XtreamConfig(
     val username: String,
     val password: String
 ) {
+    /** Returns a redacted representation so Xtream credentials are never printed in logs. */
     override fun toString() = "XtreamConfig"
 }
 
@@ -222,10 +223,12 @@ class SettingsRepository(
         secure.setString(profileKey(owner), payload)
     }
 
+    /** Builds the secure preference key scoped to [owner] or the anonymous guest profile. */
     private fun profileKey(owner: String): String =
         if (owner == Profile.GUEST_ID || owner.isBlank()) "ivids-anon-settings"
         else "ivids-acc-$owner-settings"
 
+    /** Parses a JSON array of [Source] objects, skipping blank or malformed entries. */
     private fun parseSources(array: JsonArray?): List<Source> = array.orEmpty().mapIndexedNotNull { idx, item ->
         val obj = item as? JsonObject ?: return@mapIndexedNotNull null
         val url = obj.text("url").orEmpty().trim()
@@ -236,6 +239,7 @@ class SettingsRepository(
         Source(id, name, url, custom)
     }
 
+    /** Parses stored M3U playlists, migrating a legacy single `m3uUrl` field when needed. */
     private fun parseM3uPlaylists(raw: JsonObject): List<Source> {
         val list = parseSources(raw["m3uPlaylists"] as? JsonArray)
         if (list.isNotEmpty()) return list
@@ -243,11 +247,17 @@ class SettingsRepository(
         return if (legacy.isNotEmpty()) listOf(Source("custom_m3u", "Custom M3U", legacy, true)) else emptyList()
     }
 
+    /** Safely parses a raw JSON string into a [JsonObject], returning `null` if invalid. */
     private fun parseObject(raw: String): JsonObject? =
         runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull()
 
+    /** Reads a string primitive for [key] from this [JsonObject], or `null` when absent. */
     private fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull
+
+    /** Reads an integer primitive for [key] from this [JsonObject], or `null` when absent. */
     private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+
+    /** Reads a boolean primitive for [key] from this [JsonObject], or `null` when absent. */
     private fun JsonObject.bool(key: String): Boolean? = (this[key] as? JsonPrimitive)?.booleanOrNull
 
     companion object {

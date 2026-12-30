@@ -12,6 +12,7 @@ internal class DesktopMediaAttempt(val request: Long) {
     var proxy: StreamProxy?
         get() = transport.value
         set(value) { transport.value = value }
+    var source: StreamSource? = null
     var proof: NativePlaybackWitness.Probe? = null
     var readyReported = false
     var errorReported = false

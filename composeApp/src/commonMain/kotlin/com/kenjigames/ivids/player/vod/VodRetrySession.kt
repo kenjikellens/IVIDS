@@ -8,11 +8,21 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
+/** State transition emitted by [VodRetrySession] for the UI playback controller. */
 internal sealed interface VodNext {
+    /** Instructs the player to start native playback for [attempt]. */
     class Play(val attempt: VodAttempt) : VodNext
+
+    /** Instructs the player to switch to embedded web playback using [result]. */
     class Embed(val result: VodTierResult.Embedded) : VodNext
+
+    /** Reports failure of an explicit manual candidate selection without auto-fallback. */
     class ManualFailure(val candidate: VodCandidate?, val status: Int?) : VodNext
+
+    /** Reports failure to resolve or start a manually triggered [tier]. */
     class TierFailure(val tier: VodTier, val status: Int?) : VodNext
+
+    /** Indicates an outdated async result that must be ignored by the caller. */
     data object Stale : VodNext
 }
 
@@ -31,14 +41,21 @@ internal class VodRetrySession(private val resolver: VodResolver, plan: VodPlayb
     private var directRefreshes = 0
     init { require(owner == resolver.configuration.owner && plan.media == resolver.media) }
 
+    /** Returns the resolved candidate list currently cached for [tier]. */
     fun candidates(tier: VodTier): List<VodCandidate> = (tiers[tier] as? VodTierResult.Native)?.candidates.orEmpty()
+
+    /** Verifies that [token] still matches the active generation and profile owner. */
     private fun current(token: Long) = !closed && generation == token && resolver.isOwnerCurrent()
+
+    /** Advances [generation] and cancels any superseded in-flight tier lookup. */
     private fun begin(): Long {
         generation++
         active = null
         pending?.cancel(); pending = null
         return generation
     }
+
+    /** Closes the retry session and cancels any pending resolution job. */
     fun close() { closed = true; begin() }
 
     /** Each provider operation is a child of this call, never a caller/route job. Superseding it cancels only that lookup. */
@@ -54,6 +71,7 @@ internal class VodRetrySession(private val resolver: VodResolver, plan: VodPlayb
         } finally { if (pending === child) pending = null }
     }
 
+    /** Constructs a [VodNext.Play] transition when [token] remains current. */
     private fun play(tier: VodTier, index: Int, candidate: VodCandidate, stream: VodResolvedStream,
                      token: Long, manual: Boolean): VodNext {
         if (!current(token)) return VodNext.Stale
@@ -62,6 +80,7 @@ internal class VodRetrySession(private val resolver: VodResolver, plan: VodPlayb
         return VodNext.Play(attempt)
     }
 
+    /** Begins playback from the initial [VodPlaybackPlan] once per session. */
     fun start(): VodNext {
         if (started) return VodNext.Stale
         started = true
@@ -111,6 +130,7 @@ internal class VodRetrySession(private val resolver: VodResolver, plan: VodPlayb
         }
     }
 
+    /** Switches the active session directly to embed server [id]. */
     fun selectEmbed(id: String): VodNext {
         val token = begin()
         if (!current(token)) return VodNext.Stale
@@ -119,6 +139,7 @@ internal class VodRetrySession(private val resolver: VodResolver, plan: VodPlayb
         return VodNext.Embed(VodTierResult.Embedded(original.servers, server))
     }
 
+    /** Resolves [candidate] while propagating cancellation and mapping unexpected errors to [VodCandidateResolution.Unavailable]. */
     private suspend fun safeCandidate(candidate: VodCandidate): VodCandidateResolution = try { resolver.resolveCandidate(candidate) }
     catch (cancelled: CancellationException) { throw cancelled }
     catch (_: Exception) { VodCandidateResolution.Unavailable }

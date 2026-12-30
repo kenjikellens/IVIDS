@@ -112,6 +112,7 @@ class PlayerSession(
     internal fun noteInteraction() { interactionRevision++ }
 
     private var lookupRevision = 0L
+    private var subtitleRequestRevision = 0L
     private var startup: Job? = null
     private var subtitleJob: Job? = null
     private var vodJob: Job? = null
@@ -123,7 +124,7 @@ class PlayerSession(
     private var vodRetry: VodRetrySession? = null
     private var vodPlan: VodPlaybackPlan? = null
     private var activeVodAttempt: VodAttempt? = null
-    private var subtitlesClient: OpenSubtitlesClient? = null
+    private var subtitlesClient: SubtitleClientPort? = null
     private var embedPort: EmbedPlayerPort? = null
     private var streamProbe: StreamProbe? = null
     private var cooldownPolicy: VodCooldownPolicy? = null
@@ -132,7 +133,14 @@ class PlayerSession(
     private var watchRecorded = false
 
     /** Binds a failed manual Desktop VOD selection to its exact recovery action. */
-    data class DirectWebChoice internal constructor(internal val source: StreamSource, internal val interaction: Long)
+    class DirectWebChoice internal constructor(internal val source: StreamSource, internal val interaction: Long) {
+        /** Compares two [DirectWebChoice] instances by their bound source and interaction revision. */
+        override fun equals(other: Any?): Boolean =
+            other is DirectWebChoice && source == other.source && interaction == other.interaction
+
+        /** Computes a hash code from [source] and [interaction]. */
+        override fun hashCode(): Int = 31 * source.hashCode() + interaction.hashCode()
+    }
 
     val directWebChoice: DirectWebChoice?
         get() = failedDirectSource?.takeIf {
@@ -174,6 +182,8 @@ class PlayerSession(
         private set
     var activeSubtitleCues by mutableStateOf<List<SubtitleCue>>(emptyList())
         private set
+    var subtitleStatus by mutableStateOf<String?>(null)
+        private set
 
     private var activeVodTier by mutableStateOf<VodTier?>(null)
     private var activeVodIndex by mutableStateOf(-1)
@@ -182,14 +192,14 @@ class PlayerSession(
     /** Identifies which Stream Options submenu is currently displayed. */
     enum class Menu { Options, Servers, Tracks }
 
-    /** Creates a self-contained VOD session driven by [vodResolver], [OpenSubtitlesClient], and [EmbedPlayerPort]. */
+    /** Creates a self-contained VOD session driven by [vodResolver], [SubtitleClientPort], and [EmbedPlayerPort]. */
     internal constructor(
         title: String,
         vodResolver: VodResolver,
         next: Episode?,
         navigation: PlayerNavigation,
         scope: CoroutineScope,
-        subtitlesClient: OpenSubtitlesClient? = null,
+        subtitlesClient: SubtitleClientPort? = null,
         embedPort: EmbedPlayerPort? = null,
         streamProbe: StreamProbe? = null,
         cooldownPolicy: VodCooldownPolicy? = null,
@@ -355,35 +365,48 @@ class PlayerSession(
         updateTracks()
     }
 
-    /** Downloads and parses [sub] into [activeSubtitleCues], disabling built-in decoder text tracks. */
+    /** Downloads and parses [sub] into [activeSubtitleCues], preserving the previous valid track on failure. */
     private fun activateExternalSubtitle(sub: ExternalSubtitle) {
         val client = subtitlesClient ?: return
         subtitleJob?.cancel()
-        activeExternalSubtitleId = "stremio:${sub.id}"
-        (engine as? TrackSelection)?.choose(
-            TrackOption(TrackKind.Subtitles, "off", text("livetv.off", "Off"), active = true)
-        )
-        updateTracks()
+        val requestId = ++subtitleRequestRevision
+        subtitleStatus = null
+        val previousId = activeExternalSubtitleId
+        val previousCues = activeSubtitleCues
         subtitleJob = scope.launch {
-            val raw = try {
-                client.download(sub)
+            val cues = try {
+                client.fetchCues(sub)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                null
+                emptyList()
             }
-            if (closed || activeExternalSubtitleId != "stremio:${sub.id}") return@launch
-            activeSubtitleCues = if (raw != null) SubtitleCueParser.parse(raw) else emptyList()
+            if (closed || requestId != subtitleRequestRevision) return@launch
+            if (cues.isEmpty()) {
+                activeExternalSubtitleId = previousId
+                activeSubtitleCues = previousCues
+                subtitleStatus = text("error.contentLoadFailed", "Failed to load content.")
+                updateTracks()
+                return@launch
+            }
+            activeExternalSubtitleId = "stremio:${sub.id}"
+            activeSubtitleCues = cues
+            subtitleStatus = null
+            (engine as? TrackSelection)?.choose(
+                TrackOption(TrackKind.Subtitles, "off", text("livetv.off", "Off"), active = true)
+            )
             updateTracks()
         }
     }
 
-    /** Cancels active external subtitle downloads and clears rendered cues. */
+    /** Cancels active external subtitle downloads, clears rendered cues, and resets subtitle errors. */
     private fun disableExternalSubtitles() {
+        subtitleRequestRevision++
         subtitleJob?.cancel()
         subtitleJob = null
         activeExternalSubtitleId = "off"
         activeSubtitleCues = emptyList()
+        subtitleStatus = null
     }
 
     /** Recomputes available [tracks] from the active engine, VOD candidates, and Stremio subtitles. */
@@ -1000,7 +1023,11 @@ class PlayerSession(
     private fun resolverHost(resolver: VodResolver?, candidate: VodCandidate): String {
         if (resolver == null) return ""
         val url = candidate.raw.url
-        if (url.isBlank()) return ""
+        if (url.isBlank()) {
+            return if (candidate.tier == VodTier.Debrid && !candidate.raw.providerReference.isNullOrBlank()) {
+                "api.real-debrid.com"
+            } else ""
+        }
         return url.substringAfter("://", "").substringBefore('/').lowercase()
     }
 
@@ -1008,6 +1035,7 @@ class PlayerSession(
     private fun parseHttpStatus(reason: String): Int? =
         httpStatusRegex.find(reason)?.groupValues?.get(1)?.toIntOrNull()
 
+    /** Shared regex patterns and resolution sort order for [PlayerSession]. */
     private companion object {
         val parenRegex = Regex("""\s*\([^)]*\)\s*""")
         val httpStatusRegex = Regex("""\bHTTP\s+(\d{3})\b""", RegexOption.IGNORE_CASE)

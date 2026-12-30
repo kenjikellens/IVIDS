@@ -275,7 +275,8 @@
     "statusTitle": "Player is taking too long",
     "statusMessage": "The configured player provider did not respond yet. You can go back or change the player endpoint in Settings.",
     "tracksTitle": "เสียงและคำบรรยาย",
-    "tryingVia": "กำลังลองผ่าน {source}..."
+    "tryingVia": "กำลังลองผ่าน {source}...",
+    "useWebPlayer": "ใช้เว็บเพลเยอร์"
   },
   "playlists": {
     "title": "เพลย์ลิสต์",
@@ -574,7 +575,8 @@
     "countryItaly": "อิตาลี",
     "countryUk": "สหราชอาณาจักร",
     "countryUs": "สหรัฐอเมริกา",
-    "previewUnavailable": "สตรีมไม่สามารถใช้งานได้ในขณะนี้"
+    "previewUnavailable": "สตรีมไม่สามารถใช้งานได้ในขณะนี้",
+    "useWebPlayer": "ใช้เว็บเพลเยอร์"
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

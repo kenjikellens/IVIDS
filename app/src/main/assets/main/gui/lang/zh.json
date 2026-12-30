@@ -281,7 +281,8 @@
     "statusMessage": "配置的播放器提供商尚未响应。您可以返回或在设置中更改播放器接口。",
     "selectServer": "选择服务器",
     "tracksTitle": "音频与字幕",
-    "tryingVia": "正在尝试通过 {source}..."
+    "tryingVia": "正在尝试通过 {source}...",
+    "useWebPlayer": "使用网页播放器"
   },
   "playlists": {
     "title": "播放列表",
@@ -570,7 +571,8 @@
     "countryItaly": "意大利",
     "countryUk": "英国",
     "countryUs": "美国",
-    "previewUnavailable": "当前无法播放此频道"
+    "previewUnavailable": "当前无法播放此频道",
+    "useWebPlayer": "使用网页播放器"
   },
   "settings_livetv": {
     "title": "电视直播配置",

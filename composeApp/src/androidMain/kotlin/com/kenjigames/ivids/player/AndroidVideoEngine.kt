@@ -180,6 +180,7 @@ class AndroidVideoEngine(
         return player.duration.coerceAtLeast(0L)
     }
 
+    /** Reports whether ExoPlayer is currently playing media. */
     override val isPlaying: Boolean
         get() {
             requireOpen()
@@ -236,6 +237,7 @@ class AndroidVideoEngine(
         player.trackSelectionParameters = parameters.build()
     }
 
+    /** Pairs a Media3 [Tracks.Group] and track index with its [TrackOption]. */
     private class Candidate(val group: Tracks.Group, val index: Int, val option: TrackOption)
 
     /** Collects supported Media3 tracks matching [kind]. */
@@ -273,6 +275,7 @@ class AndroidVideoEngine(
             ?: "${kind.name} $number"
     }
 
+    /** Maps [TrackKind] values to Media3 `C.TRACK_TYPE_*` constants. */
     private val TrackKind.mediaType: Int
         get() = when (this) {
             TrackKind.Quality -> C.TRACK_TYPE_VIDEO
@@ -330,19 +333,23 @@ class AndroidVideoEngine(
         return null
     }
 
+    /** Bridges ExoPlayer readiness, first-frame, and HTTP failure callbacks to the active host. */
     private inner class PlaybackListener : Player.Listener {
         private var ready = false
 
+        /** Notifies [onFirstFrame] when the first decoded video frame renders. */
         override fun onRenderedFirstFrame() {
             if (listener === this) onFirstFrame()
         }
 
+        /** Signals [onReady] once ExoPlayer reaches [Player.STATE_READY] for this attempt. */
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (listener !== this || ready || playbackState != Player.STATE_READY) return
             ready = true
             onReady()
         }
 
+        /** Extracts HTTP response status and Retry-After headers on playback failure. */
         override fun onPlayerError(error: PlaybackException) {
             if (listener !== this) return
             val response = findHttpError(error)

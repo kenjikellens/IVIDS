@@ -1,8 +1,13 @@
 package com.kenjigames.ivids.player
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -43,6 +48,7 @@ class StreamOptions(
     private val webFallback: (() -> Unit)? = null,
     private val i18n: I18nCatalog? = null
 ) {
+    /** Represents one display row inside [StreamOptions]. */
     private class RowItem(
         val label: String,
         val value: String,
@@ -52,8 +58,8 @@ class StreamOptions(
 
     /** Composes the active Stream Options menu sheet or TV/Desktop modal. */
     @Composable
-    fun Content() {
-        val menu = session.menu
+    fun Content(activeMenu: PlayerSession.Menu? = session.menu) {
+        val menu = activeMenu ?: return
         val servers = menu == PlayerSession.Menu.Servers
         val track = session.tracks.firstOrNull { it.kind == session.category }
         val serverItems = if (servers || menu == PlayerSession.Menu.Options) session.serverMenuItems() else emptyList()
@@ -105,7 +111,7 @@ class StreamOptions(
         val focus = remember(menu, selected) { FocusRequester() }
         var pending by remember(focus) { mutableStateOf(true) }
         val initialFocus = Modifier.focusRequester(focus).onGloballyPositioned {
-            if (pending && focus.requestFocus()) pending = false
+            if (pending && session.menu != null && focus.requestFocus()) pending = false
         }
         val list = rememberLazyListState()
         BoxWithConstraints(
@@ -157,6 +163,16 @@ class StreamOptions(
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
                         )
                     }
+                    if (menu == PlayerSession.Menu.Tracks && session.category == TrackKind.Subtitles) {
+                        session.subtitleStatus?.let { statusMsg ->
+                            Text(
+                                statusMsg,
+                                color = Color(0xffff938d),
+                                fontSize = 14.sp * scale,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                            )
+                        }
+                    }
                     LazyColumn(
                         state = list,
                         contentPadding = PaddingValues(vertical = if (mobile) 0.dp else 12.dp),
@@ -179,10 +195,21 @@ class StreamOptions(
         }
     }
 
-    /** Renders the panel header with back button and localized section title. */
+    /** Renders the panel header with animated hover/focus back button and localized section title. */
     @Composable
     private fun Header(title: String, focus: Modifier, scale: Float, rootMenu: Boolean) {
         var focused by remember { mutableStateOf(false) }
+        val interactionSource = remember { MutableInteractionSource() }
+        val hovered by interactionSource.collectIsHoveredAsState()
+        val highlighted = (focused || hovered) && !mobile
+        val fill by animateColorAsState(
+            if (highlighted) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+            animationSpec = tween(150)
+        )
+        val borderColor by animateColorAsState(
+            if (highlighted) Color.White else Color.Transparent,
+            animationSpec = tween(150)
+        )
         val backLabel = if (rootMenu) text("livetv.close", "Close") else text("details.back", "Back")
         Box(
             Modifier.fillMaxWidth().heightIn(min = 56.dp * scale)
@@ -193,10 +220,11 @@ class StreamOptions(
                 onClick = back,
                 modifier = Modifier.align(Alignment.CenterStart).size(44.dp * scale)
                     .then(focus)
+                    .hoverable(interactionSource)
                     .onFocusChanged { focused = it.isFocused },
                 shape = RoundedCornerShape(8.dp),
-                color = Color.Transparent,
-                border = if (focused && !mobile) BorderStroke(2.dp, Color.White) else null
+                color = fill,
+                border = if (!mobile && borderColor.alpha > 0f) BorderStroke(2.dp, borderColor) else null
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, backLabel, Modifier.size(22.dp * scale), tint = Color.White)
@@ -240,26 +268,41 @@ class StreamOptions(
         }
     }
 
-    /** Renders a single option row styled for Phone touch lists or TV/Desktop focusable cards. */
+    /** Renders a single option row styled for Phone touch lists or TV/Desktop animated hover/focus cards. */
     @Composable
     private fun Option(item: RowItem, choice: Boolean, modifier: Modifier, scale: Float) {
         var focused by remember { mutableStateOf(false) }
-        val fill = when {
+        val interactionSource = remember { MutableInteractionSource() }
+        val hovered by interactionSource.collectIsHoveredAsState()
+        val highlighted = (focused || hovered) && !mobile
+        val targetFill = when {
+            item.active && highlighted -> accent.copy(alpha = 0.20f)
             item.active -> accent.copy(alpha = 0.10f)
             mobile -> Color.Transparent
-            focused && !mobile -> Color.White.copy(alpha = 0.14f)
+            highlighted -> Color.White.copy(alpha = 0.14f)
             else -> Color.White.copy(alpha = 0.055f)
+        }
+        val fill by animateColorAsState(targetFill, animationSpec = tween(150))
+        val targetBorder = when {
+            highlighted -> Color.White
+            item.active && !mobile -> accent.copy(alpha = 0.65f)
+            else -> Color.Transparent
+        }
+        val borderColor by animateColorAsState(targetBorder, animationSpec = tween(150))
+        val border = if (!mobile && borderColor.alpha > 0f) {
+            BorderStroke(if (highlighted) 2.dp else 1.dp, borderColor)
+        } else {
+            null
         }
         Surface(
             onClick = item.action,
-            modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+            modifier = modifier
+                .fillMaxWidth()
+                .hoverable(interactionSource)
+                .onFocusChanged { focused = it.isFocused },
             color = fill,
             shape = RoundedCornerShape(if (mobile) 0.dp else 8.dp),
-            border = when {
-                focused && !mobile -> BorderStroke(2.dp, Color.White)
-                item.active && !mobile -> BorderStroke(1.dp, accent.copy(alpha = 0.65f))
-                else -> null
-            }
+            border = border
         ) {
             Row(
                 Modifier.heightIn(min = if (mobile) 58.dp else 54.dp * scale)

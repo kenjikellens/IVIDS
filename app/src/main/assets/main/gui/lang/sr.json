@@ -275,7 +275,8 @@
     "statusTitle": "Плаyер ис такинг тоо лонг",
     "statusMessage": "Тхе цонфигуред плаyер провидер дид нот респонд yет. Yоу цан го бацк ор цханге тхе плаyер ендпоинт ин Сеттингс.",
     "tracksTitle": "Аудио и титлови",
-    "tryingVia": "Покушај преко {source}..."
+    "tryingVia": "Покушај преко {source}...",
+    "useWebPlayer": "Користи веб плејер"
   },
   "playlists": {
     "title": "Листе",
@@ -574,7 +575,8 @@
     "countryItaly": "Italija",
     "countryUk": "Ujedinjeno Kraljevstvo",
     "countryUs": "Sjedinjene Države",
-    "previewUnavailable": "Strim trenutno nije dostupan"
+    "previewUnavailable": "Strim trenutno nije dostupan",
+    "useWebPlayer": "Користи веб плејер"
   },
   "settings_livetv": {
     "title": "Ливе ТВ Цонфигуратион",

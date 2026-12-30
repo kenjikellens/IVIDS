@@ -31,8 +31,9 @@ class VodPlayerSessionIntegrationTest {
     private val i18n = I18nCatalog(
         """
         {
-          "error": {"serverError": "Server error ({status}): Failed to load content."},
+          "error": {"serverError": "Server error ({status}): Failed to load content.", "contentLoadFailed": "Failed to load content. Please try again later."},
           "login": {"errorRateLimit": "Too many attempts. Try again in {seconds}s."},
+          "livetv": {"off": "Off"},
           "settings": {"tierDirectHttp": "Direct HTTP (Free)", "tierDebridPrimary": "Primary Debrid"}
         }
         """.trimIndent()
@@ -127,6 +128,79 @@ class VodPlayerSessionIntegrationTest {
         assertEquals("https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1&enablejsapi=1", trailerSession.activeEmbedUrl)
         session.close()
         trailerSession.close()
+    }
+
+    @Test
+    fun failedExternalSubtitleFetchPreservesPreviousSubtitleAndReportsStatus() {
+        val cooldown = VodCooldownPolicy({ 0L })
+        val direct = VodRawCandidate("https://a.invalid/1080.mp4", title = "1080p")
+        val resolver = VodResolver(
+            VodConfiguration("owner", settings, false),
+            media,
+            FakeVodProvider(listOf(direct)),
+            cooldown
+        ) { true }
+        val goodSub = ExternalSubtitle("good", "eng", "https://subs.invalid/good.srt", "ENG #1")
+        val emptySub = ExternalSubtitle("empty", "nld", "https://subs.invalid/empty.srt", "NLD #2")
+        val throwingSub = ExternalSubtitle("broken", "fra", "https://subs.invalid/broken.srt", "FRA #3")
+        val subClient = FakeSubtitleClient(
+            available = listOf(goodSub, emptySub, throwingSub),
+            cuesById = mapOf(
+                "good" to listOf(SubtitleCue(1_000L, 4_000L, "Hello world"))
+            ),
+            throwingIds = setOf("broken")
+        )
+        val engine = FakeVideoEngine()
+        val session = PlayerSession(
+            title = "Fight Club",
+            vodResolver = resolver,
+            next = null,
+            navigation = FakeNavigation(),
+            scope = CoroutineScope(Dispatchers.Unconfined),
+            subtitlesClient = subClient,
+            cooldownPolicy = cooldown,
+            i18n = i18n
+        )
+
+        session.start(engine)
+        session.ready()
+
+        // Selecting an empty subtitle from "off" must keep "off" active and surface status
+        session.chooseTrack(TrackOption(TrackKind.Subtitles, "stremio:empty", "NLD #2", active = false))
+        assertEquals("off", session.activeExternalSubtitleId)
+        assertTrue(session.activeSubtitleCues.isEmpty())
+        assertEquals("Failed to load content. Please try again later.", session.subtitleStatus)
+        val offGroup = session.tracks.first { it.kind == TrackKind.Subtitles }
+        assertTrue(offGroup.options.first { it.id == "off" }.active)
+        assertTrue(offGroup.options.none { it.id == "stremio:empty" && it.active })
+
+        // Selecting a valid subtitle succeeds and clears subtitleStatus
+        session.chooseTrack(TrackOption(TrackKind.Subtitles, "stremio:good", "ENG #1", active = false))
+        assertEquals("stremio:good", session.activeExternalSubtitleId)
+        assertEquals(1, session.activeSubtitleCues.size)
+        assertEquals(null, session.subtitleStatus)
+
+        // Selecting a throwing subtitle preserves the previous valid subtitle ("stremio:good")
+        session.chooseTrack(TrackOption(TrackKind.Subtitles, "stremio:broken", "FRA #3", active = false))
+        assertEquals("stremio:good", session.activeExternalSubtitleId)
+        assertEquals("Hello world", session.activeSubtitleCues.single().text)
+        assertEquals("Failed to load content. Please try again later.", session.subtitleStatus)
+        val preservedGroup = session.tracks.first { it.kind == TrackKind.Subtitles }
+        assertTrue(preservedGroup.options.first { it.id == "stremio:good" }.active)
+
+        session.close()
+    }
+
+    private class FakeSubtitleClient(
+        private val available: List<ExternalSubtitle>,
+        private val cuesById: Map<String, List<SubtitleCue>>,
+        private val throwingIds: Set<String> = emptySet()
+    ) : SubtitleClientPort {
+        override suspend fun fetch(media: VodMediaIdentity): List<ExternalSubtitle> = available
+        override suspend fun fetchCues(subtitle: ExternalSubtitle): List<SubtitleCue> {
+            if (subtitle.id in throwingIds) throw IllegalStateException("Download failed")
+            return cuesById[subtitle.id].orEmpty()
+        }
     }
 
     private class FakeVodProvider(private val rows: List<VodRawCandidate>) : VodProviderPort {

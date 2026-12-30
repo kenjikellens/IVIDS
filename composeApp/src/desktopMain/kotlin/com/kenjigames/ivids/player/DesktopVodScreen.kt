@@ -1,12 +1,6 @@
 package com.kenjigames.ivids.player
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,13 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.kenjigames.ivids.data.I18nCatalog
 import com.kenjigames.ivids.data.Profile
 import com.kenjigames.ivids.data.ProfileSettings
@@ -45,23 +32,46 @@ internal class DesktopVodScreen(
     private val next: Episode? = null,
     private val ownerId: String = Profile.GUEST_ID,
     private val i18n: I18nCatalog? = null,
-    private val embedBridge: DesktopEmbedBridge = DesktopEmbedBridge(),
+    private val embedBridge: DesktopEmbedBridge? = null,
     private val onWatchRecorded: () -> Unit = {},
     private val nextEpisodeLookup: (suspend () -> Episode?)? = null,
     private val onNextEpisode: (Episode) -> Unit = {},
-    private val onExit: () -> Unit = {}
+    private val onExit: () -> Unit = {},
+    private val providerFactory: (String) -> NetworkVodProvider = { key -> NetworkVodProvider(tokenProvider = { key }) },
+    private val subtitlesFactory: () -> OpenSubtitlesClient = { OpenSubtitlesClient() },
+    private val probeFactory: () -> StreamProbe = { StreamProbe() },
+    private val initializeEngine: suspend (DesktopVideoEngine) -> Boolean = { it.initialize() },
+    private val webViewFactory: () -> DesktopEmbedWebView = { DesktopEmbedWebView() }
 ) {
+    /** Holds the active [PlayerSession] bound to a matching [DesktopVideoEngine] instance. */
+    private class SessionSlot {
+        var current: PlayerSession? = null
+    }
+
     /** Composes the full Desktop VOD playback experience inside the caller's window. */
     @Composable
     fun Content() {
         val scope = rememberCoroutineScope()
-        val provider = remember(apiKey) { NetworkVodProvider(tokenProvider = { apiKey }) }
-        val subtitlesClient = remember { OpenSubtitlesClient() }
-        val streamProbe = remember { StreamProbe() }
+        val provider = remember(apiKey) { providerFactory(apiKey) }
+        val subtitlesClient = remember { subtitlesFactory() }
+        val streamProbe = remember { probeFactory() }
         val cooldown = remember { VodCooldownPolicy(System::currentTimeMillis, VodHttpDateParser::parse) }
+        val embedWebView = remember { webViewFactory() }
+        val activeEmbedBridge = remember(embedBridge, embedWebView) {
+            embedBridge ?: DesktopEmbedBridge(
+                onHostEmbed = { url, _ -> embedWebView.load(url) },
+                onHostTrailer = { url, _ -> embedWebView.load(url) },
+                onHostClose = { embedWebView.close() }
+            )
+        }
 
-        val navigation = remember(onExit, onNextEpisode) {
+        DisposableEffect(provider) { onDispose { provider.close() } }
+        DisposableEffect(subtitlesClient) { onDispose { subtitlesClient.close() } }
+        DisposableEffect(streamProbe) { onDispose { streamProbe.close() } }
+
+        val navigation = remember(media, title, settings, activeEmbedBridge, onExit, onNextEpisode) {
             object : PlayerNavigation {
+                /** Hands off playback to the Desktop embed bridge for [server]. */
                 override fun openWebPlayer(server: WebServer) {
                     val url = EmbedUrlBuilder.buildEmbedUrl(
                         tmdbId = media.tmdbId,
@@ -71,7 +81,7 @@ internal class DesktopVodScreen(
                         serverId = server.id,
                         servers = settings.playerProviders
                     ) ?: return
-                    embedBridge.openEmbed(
+                    activeEmbedBridge.openEmbed(
                         url = url,
                         title = title,
                         servers = settings.playerProviders.map { WebServer(it.id, it.name) },
@@ -79,25 +89,32 @@ internal class DesktopVodScreen(
                     )
                 }
 
+                /** Advances playback to the next [episode]. */
                 override fun nextEpisode(episode: Episode) = onNextEpisode(episode)
+
+                /** Exits the Desktop VOD screen back to the catalog. */
                 override fun exit() = onExit()
             }
         }
 
-        val resolver = remember(media, settings, apiKey, ownerId) {
+        val resolver = remember(media, settings, apiKey, ownerId, provider, cooldown) {
             val configuration = VodConfiguration(ownerId.ifBlank { Profile.GUEST_ID }, settings, apiKey.isNotBlank())
             VodResolver(configuration, media, provider, cooldown) { true }
         }
 
-        var activeSession: PlayerSession? = null
-        val engine = remember(resolver) {
+        val sessionSlot = remember(resolver) { SessionSlot() }
+        val engine = remember(resolver, streamProbe) {
             DesktopVideoEngine(
-                onReady = { activeSession?.ready() },
-                onError = { reason -> activeSession?.failed(reason) },
+                onReady = { sessionSlot.current?.ready() },
+                onError = { reason -> sessionSlot.current?.failed(reason) },
+                onHttpFailure = { reason, status, retryAfter ->
+                    sessionSlot.current?.failed(reason, status, retryAfter)
+                },
+                streamProbe = streamProbe,
                 i18n = i18n
             )
         }
-        val session = remember(resolver, engine) {
+        val session = remember(resolver, engine, navigation, subtitlesClient, streamProbe, activeEmbedBridge) {
             PlayerSession(
                 title = title,
                 vodResolver = resolver,
@@ -105,32 +122,29 @@ internal class DesktopVodScreen(
                 navigation = navigation,
                 scope = scope,
                 subtitlesClient = subtitlesClient,
-                embedPort = embedBridge,
+                embedPort = activeEmbedBridge,
                 streamProbe = streamProbe,
                 cooldownPolicy = cooldown,
                 onWatchRecorded = onWatchRecorded,
                 nextEpisodeLookup = nextEpisodeLookup,
                 i18n = i18n
-            ).also { activeSession = it }
+            ).also { sessionSlot.current = it }
         }
         val screen = remember(session, engine) {
             PlayerScreen(session, engine, mobile = false, accent = parseAccent(settings.accentColor), i18n = i18n)
         }
 
-        var initialized by remember { mutableStateOf(false) }
+        var initialized by remember(session) { mutableStateOf(false) }
 
         DisposableEffect(session, engine) {
             onDispose {
                 session.close()
                 engine.close()
-                provider.close()
-                subtitlesClient.close()
-                streamProbe.close()
             }
         }
 
         LaunchedEffect(session) {
-            engine.initialize()
+            initializeEngine(engine)
             session.start(engine)
             initialized = true
         }
@@ -138,8 +152,9 @@ internal class DesktopVodScreen(
         if (initialized) {
             screen.Content {
                 if (session.mode == PlaybackMode.Embed || session.mode == PlaybackMode.Trailer) {
-                    DesktopEmbedPlaceholder(
+                    embedWebView.Content(
                         serverName = session.currentServer,
+                        activeUrl = session.activeEmbedUrl ?: activeEmbedBridge.activeEmbedUrl,
                         i18n = i18n
                     )
                 } else {
@@ -148,36 +163,6 @@ internal class DesktopVodScreen(
             }
         } else {
             DesktopVideoSurface(engine, loading = true)
-        }
-    }
-
-    /** Displays status inside the Compose surface while an external browser/Electron embed plays. */
-    @Composable
-    private fun DesktopEmbedPlaceholder(serverName: String, i18n: I18nCatalog?) {
-        Box(
-            Modifier.fillMaxSize().background(Color.Black),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(24.dp)
-            ) {
-                Text(
-                    serverName.ifBlank { i18n?.text("player.selectServer", "Select Server") ?: "Select Server" },
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    i18n?.format("player.tryingVia", "Trying via {source}...", "source" to serverName)
-                        ?: "Trying via $serverName...",
-                    color = Color(0xffbcbcbc),
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
         }
     }
 

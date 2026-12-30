@@ -67,9 +67,15 @@ kotlin {
                 implementation("net.java.dev.jna:jna-platform:5.6.0")
                 implementation(compose.desktop.currentOs)
                 implementation("com.squareup.okhttp3:okhttp:4.12.1")
-                for (module in listOf("base", "graphics", "media", "swing")) {
+                for (module in listOf("base", "graphics", "media", "swing", "web")) {
                     implementation("org.openjfx:javafx-$module:17.0.12:win")
                 }
+            }
+        }
+        val desktopTest by getting {
+            dependencies {
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
             }
         }
         androidMain { kotlin.srcDir("src/sharedJvmMain/kotlin") }

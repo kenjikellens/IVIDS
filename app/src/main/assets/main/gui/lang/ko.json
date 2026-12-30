@@ -281,7 +281,8 @@
     "statusMessage": "설정된 플레이어 제공업체가 아직 응답하지 않았습니다. 돌아가거나 설정에서 플레이어 엔드포인트를 변경할 수 있습니다.",
     "selectServer": "서버 선택",
     "tracksTitle": "오디오 및 자막",
-    "tryingVia": "{source} 통해 시도 중..."
+    "tryingVia": "{source} 통해 시도 중...",
+    "useWebPlayer": "웹 플레이어 사용"
   },
   "playlists": {
     "title": "재생목록",
@@ -570,7 +571,8 @@
     "countryItaly": "이탈리아",
     "countryUk": "영국",
     "countryUs": "미국",
-    "previewUnavailable": "현재 스트림을 재생할 수 없습니다"
+    "previewUnavailable": "현재 스트림을 재생할 수 없습니다",
+    "useWebPlayer": "웹 플레이어 사용"
   },
   "settings_livetv": {
     "title": "라이브 TV 설정",

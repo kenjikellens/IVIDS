@@ -316,6 +316,7 @@ internal class NativeEpg(private val download: GuideScheduleTransport = GuideDow
         return runCatching { fmt.parse(rawDate)?.time }.getOrNull()
     }
 
+    /** Returns the primitive string value for [key], or an empty string when missing. */
     private fun JsonObject.str(key: String): String =
         (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
 

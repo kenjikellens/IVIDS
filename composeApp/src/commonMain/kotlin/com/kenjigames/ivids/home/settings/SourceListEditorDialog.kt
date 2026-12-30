@@ -194,7 +194,7 @@ internal class SourceListEditorDialog(
                 SettingsTextField(
                     value = xtreamServer,
                     onValueChange = { xtreamServer = it; errorText = null },
-                    label = controller.text("settings_livetv.m3uUrl", "M3U Playlist URL"),
+                    label = controller.text("livetv.xtream", "Xtream Server URL"),
                     placeholder = "https://xtream.example.com:8080",
                     palette = palette
                 )

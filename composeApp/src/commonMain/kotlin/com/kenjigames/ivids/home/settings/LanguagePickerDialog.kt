@@ -1,5 +1,11 @@
 package com.kenjigames.ivids.home.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,65 +106,72 @@ internal class LanguagePickerDialog(
             onDismissRequest = onDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = palette.dialogSurface,
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                modifier = Modifier
-                    .padding(horizontal = 24.dp, vertical = 20.dp)
-                    .widthIn(max = 860.dp)
-                    .fillMaxWidth()
-                    .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown &&
-                            (event.key == Key.Escape || event.key == Key.Back)
-                        ) {
-                            onDismiss()
-                            true
-                        } else false
-                    }
+            val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
+            AnimatedVisibility(
+                visibleState = visibleState,
+                enter = fadeIn(tween(170)) + scaleIn(initialScale = 0.96f, animationSpec = tween(170)),
+                exit = fadeOut(tween(130))
             ) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 380.dp, max = 560.dp).padding(32.dp),
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.weight(0.36f).fillMaxHeight()) {
-                        SettingsIconButton(
-                            onClick = onDismiss,
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = controller.text("details.back", "Back"),
-                            palette = palette,
-                            containerColor = Color.Transparent,
-                            size = 38.dp,
-                            modifier = Modifier.align(Alignment.TopStart)
-                        )
-                        Column(
-                            Modifier.align(Alignment.Center).fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                controller.text("settings.language", "Language"),
-                                color = Color.White,
-                                fontSize = if (palette.isTv) 26.sp else 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = palette.dialogSurface,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                    modifier = Modifier
+                        .padding(horizontal = 24.dp, vertical = 20.dp)
+                        .widthIn(max = 860.dp)
+                        .fillMaxWidth()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown &&
+                                (event.key == Key.Escape || event.key == Key.Back)
+                            ) {
+                                onDismiss()
+                                true
+                            } else false
                         }
-                    }
-                    LazyColumn(
-                        Modifier.weight(0.64f).fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 380.dp, max = 560.dp).padding(32.dp),
+                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        items(I18nCatalog.AVAILABLE_LANGUAGES, key = { it.code }) { descriptor ->
-                            SettingsOptionItem(
-                                label = descriptor.nativeName,
-                                selected = descriptor.code.equals(currentCode, ignoreCase = true),
+                        Box(Modifier.weight(0.36f).fillMaxHeight()) {
+                            SettingsIconButton(
+                                onClick = onDismiss,
+                                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = controller.text("details.back", "Back"),
                                 palette = palette,
-                                onClick = {
-                                    controller.updateLanguage(descriptor.code)
-                                    onDismiss()
-                                }
+                                containerColor = Color.Transparent,
+                                size = 38.dp,
+                                modifier = Modifier.align(Alignment.TopStart)
                             )
+                            Column(
+                                Modifier.align(Alignment.Center).fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    controller.text("settings.language", "Language"),
+                                    color = Color.White,
+                                    fontSize = if (palette.isTv) 26.sp else 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                        LazyColumn(
+                            Modifier.weight(0.64f).fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(I18nCatalog.AVAILABLE_LANGUAGES, key = { it.code }) { descriptor ->
+                                SettingsOptionItem(
+                                    label = descriptor.nativeName,
+                                    selected = descriptor.code.equals(currentCode, ignoreCase = true),
+                                    palette = palette,
+                                    onClick = {
+                                        controller.updateLanguage(descriptor.code)
+                                        onDismiss()
+                                    }
+                                )
+                            }
                         }
                     }
                 }

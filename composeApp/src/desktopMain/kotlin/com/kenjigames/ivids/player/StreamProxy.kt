@@ -21,6 +21,10 @@ internal class StreamProxy(private val source: StreamSource) : AutoCloseable {
     private val paths = mutableMapOf<String, HttpUrl>()
     private val urls = mutableMapOf<HttpUrl, String>()
     val url = register(origin)
+    @Volatile var lastFailureStatus: Int? = null
+        private set
+    @Volatile var lastRetryAfter: String? = null
+        private set
 
     init {
         server.executor = executor
@@ -68,6 +72,10 @@ internal class StreamProxy(private val source: StreamSource) : AutoCloseable {
                 }
             }
             if (exchange.requestMethod == "HEAD" || !response.isSuccessful) {
+                if (!response.isSuccessful) {
+                    lastFailureStatus = response.code
+                    lastRetryAfter = response.header("Retry-After")
+                }
                 headers.remove("Content-Length")
                 exchange.sendResponseHeaders(response.code, -1)
                 return

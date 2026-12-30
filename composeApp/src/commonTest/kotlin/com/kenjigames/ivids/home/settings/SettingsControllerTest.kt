@@ -12,6 +12,8 @@ import com.kenjigames.ivids.data.Profile
 import com.kenjigames.ivids.data.SecurePreferenceStore
 import com.kenjigames.ivids.data.SettingsRepository
 import com.kenjigames.ivids.data.Source
+import com.kenjigames.ivids.home.CatalogSettingsTarget
+import com.kenjigames.ivids.home.HomeLayout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlin.coroutines.Continuation
@@ -76,7 +78,8 @@ class SettingsControllerTest {
         assertFalse(SettingsController.isValidHttpUrl("ftp://example.com"))
         assertFalse(SettingsController.isValidHttpUrl("https://invalid host.com"))
 
-        // Reject invalid provider URLs without mutating saved state.
+        // Reject empty or invalid provider URLs without mutating saved state.
+        assertIs<SettingsUpdateResult.Invalid>(controller.savePlayerProviders(emptyList()))
         assertIs<SettingsUpdateResult.Invalid>(
             controller.savePlayerProviders(listOf(Source("s1", "Bad", "not-a-url", true)))
         )
@@ -84,6 +87,12 @@ class SettingsControllerTest {
             controller.savePlayerProviders(listOf(Source("s1", "Primary", "https://vid.example.com", true)))
         )
         assertEquals("https://vid.example.com", controller.profileSnapshot.settings.playerBaseUrl)
+
+        // Adult content and data saver toggles persist cleanly.
+        assertIs<SettingsUpdateResult.Saved>(controller.updateAdultContent(true))
+        assertTrue(controller.profileSnapshot.settings.includeAdult)
+        assertIs<SettingsUpdateResult.Saved>(controller.updateDataSaver(true))
+        assertTrue(controller.profileSnapshot.settings.dataSaver)
 
         // Source order normalizes duplicates and preserves all three canonical tiers.
         controller.updateSourceOrder(listOf("embed_servers", "embed_servers"))
@@ -114,7 +123,8 @@ class SettingsControllerTest {
         assertIs<SettingsUpdateResult.Saved>(controller.saveM3uPlaylists(emptyList()))
         assertTrue(controller.profileSnapshot.settings.m3uPlaylists.isEmpty())
 
-        // Xtream rejects partial credentials, saves valid credentials, and clears when all blank.
+        // Xtream rejects invalid schemes or partial credentials, saves valid credentials, and clears when blank.
+        assertIs<SettingsUpdateResult.Invalid>(controller.saveXtreamConfig("ftp://x.test", "user", "pass"))
         assertIs<SettingsUpdateResult.Invalid>(controller.saveXtreamConfig("https://x.test", "user", ""))
         assertIs<SettingsUpdateResult.Saved>(controller.saveXtreamConfig("https://x.test:8080", "user", "pass"))
         assertNotNull(controller.profileSnapshot.xtream)
@@ -125,8 +135,50 @@ class SettingsControllerTest {
         assertIs<SettingsUpdateResult.Invalid>(controller.updateUpdateMode("nightly"))
         assertIs<SettingsUpdateResult.Saved>(controller.updateUpdateMode("advanced"))
         assertIs<SettingsUpdateResult.Invalid>(controller.updateDelayAction(-1))
+        assertIs<SettingsUpdateResult.Invalid>(controller.updateDelayAction(2001))
         assertIs<SettingsUpdateResult.Saved>(controller.updateDelayAction(250))
         assertEquals(250, controller.globalSettings.delayAction)
+    }
+
+    /** Verifies [SettingsScreen.handleBack] pops open modals first, then Phone sub-screens, before returning false. */
+    @Test
+    fun settingsScreenHandleBackPopsModalThenSubscreen() {
+        val secure = FakeSecureStore()
+        val driver = FakeSettingsSqlDriver()
+        val repo = SettingsRepository({ LibraryStore(driver) }, secure)
+        val controller = SettingsController(repo, enCatalog, "Android", "v0.6.18", Profile.GUEST_ID)
+
+        val phoneSubscreenScreen = SettingsScreen(
+            controller = controller,
+            layout = HomeLayout.Phone,
+            initialTarget = CatalogSettingsTarget.Appearance
+        )
+        assertTrue(phoneSubscreenScreen.handleBack())
+        assertFalse(phoneSubscreenScreen.handleBack())
+
+        val modalScreen = SettingsScreen(
+            controller = controller,
+            layout = HomeLayout.Desktop,
+            initialTarget = CatalogSettingsTarget.Language,
+            showHeader = false
+        )
+        assertTrue(modalScreen.handleBack())
+        assertFalse(modalScreen.handleBack())
+
+        val uiState = SettingsUiState()
+        uiState.openSubscreen(PhoneCategorySubscreen.Updates)
+        uiState.openModal(SettingsModalRoute.UpdateMode)
+        val stackedScreen = SettingsScreen(
+            controller = controller,
+            layout = HomeLayout.Phone,
+            uiState = uiState
+        )
+        assertTrue(stackedScreen.handleBack())
+        assertFalse(uiState.hasActiveModal)
+        assertTrue(uiState.hasPhoneSubscreen)
+        assertTrue(stackedScreen.handleBack())
+        assertFalse(uiState.hasPhoneSubscreen)
+        assertFalse(stackedScreen.handleBack())
     }
 
     /** Verifies semantic version comparison, platform asset selection, and GitHub API payload parsing. */

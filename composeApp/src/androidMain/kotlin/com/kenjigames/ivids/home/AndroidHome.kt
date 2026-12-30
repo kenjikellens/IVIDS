@@ -54,16 +54,28 @@ class AndroidHome(
     private var routeDispatch: Job? = null
     private val vodAuthority: AndroidCatalogVodAuthority = AndroidCatalogVodHandoff(browser)
 
+    /** Invalidates in-flight route dispatches when the overlay closes or reloads. */
     private fun invalidateRoute() {
         routeGeneration++
         routeDispatch?.cancel()
         routeDispatch = null
     }
 
+    /** Reports whether the native Compose catalog overlay is currently attached. */
     val isVisible get() = view != null
 
+    /** Opens the native Settings screen directly from Live TV without falling back to JS. */
+    fun openSettingsFromLive() {
+        if (isVisible) {
+            screen?.openSettingsTarget(null)
+        } else {
+            show(HomeDestination.Settings)
+        }
+    }
+
     /** Loads the bundled service configuration, encrypted profile settings, and native CatalogScreen. */
-    fun show() {
+    @JvmOverloads
+    fun show(initialSection: HomeDestination? = null) {
         if (isVisible || loading?.isActive == true || activity.isFinishing || activity.isDestroyed) return
         invalidateRoute()
         val generation = routeGeneration
@@ -76,46 +88,50 @@ class AndroidHome(
                     settingsRevision = (settings["settingsRevision"] as? JsonPrimitive)?.longOrNull
                     val profile = CatalogProfileBridge.decode(settings)
                     val preferences = profile.preferences
-                    val ownerId = withContext(Dispatchers.IO) {
-                        runCatching { library.withStore { it.activeId() } }.getOrDefault(Profile.GUEST_ID)
-                    }
-                    activeOwnerId = ownerId
-                    val globalSettings = withContext(Dispatchers.IO) { settingsRepository.loadGlobal() }
-                    val language = globalSettings.language.ifBlank { preferences.language }
-                    val (service, labels, fallbackLabels) = withContext(Dispatchers.IO) {
-                        val fallback = asset("gui/lang/en.json")
-                        val text = runCatching { asset("gui/lang/$language.json") }.getOrElse { fallback }
-                        val svc = CatalogService(
-                            asset("logic/api.js"), language,
-                            preferences.includeAdult,
-                            asset("logic/constants.js"), text, preferences.accent,
-                            settings["rows"] as? JsonObject, includePlaybackExternalId = true
-                        )
-                        Triple(svc, text, fallback)
-                    }
-                    if (generation != routeGeneration) { service.close(); return@launch }
-                    client = service
                     val ui = activity.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
                     val isTv = ui == Configuration.UI_MODE_TYPE_TELEVISION
                     val layout = if (isTv) HomeLayout.Television else HomeLayout.Phone
-                    val i18n = I18nCatalog(labels, fallbackLabels)
-                    activeI18n = i18n
                     val installedVersion = runCatching {
                         activity.packageManager.getPackageInfo(activity.packageName, 0).versionName.orEmpty()
                     }.getOrDefault("v0.6.18")
-                    val settingsController = SettingsController(
-                        repository = settingsRepository,
-                        initialCatalog = i18n,
-                        platformLabel = if (isTv) "Android TV" else "Android",
-                        installedVersion = installedVersion,
-                        owner = ownerId,
-                        catalogLoader = { code ->
-                            val targetJson = runCatching { asset("gui/lang/$code.json") }.getOrElse { fallbackLabels }
-                            I18nCatalog(targetJson, fallbackLabels).also { activeI18n = it }
-                        }
-                    )
+                    val apiModule = withContext(Dispatchers.IO) { asset("logic/api.js") }
+                    val constantsModule = withContext(Dispatchers.IO) { asset("logic/constants.js") }
+                    val rowsConfig = settings["rows"] as? JsonObject
+
+                    val (ownerId, service, labels, fallbackLabels, i18n, settingsController) = withContext(Dispatchers.IO) {
+                        val activeOwner = runCatching { library.withStore { it.activeId() } }.getOrDefault(Profile.GUEST_ID)
+                        val globalSettings = settingsRepository.loadGlobal()
+                        val profileSnapshot = settingsRepository.loadProfile(activeOwner)
+                        val language = globalSettings.language.ifBlank { preferences.language }
+                        val fallback = asset("gui/lang/en.json")
+                        val text = runCatching { asset("gui/lang/$language.json") }.getOrElse { fallback }
+                        val catalogI18n = I18nCatalog(text, fallback)
+                        val svc = CatalogService(
+                            apiModule, language,
+                            profileSnapshot.settings.includeAdult || preferences.includeAdult,
+                            constantsModule, text, profileSnapshot.settings.accentColor,
+                            rowsConfig, includePlaybackExternalId = true,
+                            dataSaver = profileSnapshot.settings.dataSaver || preferences.dataSaver
+                        )
+                        val controller = SettingsController(
+                            repository = settingsRepository,
+                            initialCatalog = catalogI18n,
+                            platformLabel = if (isTv) "Android TV" else "Android",
+                            installedVersion = installedVersion,
+                            owner = activeOwner,
+                            catalogLoader = { code ->
+                                val targetJson = runCatching { asset("gui/lang/$code.json") }.getOrElse { fallback }
+                                I18nCatalog(targetJson, fallback).also { activeI18n = it }
+                            }
+                        )
+                        CatalogLoadBundle(activeOwner, svc, text, fallback, catalogI18n, controller)
+                    }
+                    if (generation != routeGeneration) { service.close(); return@launch }
+                    activeOwnerId = ownerId
+                    activeI18n = i18n
+                    client = service
                     val catalog = CatalogScreen(
-                        service = service,
+                        initialService = service,
                         layout = layout,
                         navigation = this@AndroidHome,
                         labels = labels,
@@ -125,7 +141,16 @@ class AndroidHome(
                         settingsController = settingsController,
                         onOpenDownloadUrl = ::openUpdateDownload,
                         onPlayVod = ::playNativeVod,
-                        onPlayTrailer = ::playNativeTrailer
+                        onPlayTrailer = ::playNativeTrailer,
+                        serviceFactory = { lang, adult, saver ->
+                            val langText = runCatching { asset("gui/lang/$lang.json") }.getOrElse { fallbackLabels }
+                            CatalogService(
+                                apiModule, lang, adult, constantsModule, langText,
+                                settingsController.accentColorHex, rowsConfig,
+                                includePlaybackExternalId = true, dataSaver = saver
+                            ).also { client = it }
+                        },
+                        initialSection = initialSection
                     )
                     resume = null
                     screen = catalog
@@ -145,6 +170,15 @@ class AndroidHome(
             }
         }
     }
+
+    private data class CatalogLoadBundle(
+        val ownerId: String,
+        val service: CatalogService,
+        val labels: String,
+        val fallbackLabels: String,
+        val i18n: I18nCatalog,
+        val controller: SettingsController
+    )
 
     /** Launches native in-process Kotlin VOD playback directly from [details] without bouncing to HTML. */
     private fun playNativeVod(details: CatalogDetails, season: Int?, episode: Int?) {
@@ -266,6 +300,7 @@ class AndroidHome(
         browser.evaluateJavascript("window.Router.signOutCatalog($revision)", null)
     }
 
+    /** Forwards a play action from [CatalogDetails] to Kotlin VOD playback or the compatibility fallback. */
     override fun play(details: CatalogDetails, season: Int?, episode: Int?) {
         if (androidPlayer != null) {
             playNativeVod(details, season, episode)
@@ -287,6 +322,7 @@ class AndroidHome(
         dispatch(route, title, season, episode, trailer, null)
     }
 
+    /** Dispatches compatibility routes back to the underlying WebView SPA when no Kotlin handler owns them. */
     private fun dispatch(route: String, title: HomeTitle?, season: Int?, episode: Int?, trailer: String?, imdbId: String?) {
         val revision = settingsRevision
         val vod = if (route == "player")

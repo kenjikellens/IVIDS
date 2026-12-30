@@ -2,6 +2,7 @@ package com.kenjigames.ivids.player
 
 import com.kenjigames.ivids.player.vod.NetworkVodProvider
 import com.kenjigames.ivids.player.vod.StreamProbe
+import com.kenjigames.ivids.player.vod.VodCooldownPolicy
 import com.kenjigames.ivids.player.vod.VodHttpDateParser
 import com.kenjigames.ivids.player.vod.VodMediaIdentity
 import kotlin.io.encoding.Base64
@@ -115,6 +116,20 @@ class VodNetworkAndProbeTest {
         val mp4 = probe.evaluateResponse(200, "https://cdn.test/stream", "video/mp4", null, "\u0000\u0000\u0000ftyp")
         assertTrue(mp4.ok)
         assertFalse(mp4.isHls)
+
+        val mp4RateLimited = probe.evaluateResponse(429, "https://cdn.test/movie.mp4", "text/plain", "30", "")
+        assertFalse(mp4RateLimited.ok)
+        assertEquals(429, mp4RateLimited.status)
+        assertEquals("30", mp4RateLimited.retryAfter)
+
+        val m3u8RateLimited = probe.evaluateResponse(429, "https://cdn.test/master.m3u8", "text/plain", "20", "")
+        assertFalse(m3u8RateLimited.ok)
+        assertEquals(429, m3u8RateLimited.status)
+        assertEquals("20", m3u8RateLimited.retryAfter)
+
+        val cooldown = VodCooldownPolicy({ 1_000L }, VodHttpDateParser::parse)
+        cooldown.record429("cdn.test", mp4RateLimited.retryAfter)
+        assertEquals(30L, cooldown.remaining("cdn.test"))
         probe.close()
     }
 

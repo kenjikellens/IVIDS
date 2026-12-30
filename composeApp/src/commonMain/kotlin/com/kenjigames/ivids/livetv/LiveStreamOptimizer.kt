@@ -7,6 +7,7 @@ import kotlinx.serialization.json.contentOrNull
 
 /** Normalizes live stream URLs, rewrites known dead upstream hosts, and resolves anti-hotlinking headers. */
 object LiveStreamOptimizer {
+    /** Maps a dead upstream URL pattern to its replacement mirror URL. */
     private data class HostOverride(val pattern: Regex, val target: String)
 
     private val deadHostOverrides = listOf(

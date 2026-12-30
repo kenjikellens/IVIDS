@@ -281,7 +281,8 @@
     "statusMessage": "Nakonfigurovaný poskytovatel přehrávače dosud neodpověděl. Můžete se vrátit zpět nebo změnit koncový bod přehrávače v Nastavení.",
     "selectServer": "Vybrat server",
     "tracksTitle": "Zvuk a titulky",
-    "tryingVia": "Zkouším přes {source}..."
+    "tryingVia": "Zkouším přes {source}...",
+    "useWebPlayer": "Použít webový přehrávač"
   },
   "playlists": {
     "title": "Seznamy skladeb",
@@ -570,7 +571,8 @@
     "countryItaly": "Itálie",
     "countryUk": "Spojené království",
     "countryUs": "Spojené státy",
-    "previewUnavailable": "Stream momentálně nefunguje"
+    "previewUnavailable": "Stream momentálně nefunguje",
+    "useWebPlayer": "Použít webový přehrávač"
   },
   "settings_livetv": {
     "title": "Konfigurace Živého TV",

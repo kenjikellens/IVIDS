@@ -1,7 +1,19 @@
 package com.kenjigames.ivids.home.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,7 +65,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -86,58 +97,113 @@ internal enum class SettingsModalRoute {
 }
 
 /** Active Phone drill-down category sub-screen within [SettingsScreen]. */
-private enum class PhoneCategorySubscreen {
+internal enum class PhoneCategorySubscreen {
     Appearance,
     PlaybackSources,
     Updates
+}
+
+/** Remember-safe UI navigation state holding the active modal and Phone sub-screen for [SettingsScreen]. */
+class SettingsUiState {
+    /** Currently visible modal dialog or bottom sheet route, or `null` when closed. */
+    internal var activeModal by mutableStateOf<SettingsModalRoute?>(null)
+        private set
+
+    /** Currently visible Phone category drill-down page, or `null` at the root directory. */
+    internal var phoneSubscreen by mutableStateOf<PhoneCategorySubscreen?>(null)
+        private set
+
+    /** Whether a settings modal dialog or bottom sheet is currently open. */
+    val hasActiveModal: Boolean get() = activeModal != null
+
+    /** Whether a Phone category drill-down sub-screen is currently open. */
+    val hasPhoneSubscreen: Boolean get() = phoneSubscreen != null
+
+    /** Opens [route] as the active modal dialog or bottom sheet. */
+    internal fun openModal(route: SettingsModalRoute) {
+        activeModal = route
+    }
+
+    /** Dismisses any open modal dialog or bottom sheet. */
+    internal fun dismissModal() {
+        activeModal = null
+    }
+
+    /** Navigates into [subscreen] inside the Phone settings layout. */
+    internal fun openSubscreen(subscreen: PhoneCategorySubscreen) {
+        phoneSubscreen = subscreen
+    }
+
+    /** Applies an external [CatalogSettingsTarget] deep-link route into modal or sub-screen state. */
+    internal fun applyTarget(target: CatalogSettingsTarget?) {
+        when (target) {
+            CatalogSettingsTarget.Language -> activeModal = SettingsModalRoute.Language
+            CatalogSettingsTarget.Appearance -> phoneSubscreen = PhoneCategorySubscreen.Appearance
+            CatalogSettingsTarget.ResponseDelay -> activeModal = SettingsModalRoute.DelayAction
+            CatalogSettingsTarget.AdultContent -> activeModal = SettingsModalRoute.AdultContent
+            CatalogSettingsTarget.DataSaver -> activeModal = SettingsModalRoute.DataSaver
+            CatalogSettingsTarget.PlaybackSources -> phoneSubscreen = PhoneCategorySubscreen.PlaybackSources
+            CatalogSettingsTarget.LiveTvPlaylists -> activeModal = SettingsModalRoute.M3uPlaylists
+            CatalogSettingsTarget.Updates -> phoneSubscreen = PhoneCategorySubscreen.Updates
+            CatalogSettingsTarget.AppInfo -> activeModal = SettingsModalRoute.AppInfo
+            null -> Unit
+        }
+    }
+
+    /** Pops an active modal first, then an active Phone sub-screen, returning `true` when handled. */
+    fun handleBack(): Boolean = when {
+        activeModal != null -> {
+            activeModal = null
+            true
+        }
+        phoneSubscreen != null -> {
+            phoneSubscreen = null
+            true
+        }
+        else -> false
+    }
 }
 
 /** Multi-platform Settings screen rendering the YouTube-style Phone layout and 5-card Desktop/TV layout. */
 class SettingsScreen(
     private val controller: SettingsController,
     private val layout: HomeLayout,
-    private val updateClient: AppUpdateClient = AppUpdateClient(),
-    private val ownsUpdateClient: Boolean = true,
+    private val updateClient: AppUpdateClient? = null,
+    private val ownsUpdateClient: Boolean = updateClient == null,
     private val initialTarget: CatalogSettingsTarget? = null,
     private val onOpenDownloadUrl: ((AppRelease, ReleaseAsset?) -> Unit)? = null,
-    private val onBack: () -> Unit = {}
+    private val onBack: () -> Unit = {},
+    private val showHeader: Boolean = true,
+    private val uiState: SettingsUiState? = null
 ) {
+    private val ownState: SettingsUiState =
+        uiState ?: SettingsUiState().apply { applyTarget(initialTarget) }
+
+    /** Pops any open modal first, then any Phone sub-screen, returning `true` if handled and `false` otherwise. */
+    fun handleBack(): Boolean = (uiState ?: ownState).handleBack()
+
     /** Renders the responsive Settings view, Phone category sub-screens, and active modal dialogs/sheets. */
     @Composable
     fun Content() {
         val accentColor = SettingsPalette.parseAccent(controller.accentColorHex)
         val palette = remember(layout, accentColor) { SettingsPalette(layout, accentColor) }
-        var activeModal by remember { mutableStateOf<SettingsModalRoute?>(null) }
-        var phoneSubscreen by remember { mutableStateOf<PhoneCategorySubscreen?>(null) }
+        val activeState = uiState ?: remember { ownState }
+        val managedUpdateClient = if (updateClient == null) remember { AppUpdateClient() } else null
+        val activeUpdateClient = updateClient ?: managedUpdateClient!!
 
-        LaunchedEffect(initialTarget) {
-            when (initialTarget) {
-                CatalogSettingsTarget.Language -> activeModal = SettingsModalRoute.Language
-                CatalogSettingsTarget.Appearance -> phoneSubscreen = PhoneCategorySubscreen.Appearance
-                CatalogSettingsTarget.ResponseDelay -> activeModal = SettingsModalRoute.DelayAction
-                CatalogSettingsTarget.AdultContent -> activeModal = SettingsModalRoute.AdultContent
-                CatalogSettingsTarget.DataSaver -> activeModal = SettingsModalRoute.DataSaver
-                CatalogSettingsTarget.PlaybackSources -> phoneSubscreen = PhoneCategorySubscreen.PlaybackSources
-                CatalogSettingsTarget.LiveTvPlaylists -> activeModal = SettingsModalRoute.M3uPlaylists
-                CatalogSettingsTarget.Updates -> phoneSubscreen = PhoneCategorySubscreen.Updates
-                CatalogSettingsTarget.AppInfo -> activeModal = SettingsModalRoute.AppInfo
-                null -> Unit
-            }
+        LaunchedEffect(activeState, initialTarget) {
+            activeState.applyTarget(initialTarget)
         }
 
-        DisposableEffect(ownsUpdateClient) {
+        DisposableEffect(activeUpdateClient, ownsUpdateClient) {
             onDispose {
-                if (ownsUpdateClient) updateClient.close()
+                if (ownsUpdateClient) activeUpdateClient.close()
             }
         }
 
-        /** Dismisses any open modal, then any Phone sub-screen, before invoking [onBack]. */
-        fun handleBack() {
-            when {
-                activeModal != null -> activeModal = null
-                phoneSubscreen != null -> phoneSubscreen = null
-                else -> onBack()
-            }
+        /** Dismisses any open modal or Phone sub-screen before delegating root back navigation to [onBack]. */
+        fun navigateBack() {
+            if (!activeState.handleBack()) onBack()
         }
 
         Box(
@@ -148,7 +214,7 @@ class SettingsScreen(
                     if (event.type == KeyEventType.KeyDown &&
                         (event.key == Key.Escape || event.key == Key.Back)
                     ) {
-                        handleBack()
+                        navigateBack()
                         true
                     } else false
                 }
@@ -156,29 +222,30 @@ class SettingsScreen(
             if (palette.isPhone) {
                 PhoneLayout(
                     palette = palette,
-                    subscreen = phoneSubscreen,
-                    onOpenSubscreen = { phoneSubscreen = it },
-                    onOpenModal = { activeModal = it },
-                    onBack = ::handleBack
+                    subscreen = activeState.phoneSubscreen,
+                    onOpenSubscreen = { activeState.openSubscreen(it) },
+                    onOpenModal = { activeState.openModal(it) },
+                    onBack = ::navigateBack
                 )
             } else {
                 DesktopTvLayout(
                     palette = palette,
-                    onOpenModal = { activeModal = it },
-                    onBack = ::handleBack
+                    onOpenModal = { activeState.openModal(it) },
+                    onBack = ::navigateBack
                 )
             }
 
             ActiveModal(
-                route = activeModal,
+                route = activeState.activeModal,
+                updateClient = activeUpdateClient,
                 palette = palette,
-                onSwitchRoute = { activeModal = it },
-                onDismiss = { activeModal = null }
+                onSwitchRoute = { activeState.openModal(it) },
+                onDismiss = { activeState.dismissModal() }
             )
         }
     }
 
-    /** Renders the Phone settings layout with a YouTube-style top app bar and flat directory or drill-down pages. */
+    /** Renders the Phone settings layout with a top app bar and animated transitions into category sub-screens. */
     @Composable
     private fun PhoneLayout(
         palette: SettingsPalette,
@@ -194,13 +261,34 @@ class SettingsScreen(
             null -> controller.text("settings.title", "Settings")
         }
         Column(Modifier.fillMaxSize()) {
-            ScreenHeader(title = headerTitle, palette = palette, onBack = onBack)
-            HorizontalDivider(color = palette.divider)
-            when (subscreen) {
-                null -> PhoneDirectoryList(palette, onOpenSubscreen, onOpenModal)
-                PhoneCategorySubscreen.Appearance -> PhoneAppearanceSubscreen(palette, onOpenModal)
-                PhoneCategorySubscreen.PlaybackSources -> PhonePlaybackSubscreen(palette, onOpenModal)
-                PhoneCategorySubscreen.Updates -> PhoneUpdatesSubscreen(palette, onOpenModal)
+            if (showHeader || subscreen != null) {
+                ScreenHeader(title = headerTitle, palette = palette, onBack = onBack)
+                HorizontalDivider(color = palette.divider)
+            }
+            AnimatedContent(
+                targetState = subscreen,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = {
+                    val entering = initialState == null && targetState != null
+                    val leaving = initialState != null && targetState == null
+                    when {
+                        entering ->
+                            (slideInHorizontally(tween(220)) { it / 3 } + fadeIn(tween(200))) togetherWith
+                                (slideOutHorizontally(tween(180)) { -it / 4 } + fadeOut(tween(160)))
+                        leaving ->
+                            (slideInHorizontally(tween(220)) { -it / 4 } + fadeIn(tween(200))) togetherWith
+                                (slideOutHorizontally(tween(180)) { it / 3 } + fadeOut(tween(160)))
+                        else -> fadeIn(tween(180)) togetherWith fadeOut(tween(150))
+                    }
+                },
+                label = "PhoneSettingsSubscreen"
+            ) { currentSubscreen ->
+                when (currentSubscreen) {
+                    null -> PhoneDirectoryList(palette, onOpenSubscreen, onOpenModal)
+                    PhoneCategorySubscreen.Appearance -> PhoneAppearanceSubscreen(palette, onOpenModal)
+                    PhoneCategorySubscreen.PlaybackSources -> PhonePlaybackSubscreen(palette, onOpenModal)
+                    PhoneCategorySubscreen.Updates -> PhoneUpdatesSubscreen(palette, onOpenModal)
+                }
             }
         }
     }
@@ -379,13 +467,15 @@ class SettingsScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                item {
-                    ScreenHeader(
-                        title = controller.text("settings.title", "Settings"),
-                        palette = palette,
-                        onBack = onBack
-                    )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(top = 14.dp))
+                if (showHeader) {
+                    item {
+                        ScreenHeader(
+                            title = controller.text("settings.title", "Settings"),
+                            palette = palette,
+                            onBack = onBack
+                        )
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(top = 14.dp))
+                    }
                 }
                 item {
                     SettingsSectionCard(
@@ -692,20 +782,40 @@ class SettingsScreen(
         )
     }
 
-    /** Renders a switch wrapped in a D-pad focusable surface with white `2.dp` focus border on Desktop/TV. */
+    /** Renders a switch wrapped in a hoverable and D-pad focusable surface with animated border on Desktop/TV. */
     @Composable
     private fun FocusableSwitch(
         checked: Boolean,
         palette: SettingsPalette,
         onCheckedChange: (Boolean) -> Unit
     ) {
+        val hoverInteraction = remember { MutableInteractionSource() }
+        val hovered by hoverInteraction.collectIsHoveredAsState()
         var focused by remember { mutableStateOf(false) }
+        val highlighted = (focused || hovered) && !palette.isPhone
+        val borderColor by animateColorAsState(
+            targetValue = when {
+                focused && !palette.isPhone -> Color.White
+                hovered && !palette.isPhone -> Color.White.copy(alpha = 0.72f)
+                else -> Color.Transparent
+            },
+            animationSpec = tween(150),
+            label = "FocusableSwitchBorder"
+        )
+        val containerColor by animateColorAsState(
+            targetValue = if (highlighted) Color.White.copy(alpha = 0.08f) else Color.Transparent,
+            animationSpec = tween(150),
+            label = "FocusableSwitchContainer"
+        )
         Surface(
             onClick = { onCheckedChange(!checked) },
             shape = RoundedCornerShape(24.dp),
-            color = Color.Transparent,
-            border = if (focused && !palette.isPhone) palette.focusBorder else null,
-            modifier = Modifier.onFocusChanged { focused = it.isFocused }
+            color = containerColor,
+            border = if (borderColor.alpha > 0.01f) BorderStroke(2.dp, borderColor) else null,
+            interactionSource = hoverInteraction,
+            modifier = Modifier
+                .hoverable(hoverInteraction)
+                .onFocusChanged { focused = it.isFocused }
         ) {
             Switch(
                 checked = checked,
@@ -721,33 +831,42 @@ class SettingsScreen(
         }
     }
 
-    /** Dispatches the active [SettingsModalRoute] to its dedicated single-responsibility dialog class. */
+    /** Animates modal visibility and dispatches the active [SettingsModalRoute] to its dedicated dialog class. */
     @Composable
     private fun ActiveModal(
         route: SettingsModalRoute?,
+        updateClient: AppUpdateClient,
         palette: SettingsPalette,
         onSwitchRoute: (SettingsModalRoute) -> Unit,
         onDismiss: () -> Unit
     ) {
-        when (route) {
-            SettingsModalRoute.Language -> LanguagePickerDialog(controller, palette, onDismiss).Content()
-            SettingsModalRoute.AccentColor -> AccentColorDialog(controller, palette, onDismiss).Content()
-            SettingsModalRoute.DelayAction -> DelayActionDialog(controller, palette, onDismiss).Content()
-            SettingsModalRoute.AdultContent -> AdultContentDialog(controller, palette, onDismiss).Content()
-            SettingsModalRoute.DataSaver -> DataSaverDialog(controller, palette, onDismiss).Content()
-            SettingsModalRoute.SourceOrder -> SourceOrderDialog(controller, palette, onDismiss).Content()
-            SettingsModalRoute.PlayerProviders -> SourceListEditorDialog(SourceListMode.PlayerProviders, controller, palette, onDismiss).Content()
-            SettingsModalRoute.DebridConfig -> DebridConfigDialog(controller, palette, onDismiss).Content()
-            SettingsModalRoute.M3uPlaylists -> SourceListEditorDialog(SourceListMode.M3uPlaylists, controller, palette, onDismiss).Content()
-            SettingsModalRoute.UpdateMode -> UpdateSettingsDialog(UpdateDialogSection.ModeSelector, controller, updateClient, palette, onOpenDownloadUrl, onDismiss).Content()
-            SettingsModalRoute.CheckUpdates -> UpdateSettingsDialog(UpdateDialogSection.CheckAndReleases, controller, updateClient, palette, onOpenDownloadUrl, onDismiss).Content()
-            SettingsModalRoute.AppInfo -> AppInfoDialog(
-                controller = controller,
-                palette = palette,
-                onOpenChangelog = { onSwitchRoute(SettingsModalRoute.CheckUpdates) },
-                onDismiss = onDismiss
-            ).Content()
-            null -> Unit
+        var lastRoute by remember { mutableStateOf<SettingsModalRoute?>(null) }
+        if (route != null) lastRoute = route
+        AnimatedVisibility(
+            visible = route != null,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(120))
+        ) {
+            val activeRoute = route ?: lastRoute ?: return@AnimatedVisibility
+            when (activeRoute) {
+                SettingsModalRoute.Language -> LanguagePickerDialog(controller, palette, onDismiss).Content()
+                SettingsModalRoute.AccentColor -> AccentColorDialog(controller, palette, onDismiss).Content()
+                SettingsModalRoute.DelayAction -> DelayActionDialog(controller, palette, onDismiss).Content()
+                SettingsModalRoute.AdultContent -> AdultContentDialog(controller, palette, onDismiss).Content()
+                SettingsModalRoute.DataSaver -> DataSaverDialog(controller, palette, onDismiss).Content()
+                SettingsModalRoute.SourceOrder -> SourceOrderDialog(controller, palette, onDismiss).Content()
+                SettingsModalRoute.PlayerProviders -> SourceListEditorDialog(SourceListMode.PlayerProviders, controller, palette, onDismiss).Content()
+                SettingsModalRoute.DebridConfig -> DebridConfigDialog(controller, palette, onDismiss).Content()
+                SettingsModalRoute.M3uPlaylists -> SourceListEditorDialog(SourceListMode.M3uPlaylists, controller, palette, onDismiss).Content()
+                SettingsModalRoute.UpdateMode -> UpdateSettingsDialog(UpdateDialogSection.ModeSelector, controller, updateClient, palette, onOpenDownloadUrl, onDismiss).Content()
+                SettingsModalRoute.CheckUpdates -> UpdateSettingsDialog(UpdateDialogSection.CheckAndReleases, controller, updateClient, palette, onOpenDownloadUrl, onDismiss).Content()
+                SettingsModalRoute.AppInfo -> AppInfoDialog(
+                    controller = controller,
+                    palette = palette,
+                    onOpenChangelog = { onSwitchRoute(SettingsModalRoute.CheckUpdates) },
+                    onDismiss = onDismiss
+                ).Content()
+            }
         }
     }
 

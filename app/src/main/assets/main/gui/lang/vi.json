@@ -281,7 +281,8 @@
     "statusMessage": "Nhà cung cấp trình phát được cấu hình vẫn chưa phản hồi. Bạn có thể quay lại hoặc thay đổi điểm cuối của trình phát trong Cài đặt.",
     "selectServer": "Chọn máy chủ",
     "tracksTitle": "Âm thanh & Phụ đề",
-    "tryingVia": "Đang thử qua {source}..."
+    "tryingVia": "Đang thử qua {source}...",
+    "useWebPlayer": "Dùng trình phát web"
   },
   "playlists": {
     "title": "Danh sách phát",
@@ -570,7 +571,8 @@
     "countryItaly": "Ý",
     "countryUk": "Vương quốc Anh",
     "countryUs": "Hoa Kỳ",
-    "previewUnavailable": "Luồng phát hiện không khả dụng"
+    "previewUnavailable": "Luồng phát hiện không khả dụng",
+    "useWebPlayer": "Dùng trình phát web"
   },
   "settings_livetv": {
     "title": "Cấu hình Live TV",

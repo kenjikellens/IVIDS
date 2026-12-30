@@ -281,7 +281,8 @@
     "statusMessage": "Penyedia pemutar yang dikonfigurasi belum merespons. Anda dapat kembali atau mengubah endpoint pemutar di Pengaturan.",
     "selectServer": "Pilih Server",
     "tracksTitle": "Audio & Terjemahan",
-    "tryingVia": "Mencoba melalui {source}..."
+    "tryingVia": "Mencoba melalui {source}...",
+    "useWebPlayer": "Gunakan pemutar web"
   },
   "playlists": {
     "title": "Playlist",
@@ -570,7 +571,8 @@
     "countryItaly": "Italia",
     "countryUk": "Britania Raya",
     "countryUs": "Amerika Serikat",
-    "previewUnavailable": "Siaran sedang tidak tersedia"
+    "previewUnavailable": "Siaran sedang tidak tersedia",
+    "useWebPlayer": "Gunakan pemutar web"
   },
   "settings_livetv": {
     "title": "Konfigurasi TV Langsung",

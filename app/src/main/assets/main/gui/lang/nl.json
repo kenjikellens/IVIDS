@@ -276,7 +276,8 @@
     "statusTitle": "Speler duurt te lang",
     "statusMessage": "De geconfigureerde spelerprovider heeft nog niet gereageerd. U kunt teruggaan of het speler-eindpunt wijzigen in Instellingen.",
     "tracksTitle": "Audio & Ondertitels",
-    "tryingVia": "Proberen via {source}..."
+    "tryingVia": "Proberen via {source}...",
+    "useWebPlayer": "Webspeler gebruiken"
   },
   "playlists": {
     "title": "Afspeellijsten",
@@ -565,7 +566,8 @@
     "countryItaly": "Italië",
     "countryUk": "Verenigd Koninkrijk",
     "countryUs": "Verenigde Staten",
-    "previewUnavailable": "Stream werkt momenteel niet"
+    "previewUnavailable": "Stream werkt momenteel niet",
+    "useWebPlayer": "Webspeler gebruiken"
   },
   "settings_livetv": {
     "title": "Live TV Configuratie",

@@ -35,6 +35,7 @@ class I18nCatalog(primaryJson: String, fallbackJson: String = "") {
     fun isRtl(languageCode: String): Boolean =
         AVAILABLE_LANGUAGES.any { it.code.equals(languageCode, ignoreCase = true) && it.rtl }
 
+    /** Walks nested JSON keys along dot-separated [key] segments, returning `null` if missing or blank. */
     private fun lookup(root: JsonObject, key: String): String? {
         var node: JsonElement? = root
         for (segment in key.split('.')) {
@@ -43,6 +44,7 @@ class I18nCatalog(primaryJson: String, fallbackJson: String = "") {
         return (node as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
     }
 
+    /** Parses a raw JSON translation string into a [JsonObject], returning an empty map on error. */
     private fun parse(raw: String): JsonObject =
         if (raw.isBlank()) JsonObject(emptyMap())
         else runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: JsonObject(emptyMap())

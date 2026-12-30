@@ -275,7 +275,8 @@
     "statusTitle": "Player is taking too long",
     "statusMessage": "The configured player provider did not respond yet. You can go back or change the player endpoint in Settings.",
     "tracksTitle": "Hang és feliratok",
-    "tryingVia": "Próbálkozás ezen keresztül: {source}..."
+    "tryingVia": "Próbálkozás ezen keresztül: {source}...",
+    "useWebPlayer": "Webes lejátszó használata"
   },
   "playlists": {
     "title": "Lejátszási listák",
@@ -574,7 +575,8 @@
     "countryItaly": "Olaszország",
     "countryUk": "Egyesült Királyság",
     "countryUs": "Egyesült Államok",
-    "previewUnavailable": "A közvetítés jelenleg nem érhető el"
+    "previewUnavailable": "A közvetítés jelenleg nem érhető el",
+    "useWebPlayer": "Webes lejátszó használata"
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

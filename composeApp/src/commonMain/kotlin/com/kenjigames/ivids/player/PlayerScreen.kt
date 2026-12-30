@@ -1,11 +1,19 @@
 package com.kenjigames.ivids.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -115,12 +123,8 @@ class PlayerScreen(
                 true
             }) {
                 video()
-                if (hasSubtitles) {
-                    SubtitleOverlay(session.activeSubtitleCues, subtitlePositionMs, mobile)
-                }
-                if (session.menu != null) {
-                    options.Content()
-                } else {
+                val controlsVisible = hud || session.mode == PlaybackMode.Embed || session.mode == PlaybackMode.Trailer
+                if (session.menu == null) {
                     val loading = session.loading
                     val error = session.error
                     if (loading != null || error != null) {
@@ -137,21 +141,56 @@ class PlayerScreen(
                                 modifier = Modifier.padding(12.dp)
                             )
                             if (error != null) {
-                                Button(onClick = session::retry) {
+                                val retryInteraction = remember { MutableInteractionSource() }
+                                val retryHovered by retryInteraction.collectIsHoveredAsState()
+                                var retryFocused by remember { mutableStateOf(false) }
+                                val retryBorder by animateColorAsState(
+                                    if (!mobile && (retryFocused || retryHovered)) Color.White else Color.Transparent,
+                                    animationSpec = tween(150)
+                                )
+                                Button(
+                                    onClick = session::retry,
+                                    border = if (retryBorder.alpha > 0f) BorderStroke(2.dp, retryBorder) else null,
+                                    modifier = Modifier
+                                        .hoverable(retryInteraction)
+                                        .onFocusChanged { retryFocused = it.isFocused }
+                                ) {
                                     Text(text("error.retry", "Retry"))
                                 }
                             }
                         }
                     }
-                    if (hud || session.mode == PlaybackMode.Embed || session.mode == PlaybackMode.Trailer) {
-                        Controls()
-                    } else {
+                    if (!controlsVisible) {
                         Box(
                             Modifier.fillMaxSize().focusRequester(videoFocus).focusable()
                                 .onGloballyPositioned { if (!mobile) videoFocus.requestFocus() }
                                 .clickable { showControls() }
                         )
                     }
+                }
+                AnimatedVisibility(
+                    visible = session.menu == null && controlsVisible,
+                    enter = fadeIn(animationSpec = tween(200)),
+                    exit = fadeOut(animationSpec = tween(200))
+                ) {
+                    Controls()
+                }
+                if (hasSubtitles && session.menu == null) {
+                    SubtitleOverlayView(
+                        cues = session.activeSubtitleCues,
+                        positionMs = subtitlePositionMs,
+                        mobile = mobile,
+                        hudVisible = controlsVisible && session.mode == PlaybackMode.Native
+                    ).Content()
+                }
+                val displayedMenu = remember { mutableStateOf(session.menu) }
+                if (session.menu != null) displayedMenu.value = session.menu
+                AnimatedVisibility(
+                    visible = session.menu != null,
+                    enter = fadeIn(animationSpec = tween(180)),
+                    exit = fadeOut(animationSpec = tween(180))
+                ) {
+                    options.Content(displayedMenu.value)
                 }
             }
         }
@@ -165,6 +204,23 @@ class PlayerScreen(
         }
     }
 
+    /** Attaches [requester] and assigns initial D-pad focus according to [PlayerSession.mode]. */
+    private fun initialFocusModifier(
+        requester: FocusRequester,
+        pending: Boolean,
+        onFocused: () -> Unit
+    ): Modifier = Modifier.focusRequester(requester)
+        .onGloballyPositioned {
+            val targetMatches = when (session.mode) {
+                PlaybackMode.Trailer -> requester === backBtnFocus
+                PlaybackMode.Embed -> requester === settings
+                else -> (requester === settings) == restoreSettings
+            }
+            if (pending && targetMatches && requester.requestFocus()) {
+                onFocused()
+            }
+        }
+
     /** Composes the top bar and optional native transport bar based on [PlayerSession.mode]. */
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
@@ -172,18 +228,10 @@ class PlayerScreen(
         val embedOrTrailer = session.mode == PlaybackMode.Embed || session.mode == PlaybackMode.Trailer
         val showSettings = session.mode != PlaybackMode.Trailer
         var focusPending by remember { mutableStateOf(!mobile) }
-        fun initialFocus(requester: FocusRequester): Modifier = Modifier.focusRequester(requester)
-            .onGloballyPositioned {
-                val targetMatches = when (session.mode) {
-                    PlaybackMode.Trailer -> requester === backBtnFocus
-                    PlaybackMode.Embed -> requester === settings
-                    else -> (requester === settings) == restoreSettings
-                }
-                if (focusPending && targetMatches && requester.requestFocus()) {
-                    focusPending = false
-                    restoreSettings = false
-                }
-            }
+        val markFocused = {
+            focusPending = false
+            restoreSettings = false
+        }
 
         var position by remember { mutableLongStateOf(0L) }
         var duration by remember { mutableLongStateOf(0L) }
@@ -230,7 +278,7 @@ class PlayerScreen(
                     Action(
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
                         label = text("details.back", "Back"),
-                        modifier = initialFocus(backBtnFocus),
+                        modifier = initialFocusModifier(backBtnFocus, focusPending, markFocused),
                         onClick = ::back
                     )
                     Text(
@@ -247,7 +295,7 @@ class PlayerScreen(
                         Action(
                             icon = Icons.Filled.Settings,
                             label = text("livetv.streamOptions", "Stream Options"),
-                            modifier = initialFocus(settings),
+                            modifier = initialFocusModifier(settings, focusPending, markFocused),
                             onClick = session::openOptions
                         )
                     } else {
@@ -310,7 +358,7 @@ class PlayerScreen(
                             Action(
                                 icon = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                 label = if (playing) text("player.pause", "Pause") else text("player.play", "Play"),
-                                modifier = initialFocus(play),
+                                modifier = initialFocusModifier(play, focusPending, markFocused),
                                 primary = true
                             ) {
                                 togglePlayback()
@@ -341,7 +389,7 @@ class PlayerScreen(
         }
     }
 
-    /** Renders a circular HUD control button with D-pad focus highlight on TV and Desktop. */
+    /** Renders a circular HUD control button with animated hover and D-pad focus highlight on TV and Desktop. */
     @Composable
     private fun Action(
         icon: ImageVector,
@@ -352,29 +400,44 @@ class PlayerScreen(
         onClick: () -> Unit
     ) {
         var focused by remember { mutableStateOf(false) }
+        val interactionSource = remember { MutableInteractionSource() }
+        val hovered by interactionSource.collectIsHoveredAsState()
+        val highlighted = (focused || hovered) && !mobile
         val size = when {
             mobile -> 44.dp
             primary -> 54.dp
             skip -> 48.dp
             else -> 40.dp
         }
-        val fill = when {
+        val targetFill = when {
             mobile -> Color.Transparent
-            primary -> accent.copy(alpha = if (focused) 0.35f else 0.25f)
+            primary && highlighted -> accent.copy(alpha = 0.40f)
+            primary -> accent.copy(alpha = 0.25f)
+            highlighted -> Color.White.copy(alpha = 0.16f)
             else -> Color.Black.copy(alpha = 0.55f)
         }
-        val border = when {
-            focused && !mobile -> BorderStroke(2.dp, Color.White)
-            mobile -> null
-            primary -> BorderStroke(2.dp, accent.copy(alpha = 0.5f))
-            else -> BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+        val fill by animateColorAsState(targetFill, animationSpec = tween(150))
+        val targetBorder = when {
+            highlighted -> Color.White
+            mobile -> Color.Transparent
+            primary -> accent.copy(alpha = 0.5f)
+            else -> Color.White.copy(alpha = 0.22f)
+        }
+        val borderColor by animateColorAsState(targetBorder, animationSpec = tween(150))
+        val border = if (!mobile && borderColor.alpha > 0f) {
+            BorderStroke(if (highlighted || primary) 2.dp else 1.dp, borderColor)
+        } else {
+            null
         }
         Surface(
             onClick = { showControls(); onClick() },
             shape = CircleShape,
             color = fill,
             border = border,
-            modifier = modifier.size(size).onFocusChanged { focused = it.isFocused }
+            modifier = modifier
+                .size(size)
+                .hoverable(interactionSource)
+                .onFocusChanged { focused = it.isFocused }
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(icon, label, Modifier.size(if (skip) 24.dp else 22.dp), tint = Color.White)

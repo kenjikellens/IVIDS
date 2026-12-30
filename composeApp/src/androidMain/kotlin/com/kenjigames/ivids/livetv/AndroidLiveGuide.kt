@@ -27,10 +27,11 @@ import kotlinx.serialization.json.*
 import kotlin.coroutines.resume
 
 /** Hosts the native Compose Live TV guide, preview, and fullscreen player inside Android [activity]. */
-class AndroidLiveGuide(
+class AndroidLiveGuide @JvmOverloads constructor(
     private val activity: Activity,
     private val browser: WebView,
-    private val storage: AndroidLibrary
+    private val storage: AndroidLibrary,
+    private val onOpenSettings: (() -> Unit)? = null
 ) : LiveNavigation {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var owner = Profile.GUEST_ID
@@ -113,11 +114,13 @@ class AndroidLiveGuide(
         )
         val feed = AndroidPublicLiveFeed(activity)
         var accepted = false
+        var pendingRestore = savedLiveState
+        var suppressingPersist = savedLiveState != null
         try {
             withTimeoutOrNull(85_000L) {
                 feed.load(personalSources) { channels ->
-                    val current = guide?.takeIf { profileOwner == owner }?.snapshot()
-                        ?: savedLiveState?.let {
+                    val current = guide?.takeIf { profileOwner == owner && pendingRestore == null }?.snapshot()
+                        ?: pendingRestore?.let {
                             LiveGuideState(it.categoryKey, it.searchQuery, it.lastChannelId.ifBlank { null }, 0)
                         }
                         ?: seed?.let {
@@ -133,6 +136,16 @@ class AndroidLiveGuide(
                     }
                     storage.bind(profileOwner, next)
                     current?.let(next::restore)
+                    val pending = pendingRestore
+                    if (pending != null && (
+                            pending.categoryKey in setOf("all", "favorites", "sports", "iptv") ||
+                                next.categories.any { it.key == pending.categoryKey }
+                            )
+                    ) {
+                        pendingRestore = null
+                        suppressingPersist = false
+                    }
+                    restoringLiveState = suppressingPersist
                     if (token != null) {
                         evaluate("window.kotlinLiveGuide?.acceptNative($token)")
                     } else {
@@ -155,6 +168,7 @@ class AndroidLiveGuide(
         } catch (failure: Exception) {
             android.util.Log.w("IVIDS", "Native Live TV feed failed: " + failure.javaClass.simpleName)
         } finally {
+            restoringLiveState = false
             feed.close()
             if (!accepted && token != null && currentCoroutineContext().isActive) {
                 evaluate("window.kotlinLiveGuide?.fallbackNative($token)")
@@ -278,10 +292,12 @@ class AndroidLiveGuide(
         return I18nCatalog(primary, fallback)
     }
 
+    private var restoringLiveState by mutableStateOf(false)
+
     /** Persists the current category, search query, and selected channel ID to [AndroidLibrary]. */
     private fun persistLiveState(activeGuide: LiveGuide? = guide) {
         val current = activeGuide ?: return
-        if (current.channels.isEmpty()) return
+        if (restoringLiveState || current.channels.isEmpty()) return
         storage.saveLiveState(
             owner,
             PersistedLiveState(current.categoryKey, current.searchQuery, current.selected?.id.orEmpty())
@@ -334,7 +350,16 @@ class AndroidLiveGuide(
         val session = remember { playback.session(channel, ownerScope) }
         val engine = remember { AndroidVideoEngine(activity, session::ready, session::failed) }
         val player = remember(channel, accent, i18n) {
-            LivePlayerScreen(session, engine, channel, playback.hud, layout == HomeLayout.Phone, accent, i18n = i18n)
+            LivePlayerScreen(
+                session,
+                engine,
+                channel,
+                playback.hud,
+                layout == HomeLayout.Phone,
+                accent,
+                webFallback = { openChannelInWebPlayer(channel) },
+                i18n = i18n
+            )
         }
         DisposableEffect(session) {
             if (playback.bind(channel, request, session)) {
@@ -374,7 +399,12 @@ class AndroidLiveGuide(
             val result = guidePrograms(catalog, channel)
             if (guide === catalog && result is EpgLookupResult.Resolved) catalog.updatePrograms(channel, result.programs)
         }
-        LivePreviewPanel(preview.state, keepAttachedDuringLoading = true, i18n = i18n) {
+        LivePreviewPanel(
+            preview.state,
+            keepAttachedDuringLoading = true,
+            fallback = { openChannelInWebPlayer(channel) },
+            i18n = i18n
+        ) {
             AndroidView(factory = { context ->
                 PlayerView(context).also {
                     engine.attach(it)
@@ -481,11 +511,48 @@ class AndroidLiveGuide(
         }
     }
 
-    /** Opens the existing settings page through the normal router. */
+    /** Persists guide state, releases the native overlay, and opens [channel] in the WebView `tv-player`. */
+    private fun openChannelInWebPlayer(channel: LiveChannel) {
+        persistLiveState()
+        val headersJson = buildJsonObject {
+            channel.headers.forEach { (key, value) -> put(key, value) }
+        }
+        val payload = buildJsonObject {
+            put("url", channel.url)
+            put("title", channel.name)
+            put("logo", channel.logo)
+            put("group", channel.group)
+            put("tvgId", channel.tvgId)
+            put("headers", headersJson)
+        }
+        val channelEntry = buildJsonObject {
+            put("id", channel.id)
+            put("name", channel.name)
+            put("url", channel.url)
+            put("logo", channel.logo)
+            put("group", channel.group)
+            put("tvgId", channel.tvgId)
+            put("headers", headersJson)
+        }
+        val channelArg = JsonPrimitive(channelEntry.toString())
+        val payloadArg = JsonPrimitive(payload.toString())
+        leave()
+        browser.evaluateJavascript(
+            "(function(){const ch=JSON.parse($channelArg);window.liveTvState={channels:[ch],currentIndex:0,guideState:null};window.Router?.loadPage('tv-player',JSON.parse($payloadArg));})();",
+            null
+        )
+    }
+
+    /** Opens the native Kotlin settings callback when configured, or falls back to the WebView settings route. */
     override fun settings() {
         persistLiveState()
-        leave()
-        browser.evaluateJavascript("window.Router.loadPage('settings')", null)
+        if (onOpenSettings != null) {
+            hide()
+            onOpenSettings.invoke()
+        } else {
+            leave()
+            browser.evaluateJavascript("window.Router.loadPage('settings')", null)
+        }
     }
 
     /** Mirrors a favorite to the old guide while the two clients coexist. */

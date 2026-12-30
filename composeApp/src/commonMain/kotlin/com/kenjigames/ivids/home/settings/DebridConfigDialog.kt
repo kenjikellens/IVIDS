@@ -36,6 +36,7 @@ internal class DebridConfigDialog(
     /** Renders masked Real-Debrid key input, Stremio addon URL fields, and `.env` backup badge when active. */
     @Composable
     fun Content() {
+        val widgets = SettingsComponents(palette)
         val snapshot = controller.profileSnapshot
         val initialKey = remember(controller.owner, snapshot) {
             if (snapshot.apiKeyConfigured) controller.loadDebridApiKey() else ""
@@ -50,9 +51,8 @@ internal class DebridConfigDialog(
         var showKey by remember { mutableStateOf(false) }
         var errorText by remember { mutableStateOf<String?>(null) }
 
-        SettingsDialogShell(
+        widgets.DialogShell(
             title = controller.text("settings.debridConfig", "Debrid & Stremio"),
-            palette = palette,
             onDismiss = onDismiss,
             backContentDescription = controller.text("details.back", "Back"),
             cancelLabel = controller.text("common.cancel", "Cancel"),
@@ -93,14 +93,13 @@ internal class DebridConfigDialog(
                 }
             }
 
-            SettingsTextField(
+            widgets.TextField(
                 value = apiKey,
                 onValueChange = { apiKey = it; errorText = null },
                 label = controller.text("settings.debridApiKey", "Real-Debrid API Key"),
                 placeholder = if (snapshot.envBackupAvailable) {
                     controller.text("settings.debridEnvBackup", ".env backup active (leave blank to use)")
                 } else "",
-                palette = palette,
                 visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     IconButton(onClick = { showKey = !showKey }) {
@@ -113,20 +112,18 @@ internal class DebridConfigDialog(
                 }
             )
 
-            SettingsTextField(
+            widgets.TextField(
                 value = primaryUrl,
                 onValueChange = { primaryUrl = it; errorText = null },
                 label = controller.text("settings.debridPrimaryAddon", "Primary Stremio Addon URL"),
-                placeholder = "https://torrentio.strem.fun",
-                palette = palette
+                placeholder = "https://torrentio.strem.fun"
             )
 
-            SettingsTextField(
+            widgets.TextField(
                 value = httpUrl,
                 onValueChange = { httpUrl = it; errorText = null },
                 label = controller.text("settings.directHttpAddon", "Free HTTP Addon URL"),
-                placeholder = "https://addon.notorrent2.workers.dev",
-                palette = palette
+                placeholder = "https://addon.notorrent2.workers.dev"
             )
         }
     }

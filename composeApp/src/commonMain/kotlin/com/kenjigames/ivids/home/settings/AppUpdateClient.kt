@@ -209,6 +209,7 @@ class AppUpdateClient private constructor(
             return apks.firstOrNull { it.name.contains(keyword, ignoreCase = true) } ?: apks.first()
         }
 
+        /** Parsed semantic version components with optional pre-release qualifier. */
         private data class ParsedVersion(val numbers: List<Int>, val prerelease: String?)
 
         /** Parses a `vX.Y.Z[-prerelease]` string into numeric segments and an optional pre-release tag. */

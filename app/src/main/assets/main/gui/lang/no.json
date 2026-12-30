@@ -281,7 +281,8 @@
     "statusMessage": "Den konfigurerde spillerleverandøren har ikke svart ennå. Du kan gå tilbake eller endre spillerens endepunkt i Innstillinger.",
     "selectServer": "Velg server",
     "tracksTitle": "Lyd og undertekster",
-    "tryingVia": "Prøver via {source}..."
+    "tryingVia": "Prøver via {source}...",
+    "useWebPlayer": "Bruk nettleserspiller"
   },
   "playlists": {
     "title": "Spillelister",
@@ -570,7 +571,8 @@
     "countryItaly": "Italia",
     "countryUk": "Storbritannia",
     "countryUs": "USA",
-    "previewUnavailable": "Strømmen fungerer ikke akkurat nå"
+    "previewUnavailable": "Strømmen fungerer ikke akkurat nå",
+    "useWebPlayer": "Bruk nettleserspiller"
   },
   "settings_livetv": {
     "title": "Konfigurasjon av Live TV",

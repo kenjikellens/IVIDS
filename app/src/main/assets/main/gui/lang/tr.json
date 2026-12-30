@@ -281,7 +281,8 @@
     "statusMessage": "Yapılandırılmış oynatıcı sağlayıcısı henüz yanıt vermedi. Geri dönebilir veya Ayarlar'da oynatıcı uç noktasını değiştirebilirsiniz.",
     "selectServer": "Sunucu Seç",
     "tracksTitle": "Ses ve Altyazı",
-    "tryingVia": "{source} üzerinden deneniyor..."
+    "tryingVia": "{source} üzerinden deneniyor...",
+    "useWebPlayer": "Web oynatıcıyı kullan"
   },
   "playlists": {
     "title": "Oynatma Listeleri",
@@ -570,7 +571,8 @@
     "countryItaly": "İtalya",
     "countryUk": "Birleşik Krallık",
     "countryUs": "Amerika Birleşik Devletleri",
-    "previewUnavailable": "Yayın şu anda kullanılamıyor"
+    "previewUnavailable": "Yayın şu anda kullanılamıyor",
+    "useWebPlayer": "Web oynatıcıyı kullan"
   },
   "settings_livetv": {
     "title": "Canlı TV Yapılandırması",

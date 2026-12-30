@@ -275,7 +275,8 @@
     "statusTitle": "לשחקן לוקח יותר מדי זמן",
     "statusMessage": "ספק הנגן שהוגדר לא הגיב עדיין. אתה יכול לחזור אחורה או לשנות את נקודת הקצה של הנגן בהגדרות.",
     "tracksTitle": "שמע וכתוביות",
-    "tryingVia": "מנסה דרך {source}..."
+    "tryingVia": "מנסה דרך {source}...",
+    "useWebPlayer": "השתמש בנגן האינטרנט"
   },
   "playlists": {
     "title": "רשימות השמעה",
@@ -574,7 +575,8 @@
     "countryItaly": "איטליה",
     "countryUk": "הממלכה המאוחדת",
     "countryUs": "ארצות הברית",
-    "previewUnavailable": "השידור אינו זמין כרגע"
+    "previewUnavailable": "השידור אינו זמין כרגע",
+    "useWebPlayer": "השתמש בנגן האינטרנט"
   },
   "settings_livetv": {
     "title": "תצורת טלוויזיה בשידור חי",

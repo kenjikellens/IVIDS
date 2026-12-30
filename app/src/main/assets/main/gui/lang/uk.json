@@ -275,7 +275,8 @@
     "statusTitle": "Player is taking too long",
     "statusMessage": "The configured player provider did not respond yet. You can go back or change the player endpoint in Settings.",
     "tracksTitle": "Аудіо та субтитри",
-    "tryingVia": "Спроба через {source}..."
+    "tryingVia": "Спроба через {source}...",
+    "useWebPlayer": "Використати вебплеєр"
   },
   "playlists": {
     "title": "Плейлисти",
@@ -574,7 +575,8 @@
     "countryItaly": "Італія",
     "countryUk": "Велика Британія",
     "countryUs": "США",
-    "previewUnavailable": "Потік зараз недоступний"
+    "previewUnavailable": "Потік зараз недоступний",
+    "useWebPlayer": "Використати вебплеєр"
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

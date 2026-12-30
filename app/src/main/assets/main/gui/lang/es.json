@@ -276,7 +276,8 @@
     "statusMessage": "El proveedor de reproducción configurado aún no ha respondido. Puede volver atrás o cambiar el enlace del reproductor en Ajustes.",
     "selectServer": "Seleccionar servidor",
     "tracksTitle": "Audio y subtítulos",
-    "tryingVia": "Probando vía {source}..."
+    "tryingVia": "Probando vía {source}...",
+    "useWebPlayer": "Usar reproductor web"
   },
   "playlists": {
     "title": "Listas de reproducción",
@@ -565,7 +566,8 @@
     "countryItaly": "Italia",
     "countryUk": "Reino Unido",
     "countryUs": "Estados Unidos",
-    "previewUnavailable": "La transmisión no está disponible en este momento"
+    "previewUnavailable": "La transmisión no está disponible en este momento",
+    "useWebPlayer": "Usar reproductor web"
   },
   "settings_livetv": {
     "title": "Configuración de Live TV",

@@ -1,7 +1,13 @@
 package com.kenjigames.ivids.livetv
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,7 +53,7 @@ internal class LivePlayerScreen(
     private val retry = FocusRequester()
     private val videoFocus = FocusRequester()
     private val options = StreamOptions(session, mobile, accent, ::back, live = true,
-        dismissOutside = { session.dismissLiveOptions(); hud.reveal(false) }, webFallback = webFallback)
+        dismissOutside = { session.dismissLiveOptions(); hud.reveal(false) }, webFallback = webFallback, i18n = i18n)
 
     /** Resolves a localized label from [i18n] with a clean English fallback. */
     private fun t(key: String, defaultText: String): String = i18n?.text(key, defaultText) ?: defaultText
@@ -91,45 +97,51 @@ internal class LivePlayerScreen(
                         }
                     }.pointerInput(Unit) { detectTapGestures { session.noteInteraction(); if (hud.visible) hud.hide() else hud.reveal(false) } })
                 if (loading != null) CircularProgressIndicator(Modifier.align(Alignment.Center), color = accent)
-                if (hud.visible || error != null) {
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = .55f), .5f to Color.Transparent,
-                        .72f to Color.Black.copy(alpha = .25f), 1f to Color.Black.copy(alpha = .84f))))
-                    Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = if (mobile) 14.dp else 20.dp, vertical = if (mobile) 12.dp else 20.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween) {
-                        Action(Icons.AutoMirrored.Filled.ArrowBack, t("details.back", "Back"), click = ::back)
-                        Action(Icons.Filled.Settings, t("livetv.streamOptions", "Stream Options"), Modifier.focusRequester(settings)) {
-                            session.openOptions()
-                        }
-                    }
-                    Row(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth(if (mobile) 0.88f else 0.72f)
-                            .padding(horizontal = if (mobile) 16.dp else 24.dp, vertical = if (mobile) 18.dp else 24.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.size(if (mobile) 40.dp else 42.dp)
-                            .background(Color.White.copy(alpha = .08f), RoundedCornerShape(8.dp))
-                            .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(8.dp))
-                            .padding(5.dp), contentAlignment = Alignment.Center) {
-                            if (channel.logo.isBlank()) Icon(Icons.Outlined.LiveTv, null, tint = Color.White)
-                            else AsyncImage(channel.logo, null, Modifier.fillMaxSize())
-                        }
-                        Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(channel.name, color = Color.White, fontWeight = FontWeight.ExtraBold,
-                                fontSize = if (mobile) 17.sp else 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            hud.program?.let { program ->
-                                val range = hud.formattedTimeRange(program)
-                                val summary = if (range.isNotEmpty()) "${t("livetv.playingNow", "Playing Now")}: ${program.title} ($range)"
-                                else program.title
-                                Text(summary, color = Color.White.copy(alpha = .86f),
-                                    fontSize = if (mobile) 12.sp else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                AnimatedVisibility(
+                    visible = hud.visible || error != null,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = .55f), .5f to Color.Transparent,
+                            .72f to Color.Black.copy(alpha = .25f), 1f to Color.Black.copy(alpha = .84f))))
+                        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = if (mobile) 14.dp else 20.dp, vertical = if (mobile) 12.dp else 20.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween) {
+                            Action(Icons.AutoMirrored.Filled.ArrowBack, t("details.back", "Back"), click = ::back)
+                            Action(Icons.Filled.Settings, t("livetv.streamOptions", "Stream Options"), Modifier.focusRequester(settings)) {
+                                session.openOptions()
                             }
-                            hud.upcomingPrograms.firstOrNull()?.let { next ->
-                                val range = hud.formattedTimeRange(next)
-                                val summary = if (range.isNotEmpty()) "${t("livetv.upcoming", "Upcoming Programs")}: ${next.title} ($range)"
-                                else "${t("livetv.upcoming", "Upcoming Programs")}: ${next.title}"
-                                Text(summary, color = Color.White.copy(alpha = .66f),
-                                    fontSize = if (mobile) 11.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Row(
+                            Modifier.align(Alignment.BottomStart).fillMaxWidth(if (mobile) 0.88f else 0.72f)
+                                .padding(horizontal = if (mobile) 16.dp else 24.dp, vertical = if (mobile) 18.dp else 24.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(if (mobile) 40.dp else 42.dp)
+                                .background(Color.White.copy(alpha = .08f), RoundedCornerShape(8.dp))
+                                .border(1.dp, Color.White.copy(alpha = .14f), RoundedCornerShape(8.dp))
+                                .padding(5.dp), contentAlignment = Alignment.Center) {
+                                if (channel.logo.isBlank()) Icon(Icons.Outlined.LiveTv, null, tint = Color.White)
+                                else AsyncImage(channel.logo, null, Modifier.fillMaxSize())
+                            }
+                            Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(channel.name, color = Color.White, fontWeight = FontWeight.ExtraBold,
+                                    fontSize = if (mobile) 17.sp else 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                hud.program?.let { program ->
+                                    val range = hud.formattedTimeRange(program)
+                                    val summary = if (range.isNotEmpty()) "${t("livetv.playingNow", "Playing Now")}: ${program.title} ($range)"
+                                    else program.title
+                                    Text(summary, color = Color.White.copy(alpha = .86f),
+                                        fontSize = if (mobile) 12.sp else 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                hud.upcomingPrograms.firstOrNull()?.let { next ->
+                                    val range = hud.formattedTimeRange(next)
+                                    val summary = if (range.isNotEmpty()) "${t("livetv.upcoming", "Upcoming Programs")}: ${next.title} ($range)"
+                                    else "${t("livetv.upcoming", "Upcoming Programs")}: ${next.title}"
+                                    Text(summary, color = Color.White.copy(alpha = .66f),
+                                        fontSize = if (mobile) 11.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
@@ -140,14 +152,42 @@ internal class LivePlayerScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(t("livetv.streamOffline", "Channel offline"), color = Color.White, fontSize = if (mobile) 17.sp else 20.sp)
+                    val retryInteractions = remember { MutableInteractionSource() }
+                    val retryHovered by retryInteractions.collectIsHoveredAsState()
+                    var retryFocused by remember { mutableStateOf(false) }
+                    val retryColor by animateColorAsState(
+                        if (retryFocused || retryHovered) accent else accent.copy(alpha = 0.85f)
+                    )
+                    val retryBorder by animateColorAsState(if (retryFocused && !mobile) Color.White else Color.Transparent)
                     Button(
                         onClick = { session.retry(); hud.reveal() },
-                        modifier = Modifier.focusRequester(retry).heightIn(min = if (mobile) 48.dp else 40.dp)
+                        interactionSource = retryInteractions,
+                        colors = ButtonDefaults.buttonColors(containerColor = retryColor, contentColor = Color.Black),
+                        border = if (!mobile) BorderStroke(2.dp, retryBorder) else null,
+                        modifier = Modifier.focusRequester(retry)
+                            .onFocusChanged { retryFocused = it.isFocused }
+                            .hoverable(retryInteractions)
+                            .heightIn(min = if (mobile) 48.dp else 40.dp)
                     ) {
-                        Text(t("livetv.retry", "Retry"))
+                        Text(t("livetv.retry", "Retry"), fontWeight = FontWeight.SemiBold)
                     }
-                    webFallback?.let {
-                        TextButton(onClick = it, modifier = Modifier.heightIn(min = 44.dp)) {
+                    webFallback?.let { onWebFallback ->
+                        val fallbackInteractions = remember { MutableInteractionSource() }
+                        val fallbackHovered by fallbackInteractions.collectIsHoveredAsState()
+                        var fallbackFocused by remember { mutableStateOf(false) }
+                        val fallbackColor by animateColorAsState(
+                            if (fallbackFocused || fallbackHovered) Color.White.copy(alpha = 0.14f) else Color.Transparent
+                        )
+                        val fallbackBorder by animateColorAsState(if (fallbackFocused && !mobile) Color.White else Color.Transparent)
+                        TextButton(
+                            onClick = onWebFallback,
+                            interactionSource = fallbackInteractions,
+                            colors = ButtonDefaults.textButtonColors(containerColor = fallbackColor, contentColor = Color.White),
+                            border = if (!mobile) BorderStroke(2.dp, fallbackBorder) else null,
+                            modifier = Modifier.onFocusChanged { fallbackFocused = it.isFocused }
+                                .hoverable(fallbackInteractions)
+                                .heightIn(min = 44.dp)
+                        ) {
                             Text(t("livetv.useWebPlayer", "Use web player"))
                         }
                     }
@@ -195,21 +235,35 @@ internal class LivePlayerScreen(
         else -> false
     }
 
-    /** Renders a borderless touch icon on mobile or a circular top-bar HUD action with D-pad focus border on TV/Desktop. */
+    /** Renders a borderless touch icon on mobile or a circular top-bar HUD action with hover/D-pad focus states on TV/Desktop. */
     @Composable
     private fun Action(icon: ImageVector, label: String, modifier: Modifier = Modifier, click: () -> Unit) {
+        val interactions = remember { MutableInteractionSource() }
+        val hovered by interactions.collectIsHoveredAsState()
         var focused by remember { mutableStateOf(false) }
-        val border = when {
-            mobile -> null
-            focused -> BorderStroke(2.dp, Color.White)
-            else -> BorderStroke(1.dp, Color.White.copy(alpha = .3f))
-        }
+        val containerColor by animateColorAsState(
+            when {
+                mobile -> Color.Transparent
+                focused || hovered -> Color.Black.copy(alpha = .78f)
+                else -> Color.Black.copy(alpha = .55f)
+            }
+        )
+        val borderColor by animateColorAsState(
+            when {
+                mobile -> Color.Transparent
+                focused -> Color.White
+                hovered -> Color.White.copy(alpha = .65f)
+                else -> Color.White.copy(alpha = .3f)
+            }
+        )
+        val border = if (mobile) null else BorderStroke(if (focused) 2.dp else 1.dp, borderColor)
         Surface(
             onClick = { hud.reveal(); click() },
-            color = if (mobile) Color.Transparent else Color.Black.copy(alpha = .55f),
+            interactionSource = interactions,
+            color = containerColor,
             shape = CircleShape,
             border = border,
-            modifier = modifier.size(44.dp).onFocusChanged { focused = it.isFocused }
+            modifier = modifier.size(44.dp).onFocusChanged { focused = it.isFocused }.hoverable(interactions)
         ) {
             Box(contentAlignment = Alignment.Center) { Icon(icon, label, tint = Color.White) }
         }

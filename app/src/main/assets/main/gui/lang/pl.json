@@ -281,7 +281,8 @@
     "statusMessage": "Skonfigurowany dostawca odtwarzacza jeszcze nie odpowiedział. Możesz wrócić lub zmienić punkt końcowy odtwarzacza w Ustawieniach.",
     "selectServer": "Wybierz serwer",
     "tracksTitle": "Dźwięk i napisy",
-    "tryingVia": "Próba przez {source}..."
+    "tryingVia": "Próba przez {source}...",
+    "useWebPlayer": "Użyj odtwarzacza webowego"
   },
   "playlists": {
     "title": "Playlisty",
@@ -570,7 +571,8 @@
     "countryItaly": "Włochy",
     "countryUk": "Wielka Brytania",
     "countryUs": "Stany Zjednoczone",
-    "previewUnavailable": "Strumień jest obecnie niedostępny"
+    "previewUnavailable": "Strumień jest obecnie niedostępny",
+    "useWebPlayer": "Użyj odtwarzacza webowego"
   },
   "settings_livetv": {
     "title": "Konfiguracja TV na żywo",

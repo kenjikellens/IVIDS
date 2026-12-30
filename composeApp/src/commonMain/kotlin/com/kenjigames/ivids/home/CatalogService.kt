@@ -19,14 +19,17 @@ class CatalogService internal constructor(
     labels: String,
     private val accent: String,
     private val pages: JsonObject? = null,
-    private val includePlaybackExternalId: Boolean = false
+    private val includePlaybackExternalId: Boolean = false,
+    private val dataSaver: Boolean = false
 ) {
+    /** Constructs a [CatalogService] backed by the TMDb HTTP transport with optional data-saver sizing. */
     constructor(apiModule: String, language: String = "en", includeAdult: Boolean = false,
                 constantsModule: String = "", labels: String = "", accent: String = "#46d369",
-                pages: JsonObject? = null, includePlaybackExternalId: Boolean = false) : this(
+                pages: JsonObject? = null, includePlaybackExternalId: Boolean = false,
+                dataSaver: Boolean = false) : this(
         CatalogHttpResponseSource(apiModule, language, includeAdult, constantsModule),
         if (constantsModule.isBlank()) "https://image.tmdb.org/t/p" else catalogConfig(constantsModule, "IMAGE_BASE_PATH"),
-        includeAdult, labels, accent, pages, includePlaybackExternalId)
+        includeAdult, labels, accent, pages, includePlaybackExternalId, dataSaver)
 
     private val translations = if (labels.isBlank()) null else Json.parseToJsonElement(labels).jsonObject["row"] as? JsonObject
 
@@ -48,14 +51,20 @@ class CatalogService internal constructor(
                 row.name().isNotBlank() && (includeAdult || row.text("adult") != "true")
         }
 
-    /** Builds a poster or banner address from a relative catalog image path. */
+    /** Builds a poster or banner address from a relative catalog image path, honoring [dataSaver]. */
     private fun image(path: String, size: String): String =
         if (path.startsWith('/')) "$images/$size$path" else ""
 
     /** Preserves the media type when films and series share a numeric ID. */
     private fun title(row: JsonObject, type: String? = null, banner: Boolean = false): HomeTitle {
         val path = if (banner) row.text("backdrop_path") else row.text("poster_path")
-        return HomeTitle(row.name(), image(path, if (banner) "w1280" else "w342"),
+        val size = when {
+            dataSaver && banner -> "w300"
+            dataSaver -> "w185"
+            banner -> "w1280"
+            else -> "w342"
+        }
+        return HomeTitle(row.name(), image(path, size),
             row.text("id"), type ?: row.text("media_type"))
     }
 
@@ -100,11 +109,11 @@ class CatalogService internal constructor(
 
     /** Resolves the poster from the relative path held in the local library. */
     fun savedTitle(media: com.kenjigames.ivids.data.Media) = HomeTitle(media.title,
-        image(media.posterPath.orEmpty(), "w342"), media.id, media.mediaType)
+        image(media.posterPath.orEmpty(), if (dataSaver) "w185" else "w342"), media.id, media.mediaType)
 
     /** A wide playlist cover prefers the original background art over a cropped portrait. */
     fun playlistCover(media: com.kenjigames.ivids.data.Media) =
-        image(media.backdropPath.orEmpty(), "w780").ifBlank { savedTitle(media).image }
+        image(media.backdropPath.orEmpty(), if (dataSaver) "w300" else "w780").ifBlank { savedTitle(media).image }
 
     /** Retrieves the weekly trending list and popular and top-rated collections concurrently. */
     suspend fun home(): Home = supervisorScope {

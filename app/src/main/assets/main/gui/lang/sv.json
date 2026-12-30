@@ -281,7 +281,8 @@
     "statusMessage": "Den konfigurerade spelarleverantören svarade inte än. Du kan gå tillbaka eller ändra spelarens slutpunkt i Inställningar.",
     "selectServer": "Välj server",
     "tracksTitle": "Ljud & Undertexter",
-    "tryingVia": "Försöker via {source}..."
+    "tryingVia": "Försöker via {source}...",
+    "useWebPlayer": "Använd webbspelare"
   },
   "playlists": {
     "title": "Spellistor",
@@ -570,7 +571,8 @@
     "countryItaly": "Italien",
     "countryUk": "Storbritannien",
     "countryUs": "USA",
-    "previewUnavailable": "Strömmen fungerar inte just nu"
+    "previewUnavailable": "Strömmen fungerar inte just nu",
+    "useWebPlayer": "Använd webbspelare"
   },
   "settings_livetv": {
     "title": "Konfiguration av Live TV",

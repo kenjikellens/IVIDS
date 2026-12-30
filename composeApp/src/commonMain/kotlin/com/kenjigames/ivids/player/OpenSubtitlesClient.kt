@@ -19,6 +19,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
+/** Port for discovering and loading external timed subtitle tracks for a media item. */
+internal interface SubtitleClientPort {
+    /** Queries available external subtitle descriptors for [media]. */
+    suspend fun fetch(media: VodMediaIdentity): List<ExternalSubtitle>
+
+    /** Downloads and parses timed subtitle cues for [subtitle]. */
+    suspend fun fetchCues(subtitle: ExternalSubtitle): List<SubtitleCue>
+}
+
 /** Represents a remote subtitle track returned by the Stremio OpenSubtitles v3 addon. */
 data class ExternalSubtitle(
     val id: String,
@@ -26,6 +35,7 @@ data class ExternalSubtitle(
     val url: String,
     val label: String
 ) {
+    /** Returns a redacted descriptor string without exposing the subtitle URL. */
     override fun toString() = "ExternalSubtitle($lang)"
 }
 
@@ -34,9 +44,9 @@ internal class OpenSubtitlesClient(
     private val client: HttpClient = defaultClient(),
     private val ownsClient: Boolean = true,
     private val baseUrl: String = OPENSUBTITLES_BASE
-) {
+) : SubtitleClientPort {
     /** Queries OpenSubtitles v3 for [media] and returns prioritized, capped subtitle tracks. */
-    suspend fun fetch(media: VodMediaIdentity): List<ExternalSubtitle> {
+    override suspend fun fetch(media: VodMediaIdentity): List<ExternalSubtitle> {
         if (media.imdbId.isBlank()) return emptyList()
         val stremioType = if (media.mediaType == "tv") "series" else "movie"
         val idTuple = if (stremioType == "series") {
@@ -53,6 +63,12 @@ internal class OpenSubtitlesClient(
     suspend fun download(subtitle: ExternalSubtitle): String? {
         if (NetworkVodProvider.safeHttpUrl(subtitle.url) == null) return null
         return fetchBoundedText(subtitle.url)
+    }
+
+    /** Downloads and parses timed [SubtitleCue] entries for [subtitle], returning empty on failure. */
+    override suspend fun fetchCues(subtitle: ExternalSubtitle): List<SubtitleCue> {
+        val raw = download(subtitle) ?: return emptyList()
+        return SubtitleCueParser.parse(raw)
     }
 
     /** Downloads an HTTP(S) text payload while enforcing [MAX_SUBTITLE_BYTES]. */
@@ -73,6 +89,7 @@ internal class OpenSubtitlesClient(
         if (ownsClient) client.close()
     }
 
+    /** Ranking, bounded stream-reading, and HTTP client helpers for [OpenSubtitlesClient]. */
     companion object {
         const val MAX_SUBTITLE_BYTES = 2 * 1024 * 1024
         private const val MAX_PER_LANGUAGE = 3

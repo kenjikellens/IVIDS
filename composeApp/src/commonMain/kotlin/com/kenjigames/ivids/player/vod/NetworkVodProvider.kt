@@ -177,6 +177,7 @@ internal class NetworkVodProvider(
         if (ownsClient) client.close()
     }
 
+    /** Pure URL builders, JSON payload parsers, and HTTP client helpers for [NetworkVodProvider]. */
     companion object {
         private const val REAL_DEBRID_API_BASE = "https://api.real-debrid.com/rest/1.0"
         private val manifestSuffix = Regex("""/manifest\.json$""", RegexOption.IGNORE_CASE)

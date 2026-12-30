@@ -275,7 +275,8 @@
     "statusTitle": "Player is taking too long",
     "statusMessage": "The configured player provider did not respond yet. You can go back or change the player endpoint in Settings.",
     "tracksTitle": "Zvuk a titulky",
-    "tryingVia": "Skúšam cez {source}..."
+    "tryingVia": "Skúšam cez {source}...",
+    "useWebPlayer": "Použiť webový prehrávač"
   },
   "playlists": {
     "title": "Zoznamy",
@@ -574,7 +575,8 @@
     "countryItaly": "Taliansko",
     "countryUk": "Spojené kráľovstvo",
     "countryUs": "Spojené štáty",
-    "previewUnavailable": "Stream momentálne nefunguje"
+    "previewUnavailable": "Stream momentálne nefunguje",
+    "useWebPlayer": "Použiť webový prehrávač"
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

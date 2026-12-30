@@ -281,7 +281,8 @@
     "statusMessage": "O provedor do reprodutor configurado ainda não respondeu. Você pode voltar ou alterar o endpoint do reprodutor nas Configurações.",
     "selectServer": "Selecionar Servidor",
     "tracksTitle": "Áudio e Legendas",
-    "tryingVia": "Tentando via {source}..."
+    "tryingVia": "Tentando via {source}...",
+    "useWebPlayer": "Usar reprodutor web"
   },
   "playlists": {
     "title": "Listas de reprodução",
@@ -570,7 +571,8 @@
     "countryItaly": "Itália",
     "countryUk": "Reino Unido",
     "countryUs": "Estados Unidos",
-    "previewUnavailable": "Transmissão indisponível no momento"
+    "previewUnavailable": "Transmissão indisponível no momento",
+    "useWebPlayer": "Usar reprodutor web"
   },
   "settings_livetv": {
     "title": "Configuração de TV ao Vivo",

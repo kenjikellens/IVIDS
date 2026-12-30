@@ -6,9 +6,11 @@ Deze pagina beschrijft de geïmplementeerde onderdelen voor Android, Android TV 
 
 De gegenereerde inventarissen voor [Kotlin](EERD-GENERATED.md), [Android Java](EERD-JAVA.md) en [JavaScript](EERD-JAVASCRIPT.md) zijn uit de werkelijke broncode afgeleid. `gradlew.bat :composeApp:generateSourceEerd` schrijft ze opnieuw; `:composeApp:verifySourceEerd` controleert de documenten zonder ze te wijzigen. Het logische EERD en fysieke SQLite-schema staan apart.
 
-De Kotlin-profieleditor gebruikt `ProfileSettingsEditor` en een `ProfileSettingsPort`. Alleen de platformgrens vertaalt de vier displayvelden naar JSON. De bestaande app blijft de enige eigenaar van instellingen. `CatalogSettingsHandoff` accepteert de revisie slechts eenmaal en alleen als het oorspronkelijke profiel nog actief is.
+De Kotlin-app beheert nu zowel het catalogus-profielbeheer (`SettingsController`, `SettingsScreen`) als de versleutelde voorkeurenopslag via `SettingsRepository` en `SecurePreferenceStore` (`AndroidSecurePreferenceStore` met AndroidKeyStore AES-GCM en `DesktopSecurePreferenceStore` met Windows DPAPI). De oude `ProfileSettingsEditor`-brug blijft behouden voor achterwaartse compatibiliteit met bestaande JS-routes.
 
-Android en Windows delen `NativeEpg` en een begrensde, gestreamde XMLTV-parser die DTD's weigert. Android valt bij een ontbrekend ID, een te trage bron of geen resultaat terug op de bestaande naamzoeker. Android-test onder echt gebruik blijft open.
+Android en Windows delen `NativeEpg` (inclusief `iptv-org`-gidsen, taal-EPG en Xtream short-EPG) en een begrensde, gestreamde XMLTV-parser die DTD's weigert. Beide platforms gebruiken `LiveStreamOptimizer`, `SportsProviderCatalog` en de `live_state`-tabel in `library.db` om persoonlijke bronnen, filters en laatst bekeken zender te herstellen.
+
+De VOD-speler (`PlayerSession`, `VodResolver`, `NetworkVodProvider`, `OpenSubtitlesClient`, `StreamProbe`) lost films, series, Real-Debrid-magnets, externe OpenSubtitles v3-ondertitels en trailers zelfstandig op in Kotlin voor Android (`AndroidPlayer`, `AndroidEmbedWebView`, Media3) en Windows (`DesktopVodScreen`, `DesktopVideoEngine`, `DesktopEmbedBridge`).
 
 Wijzig dit bestand in dezelfde wijziging als de betreffende klasse, eigenschap, verantwoordelijkheid, relatie of gegevensstroom. Pas bij wijzigingen aan het domein ook het EERD aan. Houd de SQL-definities onderaan gelijk aan de tabeldefinities in [Library.sq](../composeApp/src/commonMain/sqldelight/com/kenjigames/ivids/db/Library.sq). Voer vanuit de projectmap `gradlew.bat :composeApp:verifyArchitecture` uit. De controle loopt tevens bij de desktoptests en Android-preBuild. Controleer de klassendiagrammen en de relatie met het EERD bij de codebeoordeling.
 
@@ -17,10 +19,10 @@ Wijzig dit bestand in dezelfde wijziging als de betreffende klasse, eigenschap, 
 | Onderdeel | Android en Android TV | Windows |
 |---|---|---|
 | Bestaande app | MainActivity, WebView en de vertrouwde native brug | Electron, main.js, preload.js en de bestaande webinterface |
-| Kotlin | Home opent de gedeelde catalogus na sessieherstel. Directe HTTP-bronnen en Live TV openen Media3. | Electron start de Kotlin-catalogus met `--catalog`, de gids met `--live` en de HTTP-speler met `--vod`. |
-| Opslag | AndroidLibrary opent de app-private library.db met AndroidSqliteDriver. | DesktopLibrary opent library.db onder %APPDATA%/ivids met JdbcSqliteDriver. |
-| Video | AndroidVideoEngine beheert Media3 voor Live TV en directe HTTP-bronnen. | DesktopVideoEngine beheert JavaFX en optioneel StreamProxy. De webspelers blijven ingebed in de bestaande browser. |
-| Gevoelige gegevens | SettingsBridge en de bestaande beveiligde voorkeuren | Electron safeStorage en secure-preferences.json |
+| Kotlin | Home opent de gedeelde catalogus (`AndroidHome`), instellingen (`SettingsScreen`), VOD/trailers (`AndroidPlayer`, `AndroidEmbedWebView`) en Live TV (`AndroidLiveGuide`) rechtstreeks in Kotlin. | Electron start de Kotlin-catalogus met `--catalog` (inclusief in-process `SettingsScreen` en `DesktopVodScreen`), de gids met `--live` (`DesktopLive`) en de losse speler met `--vod`. |
+| Opslag | AndroidLibrary opent library.db met AndroidSqliteDriver; AndroidSecurePreferenceStore gebruikt AES-GCM in SharedPreferences. | DesktopLibrary opent library.db onder %APPDATA%/ivids; DesktopSecurePreferenceStore gebruikt Windows DPAPI. |
+| Video | AndroidVideoEngine beheert Media3 voor Live TV en VOD (Direct HTTP, Real-Debrid en externe ondertitels); AndroidEmbedWebView speelt trailers en ingebedde webservers. | DesktopVideoEngine beheert JavaFX, ondertitel-overlay en StreamProxy; DesktopEmbedBridge opent trailers en webspelers veilig. |
+| Gevoelige gegevens | AndroidSecurePreferenceStore (`ivids_settings` AES-GCM) naast SettingsBridge | DesktopSecurePreferenceStore (`settings-v1.dpapi`) en Electron safeStorage |
 
 ### Normale Windows-route en buildcontract
 

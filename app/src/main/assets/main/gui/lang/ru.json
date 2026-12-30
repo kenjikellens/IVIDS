@@ -281,7 +281,8 @@
     "statusMessage": "Настроенный провайдер плеера еще не ответил. Вы можете вернуться назад или изменить конечную точку плеера в Настройках.",
     "selectServer": "Выбрать сервер",
     "tracksTitle": "Аудио и субтитры",
-    "tryingVia": "Попытка через {source}..."
+    "tryingVia": "Попытка через {source}...",
+    "useWebPlayer": "Использовать веб-плеер"
   },
   "playlists": {
     "title": "Плейлисты",
@@ -570,7 +571,8 @@
     "countryItaly": "Италия",
     "countryUk": "Великобритания",
     "countryUs": "США",
-    "previewUnavailable": "Поток сейчас недоступен"
+    "previewUnavailable": "Поток сейчас недоступен",
+    "useWebPlayer": "Использовать веб-плеер"
   },
   "settings_livetv": {
     "title": "Настройка Live TV",

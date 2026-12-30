@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.*
@@ -160,6 +161,7 @@ internal class CatalogNavigationView(private val layout: HomeLayout, private val
         }
     }
 
+    /** Resolves the localized navigation label for [destination]. */
     private fun title(destination: HomeDestination) = when (destination) {
         HomeDestination.LiveTv -> label("nav.livetv", "Live TV")
         else -> label("nav." + destination.name.lowercase(), destination.name)
@@ -179,7 +181,7 @@ internal class CatalogNavigationView(private val layout: HomeLayout, private val
         HomeDestination.Playlists -> when {
             mobile -> Icons.Outlined.Person
             tv -> Icons.AutoMirrored.Outlined.PlaylistPlay
-            else -> Icons.Outlined.FormatListBulleted
+            else -> Icons.AutoMirrored.Outlined.FormatListBulleted
         }
         HomeDestination.LiveTv -> if (layout == HomeLayout.Desktop) Icons.Outlined.OndemandVideo else Icons.Outlined.LiveTv
         HomeDestination.Settings -> Icons.Outlined.Settings

@@ -30,14 +30,14 @@ internal class AccentColorDialog(
     /** Renders preset color options and a validated `#RRGGBB` hex color field. */
     @Composable
     fun Content() {
+        val widgets = SettingsComponents(palette)
         var draftHex by remember(controller.accentColorHex) { mutableStateOf(controller.accentColorHex) }
         var errorText by remember { mutableStateOf<String?>(null) }
         val previewValid = SettingsController.isValidHexColor(draftHex)
         val previewColor = if (previewValid) SettingsPalette.parseAccent(draftHex) else palette.accent
 
-        SettingsDialogShell(
+        widgets.DialogShell(
             title = controller.text("settings.accentColor", "Accent Color"),
-            palette = palette,
             onDismiss = onDismiss,
             backContentDescription = controller.text("details.back", "Back"),
             cancelLabel = controller.text("common.cancel", "Cancel"),
@@ -52,10 +52,9 @@ internal class AccentColorDialog(
         ) {
             AppConstants.ACCENT_COLORS.forEach { (hex, labelKey) ->
                 val chipColor = SettingsPalette.parseAccent(hex)
-                SettingsOptionItem(
+                widgets.OptionItem(
                     label = controller.text(labelKey, hex),
                     selected = draftHex.equals(hex, ignoreCase = true),
-                    palette = palette,
                     leading = {
                         Box(Modifier.size(18.dp).clip(CircleShape).background(chipColor))
                     },
@@ -80,7 +79,7 @@ internal class AccentColorDialog(
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.4f)),
                     modifier = Modifier.size(34.dp)
                 ) {}
-                SettingsTextField(
+                widgets.TextField(
                     value = draftHex,
                     onValueChange = {
                         draftHex = it
@@ -88,7 +87,6 @@ internal class AccentColorDialog(
                     },
                     label = controller.text("settings.accentColorSelect", "Select Color"),
                     placeholder = "#46d369",
-                    palette = palette,
                     modifier = Modifier.weight(1f)
                 )
             }

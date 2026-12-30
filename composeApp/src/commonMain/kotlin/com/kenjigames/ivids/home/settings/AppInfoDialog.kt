@@ -28,10 +28,10 @@ internal class AppInfoDialog(
     /** Renders the application version pill, developer, platform details, and View Changelog action. */
     @Composable
     fun Content() {
+        val widgets = SettingsComponents(palette)
         val versionBadge = controller.installedVersion.let { if (it.startsWith("v")) it else "v$it" }
-        SettingsDialogShell(
+        widgets.DialogShell(
             title = controller.text("settings.appInfo", "App Info"),
-            palette = palette,
             onDismiss = onDismiss,
             backContentDescription = controller.text("details.back", "Back"),
             cancelLabel = controller.text("common.close", "Close")
@@ -86,9 +86,8 @@ internal class AppInfoDialog(
                 }
             }
 
-            SettingsButton(
+            widgets.Button(
                 onClick = onOpenChangelog,
-                palette = palette,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(

@@ -1,5 +1,6 @@
 package com.kenjigames.ivids.data
 
+/** Installation-wide display and behavior preferences shared across profiles. */
 data class GlobalSettings(
     val language: String = "en",
     val updateMode: String = "manual",
@@ -7,6 +8,7 @@ data class GlobalSettings(
     val delayAction: Int = 100,
 )
 
+/** Per-profile playback, appearance, and Live TV source preferences without raw secret strings. */
 class ProfileSettings(
     val playerProviders: List<Source>,
     val debridConfig: DebridConfig,
@@ -22,7 +24,7 @@ class ProfileSettings(
     val dataSaver: Boolean = false,
 )
 
-// Source URLs can contain credentials. Avoid generated toString output for URL-bearing classes.
+/** Configured media or playlist endpoint; avoids generated `toString` so credentialed URLs are never logged. */
 class Source(
     val id: String,
     val name: String,

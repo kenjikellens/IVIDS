@@ -32,14 +32,14 @@ internal class SourceOrderDialog(
     /** Renders the ordered tier list with D-pad and pointer friendly Move Up / Move Down buttons. */
     @Composable
     fun Content() {
+        val widgets = SettingsComponents(palette)
         val initialOrder = remember(controller.profileSnapshot.settings.playbackSourceOrder) {
             SettingsController.normalizeSourceOrder(controller.profileSnapshot.settings.playbackSourceOrder)
         }
         var order by remember(initialOrder) { mutableStateOf(initialOrder) }
 
-        SettingsDialogShell(
+        widgets.DialogShell(
             title = controller.text("settings.sourceOrder", "Playback Order"),
-            palette = palette,
             onDismiss = onDismiss,
             backContentDescription = controller.text("details.back", "Back"),
             cancelLabel = controller.text("common.cancel", "Cancel"),
@@ -74,21 +74,19 @@ internal class SourceOrderDialog(
                             modifier = Modifier.weight(1f)
                         )
                         if (index > 0) {
-                            SettingsIconButton(
+                            widgets.IconButton(
                                 onClick = { order = swapAdjacent(order, index, index - 1) },
                                 icon = Icons.Filled.ArrowUpward,
                                 contentDescription = controller.text("playlists.moveUp", "Move Item Up"),
-                                palette = palette,
                                 containerColor = Color(0xff2c2c2c),
                                 size = 36.dp
                             )
                         }
                         if (index < order.lastIndex) {
-                            SettingsIconButton(
+                            widgets.IconButton(
                                 onClick = { order = swapAdjacent(order, index, index + 1) },
                                 icon = Icons.Filled.ArrowDownward,
                                 contentDescription = controller.text("playlists.moveDown", "Move Item Down"),
-                                palette = palette,
                                 containerColor = Color(0xff2c2c2c),
                                 size = 36.dp
                             )

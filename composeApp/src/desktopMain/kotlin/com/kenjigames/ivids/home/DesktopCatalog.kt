@@ -1,8 +1,26 @@
 package com.kenjigames.ivids.home
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.*
 import com.kenjigames.ivids.data.DesktopSecurePreferenceStore
 import com.kenjigames.ivids.data.HistoryEntry
@@ -15,8 +33,9 @@ import com.kenjigames.ivids.home.settings.AppRelease
 import com.kenjigames.ivids.home.settings.ReleaseAsset
 import com.kenjigames.ivids.home.settings.SettingsController
 import com.kenjigames.ivids.livetv.GuideHost
-import com.kenjigames.ivids.player.DesktopEmbedBridge
+import com.kenjigames.ivids.player.DesktopEmbedWebView
 import com.kenjigames.ivids.player.DesktopVodScreen
+import com.kenjigames.ivids.player.EmbedUrlBuilder
 import com.kenjigames.ivids.player.Episode
 import com.kenjigames.ivids.player.vod.VodMediaIdentity
 import java.awt.Desktop
@@ -24,6 +43,7 @@ import java.net.URI
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 
+/** Holds the active in-process Desktop VOD playback request launched from [DesktopCatalog]. */
 private data class ActiveDesktopVod(
     val details: CatalogDetails,
     val media: VodMediaIdentity,
@@ -32,6 +52,12 @@ private data class ActiveDesktopVod(
     val apiKey: String,
     val next: Episode?,
     val ownerId: String
+)
+
+/** Holds the active in-window Desktop YouTube trailer request launched from [DesktopCatalog]. */
+private data class ActiveDesktopTrailer(
+    val title: String,
+    val url: String
 )
 
 /** Hosts the native Desktop catalog, full Settings, and in-process VOD playback inside one window. */
@@ -43,6 +69,7 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
     private val settingsRepository = SettingsRepository({ host.library.open() }, secureStore)
     private var screen by mutableStateOf<CatalogScreen?>(null)
     private var activeVod by mutableStateOf<ActiveDesktopVod?>(null)
+    private var activeTrailer by mutableStateOf<ActiveDesktopTrailer?>(null)
     private var service: CatalogService? = null
     private var i18nCatalog by mutableStateOf<I18nCatalog?>(null)
     private var activeOwnerId by mutableStateOf(Profile.GUEST_ID)
@@ -65,17 +92,22 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
             try { store.activeId() } finally { store.close() }
         }.getOrDefault(Profile.GUEST_ID)
         activeOwnerId = ownerId
+        val profileSnapshot = settingsRepository.loadProfile(ownerId)
+        val apiModule = checkNotNull(resource("api.js"))
+        val constantsModule = checkNotNull(resource("constants.js"))
+        val rowsConfig = settings["rows"] as? JsonObject
 
         val client = if (searchProof != null) CatalogService(searchProof.source, "", false, labels, preferences.accent)
         else CatalogService(
-            apiModule = checkNotNull(resource("api.js")),
+            apiModule = apiModule,
             language = language,
-            includeAdult = preferences.includeAdult,
-            constantsModule = checkNotNull(resource("constants.js")),
+            includeAdult = profileSnapshot.settings.includeAdult || preferences.includeAdult,
+            constantsModule = constantsModule,
             labels = labels,
-            accent = preferences.accent,
-            pages = settings["rows"] as? JsonObject,
-            includePlaybackExternalId = true
+            accent = profileSnapshot.settings.accentColor,
+            pages = rowsConfig,
+            includePlaybackExternalId = true,
+            dataSaver = profileSnapshot.settings.dataSaver || preferences.dataSaver
         )
         service = client
         val library = CatalogLibrary(System::currentTimeMillis) { operation ->
@@ -97,7 +129,7 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
             }
         )
         return CatalogScreen(
-            service = client,
+            initialService = client,
             layout = HomeLayout.Desktop,
             navigation = this,
             labels = labels,
@@ -107,7 +139,21 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
             settingsController = settingsController,
             onOpenDownloadUrl = ::openExternalDownload,
             onPlayVod = ::startNativeVod,
-            onPlayTrailer = ::startNativeTrailer
+            onPlayTrailer = ::startNativeTrailer,
+            serviceFactory = { lang, adult, saver ->
+                val text = resource("lang/$lang.json") ?: fallbackLabels
+                CatalogService(
+                    apiModule = apiModule,
+                    language = lang,
+                    includeAdult = adult,
+                    constantsModule = constantsModule,
+                    labels = text,
+                    accent = settingsController.accentColorHex,
+                    pages = rowsConfig,
+                    includePlaybackExternalId = true,
+                    dataSaver = saver
+                ).also { service = it }
+            }
         )
     }
 
@@ -158,9 +204,10 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
         }
     }
 
-    /** Opens a validated YouTube trailer via [DesktopEmbedBridge]. */
+    /** Opens a validated YouTube trailer in-window via [DesktopEmbedWebView]. */
     private fun startNativeTrailer(title: HomeTitle, ytKey: String) {
-        DesktopEmbedBridge().openTrailer(ytKey, title.title)
+        val url = EmbedUrlBuilder.buildTrailerUrl(ytKey) ?: return
+        activeTrailer = ActiveDesktopTrailer(title.title, url)
     }
 
     /** Resolves the next episode or first episode of the next season using [CatalogService]. */
@@ -216,6 +263,7 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
         exit?.invoke()
     }
 
+    /** Starts in-process native VOD playback for [details] when running outside the search proof fixture. */
     override fun play(details: CatalogDetails, season: Int?, episode: Int?) {
         if (searchProof == null) {
             startNativeVod(details, season, episode)
@@ -255,7 +303,7 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
         exit = app::exitApplication
         Window(
             onCloseRequest = app::exitApplication,
-            title = activeVod?.title ?: "IVIDS",
+            title = activeVod?.title ?: activeTrailer?.title ?: "IVIDS",
             state = rememberWindowState(
                 width = (bounds?.get(2) ?: 1280).dp,
                 height = (bounds?.get(3) ?: 720).dp,
@@ -263,13 +311,20 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
             ),
             onPreviewKeyEvent = { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                    if (activeVod != null) {
-                        activeVod = null
-                        screen?.refreshLibrary()
-                        true
-                    } else {
-                        screen?.back()
-                        true
+                    when {
+                        activeTrailer != null -> {
+                            activeTrailer = null
+                            true
+                        }
+                        activeVod != null -> {
+                            activeVod = null
+                            screen?.refreshLibrary()
+                            true
+                        }
+                        else -> {
+                            screen?.back()
+                            true
+                        }
                     }
                 } else false
             }
@@ -284,29 +339,64 @@ class DesktopCatalog internal constructor(private val searchProof: NativeCatalog
                 screen = withContext(Dispatchers.IO) { load() }
                 host.ready()
             }
+            val currentTrailer = activeTrailer
             val currentVod = activeVod
-            if (currentVod != null) {
-                DesktopVodScreen(
-                    media = currentVod.media,
-                    title = currentVod.title,
-                    settings = currentVod.settings,
-                    apiKey = currentVod.apiKey,
-                    next = currentVod.next,
-                    ownerId = currentVod.ownerId,
-                    i18n = i18nCatalog,
-                    nextEpisodeLookup = { lookupNextEpisode(currentVod.details, currentVod.media.season, currentVod.media.episode) },
-                    onNextEpisode = { nextEp -> startNativeVod(currentVod.details, nextEp.season, nextEp.episode) },
-                    onExit = {
-                        activeVod = null
-                        screen?.refreshLibrary()
+            when {
+                currentTrailer != null -> {
+                    val webView = remember(currentTrailer) { DesktopEmbedWebView() }
+                    Column(Modifier.fillMaxSize().background(Color.Black)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            IconButton(onClick = { activeTrailer = null }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = i18nCatalog?.text("details.back", "Back") ?: "Back",
+                                    tint = Color.White
+                                )
+                            }
+                            Text(
+                                currentTrailer.title,
+                                color = Color.White,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            webView.Content(
+                                serverName = currentTrailer.title,
+                                activeUrl = currentTrailer.url,
+                                i18n = i18nCatalog
+                            )
+                        }
                     }
-                ).Content()
-            } else {
-                screen?.let { catalogue ->
-                    val capture = parityCapture
-                    if (searchProof != null) searchProof.Content(window, catalogue, app::exitApplication) { catalogue.Content() }
-                    else if (capture == null) catalogue.Content()
-                    else capture.Content(catalogue.playlistEvidenceScreen()) { catalogue.Content() }
+                }
+                currentVod != null -> {
+                    DesktopVodScreen(
+                        media = currentVod.media,
+                        title = currentVod.title,
+                        settings = currentVod.settings,
+                        apiKey = currentVod.apiKey,
+                        next = currentVod.next,
+                        ownerId = currentVod.ownerId,
+                        i18n = i18nCatalog,
+                        nextEpisodeLookup = { lookupNextEpisode(currentVod.details, currentVod.media.season, currentVod.media.episode) },
+                        onNextEpisode = { nextEp -> startNativeVod(currentVod.details, nextEp.season, nextEp.episode) },
+                        onExit = {
+                            activeVod = null
+                            screen?.refreshLibrary()
+                        }
+                    ).Content()
+                }
+                else -> {
+                    screen?.let { catalogue ->
+                        val capture = parityCapture
+                        if (searchProof != null) searchProof.Content(window, catalogue, app::exitApplication) { catalogue.Content() }
+                        else if (capture == null) catalogue.Content()
+                        else capture.Content(catalogue.playlistEvidenceScreen()) { catalogue.Content() }
+                    }
                 }
             }
         }

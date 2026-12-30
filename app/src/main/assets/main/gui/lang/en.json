@@ -279,7 +279,8 @@
     "statusTitle": "Player is taking too long",
     "statusMessage": "The configured player provider did not respond yet. You can go back or change the player endpoint in Settings.",
     "tracksTitle": "Audio & Subtitles",
-    "tryingVia": "Trying via {source}..."
+    "tryingVia": "Trying via {source}...",
+    "useWebPlayer": "Use web player"
   },
   "playlists": {
     "title": "Playlists",
@@ -578,7 +579,8 @@
     "countryItaly": "Italy",
     "countryUk": "United Kingdom",
     "countryUs": "United States",
-    "previewUnavailable": "Stream currently unavailable"
+    "previewUnavailable": "Stream currently unavailable",
+    "useWebPlayer": "Use web player"
   },
   "settings_livetv": {
     "title": "Live TV Configuration",

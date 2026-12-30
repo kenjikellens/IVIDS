@@ -118,6 +118,19 @@ class SettingsRepositoryTest {
         val afterClear = repo.loadProfile("alice")
         assertNull(afterClear.xtream)
         assertTrue(afterClear.apiKeyConfigured)
+
+        // Snapshot, Source, and XtreamConfig toString representations must never leak credentials or URLs.
+        val snapshotText = loaded.toString()
+        assertFalse(snapshotText.contains("rd-secret-key"))
+        assertFalse(snapshotText.contains("alicePass"))
+        assertFalse(snapshotText.contains("https://tv.example.org/list.m3u"))
+        assertEquals("XtreamConfig", loaded.xtream.toString())
+
+        // Explicitly clearing the Real-Debrid API key removes the stored secret while falling back to env backup.
+        repo.saveProfile("alice", afterClear.settings, apiKeyUpdate = "")
+        val afterKeyCleared = repo.loadProfile("alice")
+        assertFalse(afterKeyCleared.apiKeyConfigured)
+        assertEquals("env-backup-token", repo.loadDebridApiKey("alice"))
     }
 
     /** Verifies legacy single `m3uUrl` payloads migrate automatically into `m3uPlaylists`. */

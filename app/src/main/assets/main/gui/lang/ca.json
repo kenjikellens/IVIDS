@@ -275,7 +275,8 @@
     "statusTitle": "El jugador triga massa",
     "statusMessage": "El proveïdor de reproductor configurat encara no ha respost. Pots tornar enrere o canviar el punt final del reproductor a Configuració.",
     "tracksTitle": "Àudio i subtítols",
-    "tryingVia": "Provant via {source}..."
+    "tryingVia": "Provant via {source}...",
+    "useWebPlayer": "Usa el reproductor web"
   },
   "playlists": {
     "title": "Llistes de reproducció",
@@ -574,7 +575,8 @@
     "countryItaly": "Itàlia",
     "countryUk": "Regne Unit",
     "countryUs": "Estats Units",
-    "previewUnavailable": "La transmissió no funciona ara mateix"
+    "previewUnavailable": "La transmissió no funciona ara mateix",
+    "useWebPlayer": "Usa el reproductor web"
   },
   "settings_livetv": {
     "title": "Configuració de TV en directe",

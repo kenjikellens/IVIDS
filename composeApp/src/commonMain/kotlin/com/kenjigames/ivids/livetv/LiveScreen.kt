@@ -1,5 +1,6 @@
 package com.kenjigames.ivids.livetv
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -198,15 +199,26 @@ class LiveScreen(
         }
     }
 
-    /** Renders a touch-sized OLED pill chip for mobile Live TV categories matching `global-mobile.css`. */
+    /** Renders a touch-sized OLED pill chip with hover feedback for mobile Live TV categories. */
     @Composable
     private fun MobileCategoryChip(category: LiveCategory, active: Boolean, onClick: () -> Unit) {
+        val interactions = remember { MutableInteractionSource() }
+        val hovered by interactions.collectIsHoveredAsState()
+        val chipColor by animateColorAsState(
+            when {
+                active -> accent.copy(alpha = 0.14f)
+                hovered -> panel
+                else -> mobileSurface
+            }
+        )
+        val borderColor by animateColorAsState(if (active) accent else mobileChipBorder)
         Surface(
             onClick = onClick,
+            interactionSource = interactions,
             shape = CircleShape,
-            color = if (active) accent.copy(alpha = 0.14f) else mobileSurface,
-            border = BorderStroke(1.dp, if (active) accent else mobileChipBorder),
-            modifier = Modifier.heightIn(min = 44.dp)
+            color = chipColor,
+            border = BorderStroke(1.dp, borderColor),
+            modifier = Modifier.heightIn(min = 44.dp).hoverable(interactions)
         ) {
             Row(
                 Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -357,14 +369,24 @@ class LiveScreen(
         }
     }
 
-    /** Renders a YouTube-style edge-to-edge mobile touch row with generous 56dp target and 44dp favorite tap box. */
+    /** Renders an edge-to-edge mobile touch row with animated hover feedback, 56dp target, and 44dp favorite action. */
     @Composable
     private fun MobileChannelRow(channel: LiveChannel, active: Boolean, favorite: Boolean) {
+        val interactions = remember { MutableInteractionSource() }
+        val hovered by interactions.collectIsHoveredAsState()
+        val rowColor by animateColorAsState(
+            when {
+                active -> accent.copy(alpha = 0.12f)
+                hovered -> panel.copy(alpha = 0.55f)
+                else -> Color.Transparent
+            }
+        )
         Row(
             Modifier.fillMaxWidth()
                 .heightIn(min = 56.dp)
-                .background(if (active) accent.copy(alpha = 0.12f) else Color.Transparent)
-                .clickable(enabled = navigation.canPlay()) { play(channel) }
+                .background(rowColor)
+                .hoverable(interactions)
+                .clickable(interactionSource = interactions, indication = LocalIndication.current, enabled = navigation.canPlay()) { play(channel) }
                 .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -468,21 +490,31 @@ class LiveScreen(
         navigation.play(channel, guide.filteredChannels)
     }
 
-    /** Renders a touch-clean icon action on Phone or a D-pad white-bordered icon button on TV/Desktop. */
+    /** Renders a touch-clean icon action on Phone or a hover/D-pad white-bordered icon button on TV/Desktop. */
     @Composable
     private fun Action(metrics: GuideLayoutMetrics, click: () -> Unit, content: @Composable () -> Unit) {
+        val interactions = remember { MutableInteractionSource() }
+        val hovered by interactions.collectIsHoveredAsState()
         var focused by remember { mutableStateOf(false) }
-        val borderColor = if (focused && !phone) Color.White else Color.Transparent
+        val borderColor by animateColorAsState(
+            when {
+                focused && !phone -> Color.White
+                hovered && !phone -> Color.White.copy(alpha = 0.45f)
+                else -> Color.Transparent
+            }
+        )
         IconButton(
             onClick = click,
+            interactionSource = interactions,
             modifier = Modifier.size(metrics.actionSize)
                 .onFocusChanged { focused = it.isFocused }
+                .hoverable(interactions)
                 .border(2.dp, borderColor, shape),
             content = content
         )
     }
 
-    /** Renders an interactive category or channel row with hover, active accent, and white D-pad focus border. */
+    /** Renders an interactive category or channel row with animated hover, active accent, and white D-pad focus border. */
     @Composable
     private fun Entry(metrics: GuideLayoutMetrics, modifier: Modifier, active: Boolean, click: () -> Unit,
                       hover: () -> Unit = {}, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
@@ -490,14 +522,18 @@ class LiveScreen(
         val hovered by interactions.collectIsHoveredAsState()
         var focused by remember { mutableStateOf(false) }
         LaunchedEffect(hovered) { if (hovered) hover() }
-        val color = when {
-            active -> accent.copy(alpha = .14f)
-            focused || hovered -> panel
-            else -> Color.Transparent
-        }
-        Row(modifier.heightIn(min = metrics.rowHeight).clip(shape).background(color)
-            .border(2.dp, if (focused && !phone) Color.White else Color.Transparent, shape)
+        val backgroundColor by animateColorAsState(
+            when {
+                active -> accent.copy(alpha = .14f)
+                focused || hovered -> panel
+                else -> Color.Transparent
+            }
+        )
+        val borderColor by animateColorAsState(if (focused && !phone) Color.White else Color.Transparent)
+        Row(modifier.heightIn(min = metrics.rowHeight).clip(shape).background(backgroundColor)
+            .border(2.dp, borderColor, shape)
             .onFocusChanged { focused = it.isFocused }
+            .hoverable(interactions)
             .clickable(interactionSource = interactions, indication = LocalIndication.current, enabled = enabled, onClick = click)
             .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, content = content)
@@ -507,13 +543,23 @@ class LiveScreen(
     @Composable
     private fun Details(channel: LiveChannel, modifier: Modifier, metrics: GuideLayoutMetrics,
                         preview: @Composable (LiveChannel) -> Unit, videoSize: Modifier = Modifier) {
+        val interactions = remember { MutableInteractionSource() }
+        val hovered by interactions.collectIsHoveredAsState()
         var focused by remember { mutableStateOf(false) }
+        val previewBorder by animateColorAsState(
+            when {
+                focused && !phone -> Color.White
+                hovered && !phone -> Color.White.copy(alpha = 0.45f)
+                else -> Color.Transparent
+            }
+        )
         Column(modifier, verticalArrangement = Arrangement.spacedBy(if (metrics.portrait) 8.dp else 10.dp)) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Box(videoSize.aspectRatio(16f / 9f).clip(shape).background(panel)
-                    .border(2.dp, if (focused && !phone) Color.White else Color.Transparent, shape)
+                    .border(2.dp, previewBorder, shape)
                     .onFocusChanged { focused = it.isFocused }
-                    .clickable(enabled = navigation.canPlay(), onClickLabel = "${t("livetv.watchLive", "Watch Live")} ${channel.name}") {
+                    .hoverable(interactions)
+                    .clickable(interactionSource = interactions, indication = LocalIndication.current, enabled = navigation.canPlay(), onClickLabel = "${t("livetv.watchLive", "Watch Live")} ${channel.name}") {
                         play(channel)
                     }, contentAlignment = Alignment.Center) {
                     preview(channel)

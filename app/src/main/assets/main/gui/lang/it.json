@@ -281,7 +281,8 @@
     "statusMessage": "Il provider del lettore configurato non ha ancora risposto. Puoi tornare indietro o modificare l'endpoint del lettore nelle Impostazioni.",
     "selectServer": "Seleziona server",
     "tracksTitle": "Audio e sottotitoli",
-    "tryingVia": "Tentativo tramite {source}..."
+    "tryingVia": "Tentativo tramite {source}...",
+    "useWebPlayer": "Usa lettore web"
   },
   "playlists": {
     "title": "Playlist",
@@ -570,7 +571,8 @@
     "countryItaly": "Italia",
     "countryUk": "Regno Unito",
     "countryUs": "Stati Uniti",
-    "previewUnavailable": "Lo streaming non è al momento disponibile"
+    "previewUnavailable": "Lo streaming non è al momento disponibile",
+    "useWebPlayer": "Usa lettore web"
   },
   "settings_livetv": {
     "title": "Configurazione Live TV",

@@ -8,14 +8,25 @@ import kotlinx.coroutines.ensureActive
 internal class VodResolver(val configuration: VodConfiguration, val media: VodMediaIdentity,
                            private val provider: VodProviderPort, private val cooldown: VodCooldownPolicy,
                            private val ownerCurrent: (String) -> Boolean) {
+    /** Returns true when this resolver's [configuration] owner still owns active playback. */
     fun isOwnerCurrent() = ownerCurrent(configuration.owner)
+
+    /** Ensures the coroutine is active and the profile owner has not changed. */
     private suspend fun ensureCurrent() {
         currentCoroutineContext().ensureActive()
         if (!isOwnerCurrent()) throw CancellationException("Inactive VOD owner")
     }
+
+    /** Reports whether [candidate]'s host is currently on HTTP 429 cooldown. */
     fun blocked(candidate: VodCandidate) = cooldown.remaining(provider.canonicalHost(candidate.raw.url)) > 0
+
+    /** Reports whether [stream]'s canonical host is currently on HTTP 429 cooldown. */
     fun blocked(stream: VodResolvedStream) = cooldown.remaining(stream.hostKey) > 0
+
+    /** Records an HTTP 429 cooldown window for [stream] using optional [retryAfter] metadata. */
     fun record429(stream: VodResolvedStream, retryAfter: String?) = cooldown.record429(stream.hostKey, retryAfter)
+
+    /** Builds the fallback [VodTierResult.Embedded] descriptor from [configuration]. */
     fun embed() = VodTierResult.Embedded(configuration.servers, configuration.selectedEmbed)
 
     /** No new lookup for direct URLs; the injected port maps to the existing authorized transport. */
@@ -35,6 +46,7 @@ internal class VodResolver(val configuration: VodConfiguration, val media: VodMe
         }
     }
 
+    /** Resolves candidates and selects the first playable stream for [tier]. */
     suspend fun resolveTier(tier: VodTier): VodTierResult? {
         ensureCurrent()
         if (tier == VodTier.Embed) return embed().takeIf { it.servers.isNotEmpty() }
@@ -59,6 +71,7 @@ internal class VodResolver(val configuration: VodConfiguration, val media: VodMe
         return if (tier == VodTier.DirectHttp) VodTierResult.Native(tier, candidates, null, null) else null
     }
 
+    /** Resolves [tier] while propagating cancellation and mapping unexpected errors to null. */
     suspend fun safeTier(tier: VodTier): VodTierResult? {
         val result = try { resolveTier(tier) }
         catch (cancelled: CancellationException) { throw cancelled }
@@ -67,6 +80,7 @@ internal class VodResolver(val configuration: VodConfiguration, val media: VodMe
         return result
     }
 
+    /** Evaluates tiers in configured order until the first playable native or embed plan is found. */
     suspend fun resolveInitial(onTier: (VodTier) -> Unit = {}): VodPlaybackPlan {
         val results = linkedMapOf<VodTier, VodTierResult>()
         for (tier in configuration.order) {

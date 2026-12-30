@@ -246,19 +246,26 @@ object SportsProviderCatalog {
         return i
     }
 
+    /** Represents a typed field value parsed from a curated sports JS object literal. */
     private sealed interface ParsedValue {
         /** Returns the scalar string representation of this parsed field value. */
         fun toStringValue(): String
 
+        /** Wraps a single string literal extracted from a JS object property. */
         data class StringValue(val value: String) : ParsedValue {
+            /** Returns the underlying string literal. */
             override fun toStringValue(): String = value
         }
 
+        /** Wraps a list of string elements parsed from a JS array literal. */
         data class ArrayValue(val items: List<String>) : ParsedValue {
+            /** Joins array entries into a comma-separated fallback representation. */
             override fun toStringValue(): String = items.joinToString(",")
         }
 
+        /** Wraps key/value string pairs parsed from a nested JS object literal such as HTTP headers. */
         data class ObjectValue(val entries: Map<String, String>) : ParsedValue {
+            /** Returns an empty string since nested objects do not map to scalar text fields. */
             override fun toStringValue(): String = ""
         }
     }

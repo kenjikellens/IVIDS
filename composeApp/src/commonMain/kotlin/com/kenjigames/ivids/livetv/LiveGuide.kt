@@ -24,8 +24,10 @@ data class LiveProgram(val title: String, val start: String, val end: String, va
     }
 }
 
+/** Represents a localized Live TV filter category and its current channel count. */
 data class LiveCategory(val key: String, val label: String, val count: Int)
 
+/** Captures the active category, search filter, and selected channel identity for state restoration. */
 data class LiveGuideState(
     val categoryKey: String,
     val searchQuery: String,
@@ -33,6 +35,7 @@ data class LiveGuideState(
     val selectedIndex: Int,
     val selectedUrl: String? = null
 ) {
+    /** Formats a log-safe summary without exposing channel URLs or stream credentials. */
     override fun toString() = "LiveGuideState(categoryKey=$categoryKey, selectedIndex=$selectedIndex)"
 }
 
@@ -86,6 +89,8 @@ class LiveGuide(
         private set
     private val buckets = buildBuckets()
     private val indices = channels.withIndex().associate { it.value to it.index }
+
+    /** Returns the stable zero-based list index key for [channel] within this guide. */
     fun rowKey(channel: LiveChannel) = indices.getValue(channel)
     var categories by mutableStateOf(buildCategories())
         private set
@@ -102,18 +107,21 @@ class LiveGuide(
     internal var navigationRevision = 0L
         private set
 
+    /** Switches the active category bucket to [key] and recomputes [filteredChannels]. */
     fun selectCategory(key: String) {
         if (key == categoryKey || key !in buckets) return
         categoryKey = key
         filter()
     }
 
+    /** Updates [searchQuery] and filters channels within the currently selected category. */
     fun search(query: String) {
         if (query == searchQuery) return
         searchQuery = query
         filter()
     }
 
+    /** Marks [channel] as the active preview selection when present in [filteredChannels]. */
     fun select(channel: LiveChannel) {
         if (channel in filteredChannels && selected !== channel) {
             navigationRevision++
@@ -140,22 +148,27 @@ class LiveGuide(
         if (categoryKey == "favorites") filter(selectedIndex())
     }
 
+    /** Replaces the active EPG schedule on [channel] when it belongs to this guide. */
     fun updatePrograms(channel: LiveChannel, programs: List<LiveProgram>) {
         if (channel in channels) channel.programs = programs.toList()
     }
 
+    /** Captures the current category, search query, and selection into a [LiveGuideState]. */
     fun snapshot() = LiveGuideState(
         categoryKey, searchQuery, selected?.id, selectedIndex(), selected?.url
     )
 
+    /** Returns the index of [selected] inside [filteredChannels], or `-1` when absent. */
     private fun selectedIndex() = selected?.let { filteredChannels.indexOf(it) } ?: -1
 
+    /** Restores category, search query, and channel selection from a prior [LiveGuideState]. */
     fun restore(state: LiveGuideState) {
         categoryKey = state.categoryKey.takeIf { it in buckets } ?: "all"
         searchQuery = state.searchQuery
         filter(state.selectedIndex, state.selectedId, state.selectedUrl)
     }
 
+    /** Recomputes [filteredChannels] from the active bucket and [searchQuery], preserving selection when possible. */
     private fun filter(index: Int = 0, id: String? = null, url: String? = null) {
         navigationRevision++
         val bucket = buckets.getValue(categoryKey)
@@ -167,6 +180,7 @@ class LiveGuide(
             ?: filteredChannels.getOrNull(index.coerceIn(0, filteredChannels.lastIndex.coerceAtLeast(0)))
     }
 
+    /** Indexes [channels] into `all`, `favorites`, `sports`, country, and genre category buckets. */
     private fun buildBuckets(): MutableMap<String, List<LiveChannel>> {
         val index = mutableMapOf<String, MutableList<LiveChannel>>()
         fun add(key: String, channel: LiveChannel) {
@@ -195,6 +209,7 @@ class LiveGuide(
         categories = buildCategories()
     }
 
+    /** Builds the ordered list of [LiveCategory] descriptors from [buckets]. */
     private fun buildCategories() = buckets.map { (key, items) ->
         LiveCategory(key, categoryLabel(key), items.size)
     }
@@ -244,6 +259,7 @@ class LiveGuide(
             "genre:science" to "livetv.catScience"
         )
 
+        /** Parses a JSON array of EPG entries into validated [LiveProgram] items. */
         fun readPrograms(items: JsonArray): List<LiveProgram> = items.mapNotNull { item ->
             val program = item as? JsonObject ?: return@mapNotNull null
             val title = program.text("title")
@@ -286,9 +302,13 @@ class LiveGuide(
     }
 }
 
+/** Returns the child [JsonArray] stored under [name], or `null` when absent or non-array. */
 private fun JsonObject.array(name: String) = this[name] as? JsonArray
+
+/** Returns the primitive string value stored under [name], or an empty string when missing. */
 private fun JsonObject.text(name: String) = (this[name] as? JsonPrimitive)?.contentOrNull.orEmpty()
 
+/** Decodes serialized channel JSON payloads into normalized [LiveChannel] domain instances. */
 internal object ChannelReader {
     private val aliases = mapOf(
         "netherlands" to listOf("the netherlands", "nederland", "dutch", "holland", "nl"),
@@ -301,6 +321,7 @@ internal object ChannelReader {
     ).flatMap { (country, names) -> (names + country).map { it to country } }.toMap()
     private val sports = Regex("sport|voetbal|football|soccer|bein|ziggo|dazn|espn|premier league|golf|tennis|nba|nfl|ufc|f1|fifa|uefa|sporza|boxing|cycling|motogp|wrestling", RegexOption.IGNORE_CASE)
 
+    /** Reads a [LiveChannel] from [data], returning `null` if the stream URL is missing. */
     fun read(data: JsonObject): LiveChannel? {
         val url = data.text("url").trim()
         if (url.isEmpty()) return null
@@ -329,6 +350,7 @@ internal object ChannelReader {
         )
     }
 
+    /** Extracts trimmed, non-blank string entries from the JSON array field [name]. */
     private fun JsonObject.strings(name: String) = array(name).orEmpty().mapNotNull {
         (it as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotEmpty)
     }

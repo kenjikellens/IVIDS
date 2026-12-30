@@ -150,19 +150,7 @@ class AndroidPlayer(private val activity: Activity, private val browser: WebView
         val resolver = VodResolver(configuration, resolvedMedia, provider, cooldown) {
             scope != null && !activity.isFinishing && !activity.isDestroyed
         }
-        val embedPort = object : EmbedPlayerPort {
-            override fun openEmbed(url: String, title: String, servers: List<WebServer>, activeServerId: String) {
-                embedUrlState = url
-            }
-
-            override fun openTrailer(ytKey: String, title: String) {
-                embedUrlState = EmbedUrlBuilder.buildTrailerUrl(ytKey)
-            }
-
-            override fun close() {
-                embedUrlState = null
-            }
-        }
+        val embedPort = createEmbedPort()
         lateinit var playback: PlayerSession
         val video = AndroidVideoEngine(
             context = activity,
@@ -210,19 +198,7 @@ class AndroidPlayer(private val activity: Activity, private val browser: WebView
         onStandaloneNextEpisode = null
         val ownerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         scope = ownerScope
-        val embedPort = object : EmbedPlayerPort {
-            override fun openEmbed(url: String, title: String, servers: List<WebServer>, activeServerId: String) {
-                embedUrlState = url
-            }
-
-            override fun openTrailer(ytKey: String, title: String) {
-                embedUrlState = EmbedUrlBuilder.buildTrailerUrl(ytKey)
-            }
-
-            override fun close() {
-                embedUrlState = null
-            }
-        }
+        val embedPort = createEmbedPort()
         val playback = PlayerSession(
             title = title,
             sources = emptyList(),
@@ -343,14 +319,35 @@ class AndroidPlayer(private val activity: Activity, private val browser: WebView
         browser.requestFocus()
     }
 
+    /** Creates an [EmbedPlayerPort] driving the Compose [embedUrlState] for embeds and trailers. */
+    private fun createEmbedPort(): EmbedPlayerPort = object : EmbedPlayerPort {
+        /** Updates Compose embed URL state to mount [AndroidEmbedWebView] for [url]. */
+        override fun openEmbed(url: String, title: String, servers: List<WebServer>, activeServerId: String) {
+            embedUrlState = url
+        }
+
+        /** Updates Compose embed URL state to display the YouTube trailer for [ytKey]. */
+        override fun openTrailer(ytKey: String, title: String) {
+            embedUrlState = EmbedUrlBuilder.buildTrailerUrl(ytKey)
+        }
+
+        /** Clears the active embed URL state when returning to native playback. */
+        override fun close() {
+            embedUrlState = null
+        }
+    }
+
+    /** Hands off playback to the legacy WebView embed server when running in bridge mode. */
     override fun openWebPlayer(server: WebServer) {
         if (standaloneMode) return
         close()
         browser.evaluateJavascript("window.kotlinPlayer?.openServer(${JsonPrimitive(server.id)})", null)
     }
 
+    /** Dismisses the native overlay and returns focus to the active WebView player. */
     override fun returnToWebPlayer() = close()
 
+    /** Suspends legacy WebView playback and hides the browser while native video renders. */
     override fun startNativePlayback() {
         if (!standaloneMode) {
             browser.evaluateJavascript("window.kotlinPlayer?.suspend()", null)
@@ -358,6 +355,7 @@ class AndroidPlayer(private val activity: Activity, private val browser: WebView
         browser.visibility = View.INVISIBLE
     }
 
+    /** Closes the current episode overlay and delegates next-episode navigation to the host. */
     override fun nextEpisode(episode: Episode) {
         val nextHandler = onStandaloneNextEpisode
         val wasStandalone = standaloneMode
@@ -369,6 +367,7 @@ class AndroidPlayer(private val activity: Activity, private val browser: WebView
         }
     }
 
+    /** Closes the player overlay and exits back to the originating catalog or WebView page. */
     override fun exit() {
         val exitHandler = onStandaloneExit
         val wasStandalone = standaloneMode

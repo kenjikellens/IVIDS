@@ -15,6 +15,8 @@ import androidx.compose.ui.focus.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,6 +30,7 @@ import com.kenjigames.ivids.home.settings.AppRelease
 import com.kenjigames.ivids.home.settings.ReleaseAsset
 import com.kenjigames.ivids.home.settings.SettingsController
 import com.kenjigames.ivids.home.settings.SettingsScreen
+import com.kenjigames.ivids.home.settings.SettingsUiState
 import com.kenjigames.ivids.resources.Res
 import com.kenjigames.ivids.resources.outfit
 import org.jetbrains.compose.resources.Font
@@ -49,7 +52,7 @@ interface CatalogNavigation : ProfileSettingsPort {
 
 /** Holds the navigation stack and the scroll positions of one active catalog. */
 class CatalogScreen(
-    private val service: CatalogService,
+    initialService: CatalogService,
     private val layout: HomeLayout,
     private val navigation: CatalogNavigation,
     labels: String,
@@ -59,17 +62,22 @@ class CatalogScreen(
     private val settingsController: SettingsController? = null,
     private val onOpenDownloadUrl: ((AppRelease, ReleaseAsset?) -> Unit)? = null,
     private val onPlayVod: ((CatalogDetails, Int?, Int?) -> Unit)? = null,
-    private val onPlayTrailer: ((HomeTitle, String) -> Unit)? = null
+    private val onPlayTrailer: ((HomeTitle, String) -> Unit)? = null,
+    private val serviceFactory: ((language: String, includeAdult: Boolean, dataSaver: Boolean) -> CatalogService)? = null,
+    initialSection: HomeDestination? = null
 ) : HomeNavigation {
+    private var service by mutableStateOf(initialService)
+    private var activeScope: CoroutineScope? = null
+    private val actionGate = ActionDelayGate()
+    private val settingsUiState = SettingsUiState()
     private val profileScreen = ProfileScreen(ProfileSettingsEditor(profileInput, navigation), navigation, ::label)
     private val mobileSettings = MobileSettingsDirectory(::label) { target ->
         if (settingsController != null) openSettingsTarget(target) else navigation.openSettings(target)
     }
     private val playlists = CatalogPlaylistCoordinator(library)
-    private val playlistView = CatalogPlaylistView(playlists, layout, service::playlistCover,
-        { service.savedTitle(it).image }, ::label, { profileScreen.YouSummary(::open) },
-        { open(HomeDestination.Home) }, { details(service.savedTitle(it)) },
-        { entry -> navigation.leave("player", service.savedTitle(entry.media), entry.season ?: 1, entry.episode ?: 1) })
+    private val playlistView = CatalogPlaylistView(playlists, layout, { item -> service.playlistCover(item) },
+        { item -> service.savedTitle(item).image }, ::label, { profileScreen.YouSummary(::open) },
+        { open(HomeDestination.Home) }, { details(service.savedTitle(it)) }, ::playHistoryEntry)
     private val playlistDialogs = CatalogPlaylistDialogs(playlists, ::label)
     private val baseAccent = profileInput.preferences.accent.removePrefix("#").toIntOrNull(16)
         ?.let { Color(it or 0xff000000.toInt()) } ?: Color(0xff46d369)
@@ -80,6 +88,15 @@ class CatalogScreen(
     private val navigationView get() = CatalogNavigationView(layout, this, accent, ::label)
     private var pendingSettingsTarget by mutableStateOf<CatalogSettingsTarget?>(null)
     private var libraryRefreshTick by mutableIntStateOf(0)
+    private var catalogConfigSignature by mutableStateOf(
+        settingsController?.let {
+            Triple(
+                it.globalSettings.language,
+                it.profileSnapshot.settings.includeAdult,
+                it.profileSnapshot.settings.dataSaver
+            )
+        }
+    )
     private val profile get() = playlists.profile
     private val listId get() = playlists.selectedListId
     private var detailsScroll = LazyListState()
@@ -109,12 +126,14 @@ class CatalogScreen(
 
     init {
         val saved = CatalogResumeState.decode(resume)
-        section = saved.section
+        section = initialSection ?: saved.section
         query = saved.query
         playlists.select(saved.listId)
-        saved.title?.let {
-            details(it)
-            season = saved.season
+        if (initialSection == null) {
+            saved.title?.let {
+                details(it)
+                season = saved.season
+            }
         }
     }
 
@@ -140,11 +159,13 @@ class CatalogScreen(
 
     /** Opens the catalog section or hands an existing route to its owning application. */
     override fun open(destination: HomeDestination) {
+        if (!actionGate.tryAcquire(settingsController?.globalSettings?.delayAction ?: 0)) return
         when (destination) {
             HomeDestination.Home, HomeDestination.Movies, HomeDestination.Series, HomeDestination.Search,
             HomeDestination.Playlists, HomeDestination.Account, HomeDestination.Settings -> {
                 if (destination == section && selected == null) return
                 if (destination != HomeDestination.Home) restore = null
+                if (destination != HomeDestination.Settings) pendingSettingsTarget = null
                 playlists.select(null)
                 lastBrowse = null
                 section = destination
@@ -160,6 +181,7 @@ class CatalogScreen(
 
     /** Retains the exact title while a detail or season is active. */
     override fun details(title: HomeTitle) {
+        if (!actionGate.tryAcquire(settingsController?.globalSettings?.delayAction ?: 0)) return
         detailsScroll = LazyListState()
         episodeScroll = LazyListState()
         selected = title
@@ -174,6 +196,7 @@ class CatalogScreen(
     fun back() {
         failed = false
         when {
+            section == HomeDestination.Settings && settingsUiState.handleBack() -> Unit
             playlistView.dismissOptions() -> Unit
             playlists.dismiss() -> Unit
             filtering -> filtering = false
@@ -198,10 +221,41 @@ class CatalogScreen(
         results.map { "${it.type}:${it.id}" }, selected?.let { "${it.type}:${it.id}" },
         details != null, grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset)
 
+    /** Launches native VOD playback when available, enriching playlist history entries with full details first. */
+    private fun playHistoryEntry(entry: HistoryEntry) {
+        val saved = service.savedTitle(entry.media)
+        val vodCallback = onPlayVod
+        val scope = activeScope
+        if (vodCallback == null || scope == null) {
+            navigation.leave("player", saved, entry.season ?: 1, entry.episode ?: 1)
+            return
+        }
+        scope.launch {
+            val loadedDetails = runCatching { service.details(saved) }.getOrElse {
+                CatalogDetails(
+                    title = saved,
+                    description = entry.media.overview.orEmpty(),
+                    metadata = "",
+                    seasons = emptyList(),
+                    poster = saved.image,
+                    backdrop = entry.media.backdropPath.orEmpty(),
+                    cast = emptyList(),
+                    recommendations = emptyList(),
+                    trailer = null,
+                    imdbId = null
+                )
+            }
+            val s = if (saved.type == "tv") (entry.season ?: 1) else null
+            val e = if (saved.type == "tv") (entry.episode ?: 1) else null
+            vodCallback(loadedDetails, s, e)
+        }
+    }
+
     /** Cancels obsolete network work on query, title, season or screen changes. */
     @Composable
     fun Content() {
         val scope = rememberCoroutineScope()
+        activeScope = scope
         val item = selected
         val currentSeason = season
         val currentSection = section
@@ -210,7 +264,31 @@ class CatalogScreen(
         LaunchedEffect(libraryRefreshTick) {
             if (libraryRefreshTick > 0) playlists.refresh()
         }
-        LaunchedEffect(currentSection, item, currentSeason, term, requestedPage, retry, filters) {
+        val activeConfigSignature = settingsController?.let {
+            Triple(
+                it.globalSettings.language,
+                it.profileSnapshot.settings.includeAdult,
+                it.profileSnapshot.settings.dataSaver
+            )
+        }
+        LaunchedEffect(activeConfigSignature) {
+            val next = activeConfigSignature ?: return@LaunchedEffect
+            if (catalogConfigSignature != next) {
+                catalogConfigSignature = next
+                catalogs.clear()
+                cache.clear()
+                lastBrowse = null
+                results = emptyList()
+                details = null
+                episodes = emptyList()
+                serviceFactory?.let { factory ->
+                    val old = service
+                    service = factory(next.first, next.second, next.third)
+                    old.close()
+                }
+            }
+        }
+        LaunchedEffect(currentSection, item, currentSeason, term, requestedPage, retry, filters, activeConfigSignature) {
             loading = true
             failed = false
             try {
@@ -263,6 +341,11 @@ class CatalogScreen(
         }
         val outfit = FontFamily(Font(Res.font.outfit))
         val type = Typography()
+        val baseDensity = LocalDensity.current
+        val uiScale = settingsController?.effectiveUiScale()?.toFloat()?.coerceIn(0.5f, 2.0f) ?: 1f
+        val scaledDensity = remember(baseDensity, uiScale) {
+            Density(baseDensity.density * uiScale, baseDensity.fontScale * uiScale)
+        }
         MaterialTheme(colorScheme = darkColorScheme(primary = accent, background = background),
             typography = type.copy(bodyLarge = type.bodyLarge.copy(fontFamily = outfit),
                 bodyMedium = type.bodyMedium.copy(fontFamily = outfit),
@@ -272,7 +355,7 @@ class CatalogScreen(
                 headlineSmall = type.headlineSmall.copy(fontFamily = outfit),
                 labelLarge = type.labelLarge.copy(fontFamily = outfit))) {
             val screenFocus = remember { FocusRequester() }
-            CompositionLocalProvider(LocalContentColor provides Color.White) {
+            CompositionLocalProvider(LocalContentColor provides Color.White, LocalDensity provides scaledDensity) {
             Box(Modifier.fillMaxSize().background(background).focusRequester(screenFocus).focusable().onPreviewKeyEvent {
                 if (it.type == KeyEventType.KeyDown && (it.key == Key.Escape || it.key == Key.Back)) {
                     back()
@@ -303,24 +386,23 @@ class CatalogScreen(
                             currentSection == HomeDestination.Settings -> {
                                 val controller = settingsController
                                 if (controller != null) {
-                                    if (layout == HomeLayout.Phone) {
+                                    val rememberedSettings = remember(controller, layout, pendingSettingsTarget, onOpenDownloadUrl, settingsUiState) {
                                         SettingsScreen(
                                             controller = controller,
                                             layout = layout,
                                             initialTarget = pendingSettingsTarget,
                                             onOpenDownloadUrl = onOpenDownloadUrl,
-                                            onBack = { pendingSettingsTarget = null; back() }
-                                        ).Content()
+                                            onBack = { pendingSettingsTarget = null; back() },
+                                            showHeader = layout == HomeLayout.Phone,
+                                            uiState = settingsUiState
+                                        )
+                                    }
+                                    if (layout == HomeLayout.Phone) {
+                                        rememberedSettings.Content()
                                     } else {
                                         Column(Modifier.fillMaxSize().padding(16.dp)) {
                                             Header(label("settings.title", "Settings"))
-                                            SettingsScreen(
-                                                controller = controller,
-                                                layout = layout,
-                                                initialTarget = pendingSettingsTarget,
-                                                onOpenDownloadUrl = onOpenDownloadUrl,
-                                                onBack = { pendingSettingsTarget = null; back() }
-                                            ).Content()
+                                            rememberedSettings.Content()
                                         }
                                     }
                                 } else {

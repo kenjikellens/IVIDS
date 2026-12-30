@@ -276,7 +276,8 @@
     "statusMessage": "Le fournisseur de lecture configuré n'a pas encore répondu. Vous pouvez revenir en arrière ou modifier le point de terminaison du lecteur dans les Paramètres.",
     "selectServer": "Sélectionner le serveur",
     "tracksTitle": "Audio & Sous-titres",
-    "tryingVia": "Tentative via {source}..."
+    "tryingVia": "Tentative via {source}...",
+    "useWebPlayer": "Utiliser le lecteur web"
   },
   "playlists": {
     "title": "Playlists",
@@ -565,7 +566,8 @@
     "countryItaly": "Italie",
     "countryUk": "Royaume-Uni",
     "countryUs": "États-Unis",
-    "previewUnavailable": "Le flux ne fonctionne pas actuellement"
+    "previewUnavailable": "Le flux ne fonctionne pas actuellement",
+    "useWebPlayer": "Utiliser le lecteur web"
   },
   "settings_livetv": {
     "title": "Configuration Live TV",

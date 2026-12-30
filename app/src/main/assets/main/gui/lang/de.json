@@ -276,7 +276,8 @@
     "statusMessage": "Der konfigurierte Player-Anbieter hat noch nicht geantwortet. Sie können zurückgehen oder den Player-Endpunkt in den Einstellungen ändern.",
     "selectServer": "Server auswählen",
     "tracksTitle": "Audio & Untertitel",
-    "tryingVia": "Versuch über {source}..."
+    "tryingVia": "Versuch über {source}...",
+    "useWebPlayer": "Web-Player verwenden"
   },
   "playlists": {
     "title": "Playlists",
@@ -565,7 +566,8 @@
     "countryItaly": "Italien",
     "countryUk": "Vereinigtes Königreich",
     "countryUs": "Vereinigte Staaten",
-    "previewUnavailable": "Stream funktioniert derzeit nicht"
+    "previewUnavailable": "Stream funktioniert derzeit nicht",
+    "useWebPlayer": "Web-Player verwenden"
   },
   "settings_livetv": {
     "title": "Live TV Konfiguration",

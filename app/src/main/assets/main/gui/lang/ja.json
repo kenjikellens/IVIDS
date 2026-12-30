@@ -281,7 +281,8 @@
     "statusMessage": "設定された再生プロバイダーがまだ応答していません。戻るか、設定でプレイヤーのエンドポイントを変更できます。",
     "selectServer": "サーバーを選択",
     "tracksTitle": "音声と字幕",
-    "tryingVia": "{source} 経由で試行中..."
+    "tryingVia": "{source} 経由で試行中...",
+    "useWebPlayer": "ウェブプレーヤーを使用"
   },
   "playlists": {
     "title": "プレイリスト",
@@ -570,7 +571,8 @@
     "countryItaly": "イタリア",
     "countryUk": "イギリス",
     "countryUs": "アメリカ合衆国",
-    "previewUnavailable": "現在このストリームは再生できません"
+    "previewUnavailable": "現在このストリームは再生できません",
+    "useWebPlayer": "ウェブプレーヤーを使用"
   },
   "settings_livetv": {
     "title": "ライブTV設定",
